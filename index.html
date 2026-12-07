@@ -1,0 +1,2131 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UltraView | Loja Digital Premium</title>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Ícones Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS v2 via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              bg: '#0a0a0f',
+              card: '#13131f',
+              cardHover: '#1a1a2b',
+              purple: '#7c3aed',
+              cyan: '#06b6d4',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Estilização customizada para scrollbar e efeitos sutis */
+    body {
+      background-color: #0a0a0f;
+      color: #f3f4f6;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0a0f;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27273a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #7c3aed;
+    }
+    .glass-header {
+      background: rgba(10, 10, 15, 0.85);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .hero-glow {
+      background: radial-gradient(circle at 20% 20%, rgba(124, 58, 237, 0.18), transparent 45%),
+                  radial-gradient(circle at 80% 30%, rgba(6, 182, 212, 0.14), transparent 45%);
+    }
+    .card-glow:hover {
+      box-shadow: 0 0 28px -8px rgba(124, 58, 237, 0.35);
+    }
+    /* Remove setas padrão de inputs numéricos */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-brand-bg text-gray-100 antialiased selection:bg-violet-600 selection:text-white">
+
+  <!-- ==================== CABEÇALHO FIXO ==================== -->
+  <header class="sticky top-0 z-40 glass-header border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
+        <!-- Logo UltraView -->
+        <a href="#" onclick="resetFilters(); return false;" class="flex items-center gap-2.5 group">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-violet-600/30 group-hover:scale-105 transition-transform">
+            <i class="fa-solid fa-bolt text-white text-lg"></i>
+          </div>
+          <div class="flex flex-col">
+            <span id="headerBrandName" class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-violet-200 to-cyan-300 bg-clip-text text-transparent">
+              UltraView
+            </span>
+            <span class="text-[10px] uppercase tracking-widest text-gray-400 font-semibold -mt-1">Digital Store</span>
+          </div>
+        </a>
+
+        <!-- Barra de Busca (Desktop) -->
+        <div class="hidden md:flex flex-1 max-w-md mx-4">
+          <div class="relative w-full">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+            <input
+              type="text"
+              id="searchInputDesktop"
+              oninput="handleSearch(this.value)"
+              placeholder="Buscar produtos, licenças, IA, streaming..."
+              class="w-full bg-[#13131f] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition"
+            />
+          </div>
+        </div>
+
+        <!-- Ações do Cabeçalho -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Botão Discreto Painel Admin -->
+          <button
+            onclick="openAdminAuth()"
+            class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-medium text-gray-300 hover:text-white transition"
+            title="Acessar Painel Administrativo"
+          >
+            <i class="fa-solid fa-shield-halved text-violet-400"></i>
+            <span class="hidden sm:inline">Painel Admin</span>
+          </button>
+
+          <!-- Botão Carrinho -->
+          <button
+            onclick="toggleCart(true)"
+            class="relative flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-sm font-semibold shadow-lg shadow-violet-600/25 transition active:scale-95"
+          >
+            <i class="fa-solid fa-cart-shopping"></i>
+            <span class="hidden sm:inline">Carrinho</span>
+            <span
+              id="cartBadge"
+              class="min-w-[20px] h-5 px-1.5 rounded-full bg-cyan-400 text-[#0a0a0f] text-xs font-extrabold flex items-center justify-center"
+            >0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de Busca (Mobile) -->
+      <div class="md:hidden pb-3">
+        <div class="relative w-full">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+          <input
+            type="text"
+            id="searchInputMobile"
+            oninput="handleSearch(this.value)"
+            placeholder="Buscar produtos na loja..."
+            class="w-full bg-[#13131f] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-violet-500 transition"
+          />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== SEÇÃO HERO COMPACTA ==================== -->
+  <section class="relative hero-glow border-b border-white/5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-300 text-xs font-semibold mb-4">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+          Catálogo Oficial Atualizado • Estoque Verificado
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+          Acesso Premium a <span class="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-400 bg-clip-text text-transparent">Ferramentas & Licenças Digitais</span>
+        </h1>
+        <p id="heroSubtitle" class="mt-3.5 text-gray-300 text-sm sm:text-base leading-relaxed max-w-2xl">
+          Entrega rápida direto no seu WhatsApp, garantia total durante todo o período contratado e suporte humanizado para ativar seus acessos sem complicação.
+        </p>
+
+        <!-- Selos de Confiança -->
+        <div class="mt-6 flex flex-wrap gap-3">
+          <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#13131f]/90 border border-white/10 text-xs sm:text-sm text-gray-200">
+            <i class="fa-solid fa-bolt text-cyan-400"></i>
+            <span>Entrega Rápida</span>
+          </div>
+          <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#13131f]/90 border border-white/10 text-xs sm:text-sm text-gray-200">
+            <i class="fa-solid fa-headset text-violet-400"></i>
+            <span>Suporte Dedicado</span>
+          </div>
+          <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#13131f]/90 border border-white/10 text-xs sm:text-sm text-gray-200">
+            <i class="fa-brands fa-pix text-emerald-400"></i>
+            <span>Pagamento via Pix / WhatsApp</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CONTEÚDO PRINCIPAL (FILTROS + VITRINE) ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Abas de Categoria -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
+      <div id="categoryTabs" class="flex items-center gap-2 overflow-x-auto pb-1.5 sm:pb-0">
+        <!-- Renderizado dinamicamente via JS -->
+      </div>
+      <div class="text-xs sm:text-sm text-gray-400 whitespace-nowrap">
+        Exibindo <span id="productCountLabel" class="text-white font-semibold">0</span> produtos
+      </div>
+    </div>
+
+    <!-- Grid de Produtos -->
+    <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+      <!-- Cards renderizados dinamicamente via JS -->
+    </div>
+
+    <!-- Estado Vazio -->
+    <div id="emptyState" class="hidden text-center py-16 px-4 bg-[#13131f] border border-white/10 rounded-2xl">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center mb-4">
+        <i class="fa-solid fa-box-open text-2xl text-violet-400"></i>
+      </div>
+      <h3 class="text-lg font-bold text-white">Nenhum produto encontrado</h3>
+      <p class="text-sm text-gray-400 mt-1">Tente buscar por outro termo ou selecione outra categoria.</p>
+      <button onclick="resetFilters()" class="mt-4 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold transition">
+        Limpar filtros
+      </button>
+    </div>
+  </main>
+
+  <!-- ==================== RODAPÉ ==================== -->
+  <footer class="border-t border-white/10 bg-[#0d0d14] mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-gray-400">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-bolt text-violet-400"></i>
+        <span>&copy; <span id="footerYear"></span> <strong id="footerBrandName" class="text-white">UltraView</strong>. Todos os direitos reservados.</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <span class="flex items-center gap-1.5 text-emerald-400">
+          <i class="fa-solid fa-lock"></i> Compra 100% Segura
+        </span>
+        <button onclick="openAdminAuth()" class="hover:text-white transition">Acesso Restrito</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== CARRINHO LATERAL (DRAWER) ==================== -->
+  <div id="cartOverlay" onclick="toggleCart(false)" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden transition-opacity"></div>
+  <aside id="cartDrawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-[#11111b] border-l border-white/10 z-50 transform translate-x-full transition-transform duration-300 flex flex-col shadow-2xl">
+    <!-- Cabeçalho do Carrinho -->
+    <div class="p-5 border-b border-white/10 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-violet-400">
+          <i class="fa-solid fa-cart-shopping"></i>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-white">Seu Carrinho</h2>
+          <p class="text-xs text-gray-400"><span id="cartDrawerCount">0</span> item(ns) selecionado(s)</p>
+        </div>
+      </div>
+      <button onclick="toggleCart(false)" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Lista de Itens do Carrinho -->
+    <div id="cartItemsContainer" class="flex-1 overflow-y-auto p-5 space-y-3">
+      <!-- Renderizado dinamicamente via JS -->
+    </div>
+
+    <!-- Rodapé do Carrinho -->
+    <div class="p-5 border-t border-white/10 bg-[#0d0d16] space-y-3.5">
+      <!-- Dados opcionais do cliente e forma de pagamento -->
+      <div id="cartCustomerFields" class="space-y-2.5 pb-2 border-b border-white/10">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            type="text"
+            id="cartCustomerName"
+            placeholder="Seu nome (opcional)"
+            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-violet-500"
+          />
+          <input
+            type="text"
+            id="cartCustomerContact"
+            placeholder="WhatsApp ou E-mail p/ entrega"
+            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-violet-500"
+          />
+        </div>
+        <div>
+          <label for="cartPaymentMethod" class="block text-[11px] font-semibold text-gray-400 mb-1">Forma de Pagamento</label>
+          <select
+            id="cartPaymentMethod"
+            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"
+          >
+            <option value="Pix (Aprovação Imediata)">Pix (Aprovação Imediata)</option>
+            <option value="Cartão de Crédito">Cartão de Crédito</option>
+            <option value="Cartão de Débito">Cartão de Débito</option>
+            <option value="Transferência Bancária">Transferência Bancária</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-1.5 text-sm">
+        <div class="flex justify-between text-gray-400">
+          <span>Subtotal</span>
+          <span id="cartSubtotal">R$ 0,00</span>
+        </div>
+        <div class="flex justify-between text-base font-bold text-white pt-2 border-t border-white/10">
+          <span>Total do Pedido</span>
+          <span id="cartTotal" class="text-emerald-400 text-lg">R$ 0,00</span>
+        </div>
+      </div>
+
+      <button
+        id="checkoutWhatsAppBtn"
+        onclick="checkoutWhatsApp()"
+        class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-600/25 transition active:scale-[0.98]"
+      >
+        <i class="fa-brands fa-whatsapp text-lg"></i>
+        <span>Finalizar Pedido via WhatsApp</span>
+      </button>
+
+      <button
+        onclick="clearCart()"
+        id="clearCartBtn"
+        class="w-full py-2 text-xs text-gray-400 hover:text-rose-400 transition hidden"
+      >
+        Esvaziar carrinho
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== MODAL DE LOGIN DO ADMIN ==================== -->
+  <div id="adminLoginModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-[#13131f] border border-white/10 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-violet-400">
+            <i class="fa-solid fa-shield-halved text-lg"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-white">Painel Administrativo</h3>
+            <p id="adminLoginSubtitle" class="text-xs text-gray-400">Área restrita para gestão da loja</p>
+          </div>
+        </div>
+        <button onclick="closeAdminLogin()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div id="adminEmailGroup" class="hidden">
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">E-mail do Administrador</label>
+          <input
+            type="email"
+            id="adminEmailInput"
+            placeholder="admin@ultraview.com"
+            class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-violet-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Senha de Acesso</label>
+          <input
+            type="password"
+            id="adminPasswordInput"
+            required
+            placeholder="Digite a senha do administrador"
+            class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-violet-500"
+          />
+          <p id="adminLocalHint" class="mt-2 text-xs text-cyan-400/90 flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>Modo Local: a senha padrão inicial é <strong class="text-white">admin123</strong></span>
+          </p>
+          <p id="adminLoginError" class="hidden mt-2 text-xs text-rose-400 font-medium"></p>
+        </div>
+
+        <button id="adminLoginSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm transition shadow-lg shadow-violet-600/25">
+          Entrar no Painel
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== PAINEL ADMINISTRATIVO COMPLETO ==================== -->
+  <div id="adminPanelModal" class="fixed inset-0 z-50 hidden bg-[#0a0a0f]/95 backdrop-blur-md overflow-y-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <!-- Topo do Admin -->
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-white/10">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center shadow-lg">
+            <i class="fa-solid fa-sliders text-white text-lg"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-xl font-extrabold text-white">Painel Admin • <span id="adminBrandTitle">UltraView</span></h2>
+              <span id="cloudStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border">
+                <!-- Preenchido via JS -->
+              </span>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">Gerencie produtos, preços (+100%), estoques manuais e configurações</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button onclick="openProductForm()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-lg shadow-emerald-600/20 transition">
+            <i class="fa-solid fa-plus"></i>
+            <span>Novo Produto</span>
+          </button>
+          <button onclick="closeAdminPanel()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+            <i class="fa-solid fa-store"></i>
+            <span>Voltar à Loja</span>
+          </button>
+          <button id="adminLogoutBtn" onclick="handleAdminLogout()" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition" title="Encerrar sessão">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span class="hidden sm:inline">Sair</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Aviso discreto quando em Modo Local -->
+      <div id="localModeNotice" class="hidden mt-4 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs sm:text-sm flex items-start gap-2.5">
+        <i class="fa-solid fa-triangle-exclamation text-amber-400 mt-0.5 shrink-0"></i>
+        <span>
+          <strong>Modo Local (localStorage) ativo:</strong> as alterações estão sendo salvas apenas neste navegador. Preencha <code class="bg-black/40 px-1.5 py-0.5 rounded text-amber-300">SUPABASE_URL</code> e <code class="bg-black/40 px-1.5 py-0.5 rounded text-amber-300">SUPABASE_ANON_KEY</code> no código para sincronizar na nuvem para todos os clientes.
+        </span>
+      </div>
+        </div>
+        <button onclick="closeAdminLogin()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Senha de Acesso</label>
+          <input
+            type="password"
+            id="adminPasswordInput"
+            required
+            placeholder="Digite a senha do administrador"
+            class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-violet-500"
+          />
+          <p class="mt-2 text-xs text-cyan-400/90 flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-info"></i>
+            <span>Dica: a senha padrão inicial é <strong class="text-white">admin123</strong></span>
+          </p>
+          <p id="adminLoginError" class="hidden mt-2 text-xs text-rose-400 font-medium"></p>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm transition shadow-lg shadow-violet-600/25">
+          Entrar no Painel
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== PAINEL ADMINISTRATIVO COMPLETO ==================== -->
+  <div id="adminPanelModal" class="fixed inset-0 z-50 hidden bg-[#0a0a0f]/95 backdrop-blur-md overflow-y-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <!-- Topo do Admin -->
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-white/10">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center shadow-lg">
+            <i class="fa-solid fa-sliders text-white text-lg"></i>
+          </div>
+          <div>
+            <h2 class="text-xl font-extrabold text-white">Painel Admin • <span id="adminBrandTitle">UltraView</span></h2>
+            <p class="text-xs text-gray-400">Gerencie produtos, preços (+100%), estoques manuais e configurações</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button onclick="openProductForm()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-lg shadow-emerald-600/20 transition">
+            <i class="fa-solid fa-plus"></i>
+            <span>Novo Produto</span>
+          </button>
+          <button onclick="closeAdminPanel()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+            <i class="fa-solid fa-store"></i>
+            <span>Voltar à Loja</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Cards de Resumo do Admin -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 my-6">
+        <div class="bg-[#13131f] border border-white/10 rounded-2xl p-4">
+          <div class="flex items-center justify-between text-gray-400 text-xs font-medium">
+            <span>Total de Produtos</span>
+            <i class="fa-solid fa-boxes-stacked text-violet-400"></i>
+          </div>
+          <p id="statTotal" class="text-2xl font-extrabold text-white mt-2">0</p>
+        </div>
+        <div class="bg-[#13131f] border border-white/10 rounded-2xl p-4">
+          <div class="flex items-center justify-between text-gray-400 text-xs font-medium">
+            <span>Produtos Ativos</span>
+            <i class="fa-solid fa-eye text-cyan-400"></i>
+          </div>
+          <p id="statActive" class="text-2xl font-extrabold text-emerald-400 mt-2">0</p>
+        </div>
+        <div class="bg-[#13131f] border border-white/10 rounded-2xl p-4">
+          <div class="flex items-center justify-between text-gray-400 text-xs font-medium">
+            <span>Baixo Estoque (≤ 3)</span>
+            <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
+          </div>
+          <p id="statLowStock" class="text-2xl font-extrabold text-amber-400 mt-2">0</p>
+        </div>
+        <div class="bg-[#13131f] border border-white/10 rounded-2xl p-4">
+          <div class="flex items-center justify-between text-gray-400 text-xs font-medium">
+            <span>Esgotados (0)</span>
+            <i class="fa-solid fa-ban text-rose-400"></i>
+          </div>
+          <p id="statOutOfStock" class="text-2xl font-extrabold text-rose-400 mt-2">0</p>
+        </div>
+      </div>
+
+      <!-- Navegação de Abas do Admin -->
+      <div class="flex items-center gap-2 border-b border-white/10 mb-6 overflow-x-auto pb-2">
+        <button onclick="switchAdminTab('products')" id="tabBtn-products" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
+          <i class="fa-solid fa-list-check mr-1.5"></i> Produtos & Estoque
+        </button>
+        <button onclick="switchAdminTab('bulk')" id="tabBtn-bulk" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
+          <i class="fa-solid fa-file-import mr-1.5"></i> Importação Rápida (+100%)
+        </button>
+        <button onclick="switchAdminTab('settings')" id="tabBtn-settings" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
+          <i class="fa-solid fa-gear mr-1.5"></i> Configurações & Backup
+        </button>
+      </div>
+
+      <!-- ABA 1: LISTA DE PRODUTOS & CONTROLE DE ESTOQUE -->
+      <div id="adminTab-products" class="space-y-4">
+        <div class="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
+          <div class="relative flex-1 max-w-md">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+            <input
+              type="text"
+              id="adminSearchInput"
+              oninput="renderAdminProducts()"
+              placeholder="Filtrar produtos no painel..."
+              class="w-full bg-[#13131f] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500"
+            />
+          </div>
+          <p class="text-xs text-gray-400">
+            <i class="fa-solid fa-circle-info text-cyan-400 mr-1"></i>
+            Altere o estoque diretamente nos botões <strong>- / +</strong> ou digitando o número.
+          </p>
+        </div>
+
+        <div class="bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-white/5 text-gray-400 text-xs uppercase tracking-wider border-b border-white/10">
+                  <th class="py-3.5 px-4">Produto</th>
+                  <th class="py-3.5 px-4">Categoria</th>
+                  <th class="py-3.5 px-4">Preço Venda</th>
+                  <th class="py-3.5 px-4 text-center">Estoque Manual</th>
+                  <th class="py-3.5 px-4 text-center">Status</th>
+                  <th class="py-3.5 px-4 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="adminProductsTableBody" class="divide-y divide-white/5 text-sm">
+                <!-- Renderizado via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 2: IMPORTAÇÃO RÁPIDA / AÇÃO EM MASSA -->
+      <div id="adminTab-bulk" class="hidden">
+        <div class="bg-[#13131f] border border-white/10 rounded-2xl p-6 max-w-4xl">
+          <div class="flex items-start gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+            </div>
+            <div>
+              <h3 class="text-lg font-bold text-white">Importação Rápida em Massa</h3>
+              <p class="text-xs sm:text-sm text-gray-400 mt-0.5">
+                Cole uma lista de produtos (um por linha) no formato: <code class="text-cyan-300 bg-black/40 px-1.5 py-0.5 rounded">Nome | Preço Base | Estoque | Categoria</code>
+              </p>
+            </div>
+          </div>
+
+          <textarea
+            id="bulkImportTextarea"
+            rows="7"
+            placeholder="Exemplo:&#10;Netflix 4K (30 dias) | 19,90 | 20 | Streaming&#10;Midjourney Pro (30 dias) | 35,00 | 10 | Inteligência Artificial&#10;Adobe Creative Cloud | 45,00 | 5 | Softwares & Licenças"
+            class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl p-4 text-sm text-white placeholder-gray-500 font-mono focus:outline-none focus:border-violet-500"
+          ></textarea>
+
+          <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="bulkApplyDouble" checked class="w-4 h-4 rounded accent-violet-600" />
+              <span class="text-sm text-gray-200 font-medium">
+                Aplicar <span class="text-emerald-400 font-bold">+100% (dobro)</span> sobre o preço base colado
+              </span>
+            </label>
+
+            <button onclick="processBulkImport()" class="px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-violet-600/25 transition">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+              <span>Importar Produtos Agora</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 3: CONFIGURAÇÕES & BACKUP -->
+      <div id="adminTab-settings" class="hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Formulário de Configurações -->
+          <form onsubmit="saveSettings(event)" class="bg-[#13131f] border border-white/10 rounded-2xl p-6 space-y-4">
+            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-store text-violet-400"></i>
+              Configurações da Loja
+            </h3>
+          <!-- Backup & Restauração + Sincronização Nuvem -->
+          <div class="bg-[#13131f] border border-white/10 rounded-2xl p-6 flex flex-col justify-between space-y-5">
+            <div class="space-y-5">
+              <!-- Bloco Supabase -->
+              <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-up text-emerald-400"></i>
+                    Sincronização Supabase (Nuvem)
+                  </h3>
+                  <span id="settingsCloudPill" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-black/40 text-gray-300">Local</span>
+                </div>
+                <p class="text-xs text-gray-300 leading-relaxed">
+                  Use o botão abaixo para enviar os produtos atuais (incluindo os 10 itens iniciais com fotos) e as configurações da loja direto para o seu banco Supabase.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <button onclick="syncCatalogToSupabase()" class="flex-1 py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-600/20">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    Enviar catálogo atual para o Supabase
+                  </button>
+                  <button onclick="copySupabaseSQL()" class="py-2.5 px-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-gray-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition" title="Copiar SQL para criar as tabelas no Supabase">
+                    <i class="fa-solid fa-code text-cyan-400"></i>
+                    Copiar SQL
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <h3 class="text-lg font-bold text-white flex items-center gap-2 mb-2">
+                  <i class="fa-solid fa-database text-cyan-400"></i>
+                  Backup & Restauração (JSON)
+                </h3>
+                <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">
+                  Exporte uma cópia de segurança do seu catálogo e configurações ou restaure a partir de um arquivo JSON.
+                </p>
+
+                <div class="mt-4 space-y-3">
+                  <button onclick="exportBackup()" class="w-full py-3 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-sm font-semibold flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-download text-cyan-400"></i>
+                    Exportar Catálogo e Configurações (.json)
+                  </button>
+
+                  <label class="w-full py-3 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
+                    <i class="fa-solid fa-upload text-violet-400"></i>
+                    Importar Backup (.json)
+                    <input type="file" accept=".json" onchange="importBackup(event)" class="hidden" />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-white/10">
+              <button onclick="requestRestoreDefault()" class="w-full py-3 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-sm font-semibold flex items-center justify-center gap-2 transition">
+                <i class="fa-solid fa-rotate-left"></i>
+                Restaurar Catálogo Padrão da UltraView
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL ADICIONAR / EDITAR PRODUTO ==================== -->
+  <div id="productFormModal" class="fixed inset-0 z-[60] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+    <div class="w-full max-w-2xl bg-[#13131f] border border-white/10 rounded-2xl p-6 shadow-2xl my-8">
+      <div class="flex items-center justify-between mb-5 pb-3 border-b border-white/10">
+        <h3 id="productFormTitle" class="text-lg font-bold text-white">Novo Produto</h3>
+        <button onclick="closeProductForm()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveProduct(event)" class="space-y-4">
+        <input type="hidden" id="prodId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Nome do Produto *</label>
+            <input type="text" id="prodName" required placeholder="Ex: ChatGPT Plus (30 dias)" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Categoria *</label>
+            <select id="prodCategory" required class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
+              <option value="Inteligência Artificial">Inteligência Artificial</option>
+              <option value="Streaming">Streaming</option>
+              <option value="Softwares & Licenças">Softwares & Licenças</option>
+              <option value="Redes Sociais">Redes Sociais</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Descrição Curta *</label>
+          <textarea id="prodDescription" rows="2" required placeholder="Descreva os benefícios e prazo de entrega..." class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500"></textarea>
+        </div>
+
+        <!-- Calculadora de Preço +100% -->
+        <div class="p-4 rounded-xl bg-violet-500/10 border border-violet-500/25 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-violet-300 uppercase tracking-wider">Precificação Inteligente</span>
+            <button type="button" onclick="applyDoublePrice()" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold flex items-center gap-1.5 transition shadow">
+              <i class="fa-solid fa-calculator"></i> Aplicar +100%
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Preço Base / Concorrente (R$)</label>
+              <input type="number" step="0.01" min="0" id="prodBasePrice" placeholder="Ex: 24.95" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-emerald-300 font-semibold mb-1">Preço de Venda Final (R$) *</label>
+              <input type="number" step="0.01" min="0" id="prodPrice" required placeholder="Ex: 49.90" class="w-full bg-[#0a0a0f] border border-emerald-500/40 rounded-xl px-3.5 py-2 text-sm text-emerald-300 font-bold focus:outline-none focus:border-emerald-400" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Estoque Manual *</label>
+            <input type="number" min="0" id="prodStock" required value="10" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Tag / Destaque</label>
+            <input type="text" id="prodBadge" placeholder="Ex: Mais Vendido, Oferta" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Status na Vitrine</label>
+            <select id="prodActive" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
+              <option value="true">Ativo (Visível)</option>
+              <option value="false">Oculto</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">URL da Imagem (opcional)</label>
+            <input type="url" id="prodImage" oninput="updateImagePreview(this.value)" placeholder="https://..." class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+            <!-- Pré-visualização instantânea da imagem -->
+            <div id="prodImagePreviewBox" class="mt-2.5 hidden">
+              <p class="text-[11px] text-gray-400 mb-1">Pré-visualização:</p>
+              <img id="prodImagePreview" src="" alt="Prévia do produto" class="w-full h-28 object-cover rounded-xl border border-white/10 bg-[#0a0a0f]" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Ícone Visual (caso sem imagem)</label>
+            <select id="prodIcon" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
+              <option value="fa-robot">Robô / IA</option>
+              <option value="fa-wand-magic-sparkles">Brilho / IA</option>
+              <option value="fa-palette">Design / Canva</option>
+              <option value="fa-windows">Sistema / Windows</option>
+              <option value="fa-file-word">Pacote Office</option>
+              <option value="fa-film">Vídeo / Edição</option>
+              <option value="fa-tv">Streaming / TV</option>
+              <option value="fa-music">Música / Spotify</option>
+              <option value="fa-users">Seguidores / Social</option>
+              <option value="fa-eye">Visualizações / Social</option>
+              <option value="fa-bolt">Digital / Padrão</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-3 border-t border-white/10">
+          <button type="button" onclick="closeProductForm()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 text-sm font-semibold transition">
+            Cancelar
+          </button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition shadow-lg shadow-emerald-600/20">
+            Salvar Produto
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DE CONFIRMAÇÃO CUSTOMIZADO ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-[70] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-[#13131f] border border-white/10 rounded-2xl p-6 shadow-2xl">
+      <h3 id="confirmTitle" class="text-lg font-bold text-white">Confirmar ação</h3>
+      <p id="confirmMessage" class="text-sm text-gray-300 mt-2"></p>
+      <div class="flex justify-end gap-2.5 mt-6">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 text-sm font-semibold">Cancelar</button>
+        <button id="confirmActionBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONTAINER DE TOASTS ==================== -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2.5 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- ==================== LÓGICA JAVASCRIPT ==================== -->
+  <script>
+    // =========================================================================
+    // 0. CONFIGURAÇÃO DO SUPABASE (MODO NUVEM vs MODO LOCAL)
+    // =========================================================================
+    const SUPABASE_URL = 'COLE_SUA_URL_DO_SUPABASE_AQUI';
+    const SUPABASE_ANON_KEY = 'COLE_SUA_ANON_KEY_DO_SUPABASE_AQUI';
+
+    const isCloudMode =
+      typeof SUPABASE_URL === 'string' &&
+      SUPABASE_URL.startsWith('https://') &&
+      !SUPABASE_URL.includes('COLE_SUA_URL') &&
+      typeof SUPABASE_ANON_KEY === 'string' &&
+      SUPABASE_ANON_KEY.length > 20 &&
+      !SUPABASE_ANON_KEY.includes('COLE_SUA_ANON_KEY') &&
+      typeof window.supabase !== 'undefined';
+
+    const supabaseClient = isCloudMode
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    // =========================================================================
+    // 1. DADOS PADRÃO E CHAVES DE ARMAZENAMENTO (V2)
+    // =========================================================================
+    const STORAGE_KEYS = {
+// ... existing code ... -->
+    // =========================================================================
+    // 3. PERSISTÊNCIA (SUPABASE NUVEM + LOCALSTORAGE FALLBACK)
+    // =========================================================================
+    function mapProductFromDB(row) {
+      return {
+        id: String(row.id),
+        name: row.name || '',
+        category: row.category || 'Softwares & Licenças',
+        description: row.description || '',
+        basePrice: Number(row.base_price ?? row.basePrice ?? 0),
+        price: Number(row.price ?? 0),
+        stock: Number(row.stock ?? 0),
+        badge: row.badge || '',
+        icon: row.icon || 'fa-bolt',
+        image: row.image || '',
+        active: row.active !== false,
+      };
+    }
+
+    function mapProductToDB(p) {
+      return {
+        id: String(p.id),
+        name: p.name,
+        category: p.category,
+        description: p.description,
+        base_price: Number(p.basePrice || 0),
+        price: Number(p.price || 0),
+        stock: Number(p.stock || 0),
+        badge: p.badge || '',
+        icon: p.icon || 'fa-bolt',
+        image: p.image || '',
+        active: Boolean(p.active),
+      };
+    }
+
+    function mapSettingsFromDB(row) {
+      return {
+        ...DEFAULT_SETTINGS,
+        brandName: row.brand_name || DEFAULT_SETTINGS.brandName,
+        whatsapp: row.whatsapp || DEFAULT_SETTINGS.whatsapp,
+        heroSubtitle: row.hero_subtitle || DEFAULT_SETTINGS.heroSubtitle,
+      };
+    }
+
+    async function loadState() {
+      // Carrega carrinho local sempre do localStorage
+      try {
+        const savedCart = localStorage.getItem(STORAGE_KEYS.CART);
+        cart = savedCart ? JSON.parse(savedCart) : [];
+      } catch (e) {
+        cart = [];
+      }
+
+      if (isCloudMode && supabaseClient) {
+        try {
+          // Verifica sessão ativa do admin
+          const { data: sessionData } = await supabaseClient.auth.getSession();
+          isAdminAuthenticated = Boolean(sessionData?.session);
+
+          // Busca produtos no Supabase
+          const { data: dbProducts, error: prodErr } = await supabaseClient
+            .from('products')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+          if (!prodErr && Array.isArray(dbProducts) && dbProducts.length > 0) {
+            products = dbProducts.map(mapProductFromDB);
+          } else {
+            // Se o banco ainda estiver vazio, exibe catálogo padrão até o admin sincronizar
+            products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+          }
+
+          // Busca configurações no Supabase (id = 1)
+          const { data: dbSettings, error: setErr } = await supabaseClient
+            .from('store_settings')
+            .select('*')
+            .eq('id', 1)
+            .maybeSingle();
+
+          if (!setErr && dbSettings) {
+            settings = mapSettingsFromDB(dbSettings);
+          } else {
+            settings = { ...DEFAULT_SETTINGS };
+          }
+          return;
+        } catch (err) {
+          console.error('Erro ao conectar ao Supabase, usando fallback local:', err);
+          showToast('Aviso: falha ao carregar da nuvem, exibindo dados locais.', 'error');
+        }
+      }
+
+      // Modo Local (localStorage)
+      try {
+        const savedProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
+        products = savedProducts ? JSON.parse(savedProducts) : JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+
+        const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+        settings = savedSettings ? { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) } : { ...DEFAULT_SETTINGS };
+      } catch (e) {
+        products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+        settings = { ...DEFAULT_SETTINGS };
+      }
+    }
+
+    function saveProducts() {
+      localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
+    }
+
+    function saveSettingsToStorage() {
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+    }
+
+    function saveCart() {
+      localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
+    }
+
+    // =========================================================================
+    // 4. UTILITÁRIOS DE FORMATAÇÃO E TOAST
+    // =========================================================================
+    function formatBRL(value) {
+      return Number(value || 0).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+      });
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600/95 border-emerald-400/40 text-white',
+        error: 'bg-rose-600/95 border-rose-400/40 text-white',
+        info: 'bg-violet-600/95 border-violet-400/40 text-white',
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        info: 'fa-circle-info',
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-sm font-medium backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirmModal();
+    });
+
+    // =========================================================================
+    // 5. RENDERIZAÇÃO DA VITRINE
+    // =========================================================================
+    function applyBranding() {
+      document.title = `${settings.brandName} | Loja Digital Premium`;
+      document.getElementById('headerBrandName').textContent = settings.brandName;
+      document.getElementById('footerBrandName').textContent = settings.brandName;
+      document.getElementById('adminBrandTitle').textContent = settings.brandName;
+      document.getElementById('heroSubtitle').textContent = settings.heroSubtitle;
+      document.getElementById('footerYear').textContent = new Date().getFullYear();
+    }
+
+    function renderCategoryTabs() {
+      const container = document.getElementById('categoryTabs');
+      container.innerHTML = CATEGORIES.map((cat) => {
+        const isActive = cat === selectedCategory;
+        return `
+          <button
+            onclick="selectCategory('${cat}')"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap border ${
+              isActive
+                ? 'bg-violet-600 border-violet-500 text-white shadow-lg shadow-violet-600/25'
+                : 'bg-[#13131f] border-white/10 text-gray-300 hover:text-white hover:border-white/20'
+            }"
+          >
+            ${cat}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCategory(category) {
+      selectedCategory = category;
+      renderCategoryTabs();
+      renderStoreProducts();
+    }
+
+    function handleSearch(val) {
+      searchQuery = val.trim().toLowerCase();
+      document.getElementById('searchInputDesktop').value = val;
+      document.getElementById('searchInputMobile').value = val;
+      renderStoreProducts();
+    }
+
+    function resetFilters() {
+      selectedCategory = 'Todos';
+      handleSearch('');
+      renderCategoryTabs();
+      renderStoreProducts();
+    }
+
+    function getCategoryGradient(category) {
+      switch (category) {
+        case 'Inteligência Artificial':
+          return 'from-violet-600/30 via-fuchsia-600/20 to-cyan-500/20 text-violet-300';
+        case 'Streaming':
+          return 'from-rose-600/30 via-purple-600/20 to-indigo-600/20 text-rose-300';
+        case 'Softwares & Licenças':
+          return 'from-cyan-600/30 via-blue-600/20 to-indigo-600/20 text-cyan-300';
+        case 'Redes Sociais':
+          return 'from-emerald-600/30 via-teal-600/20 to-cyan-600/20 text-emerald-300';
+        default:
+          return 'from-violet-600/30 to-indigo-600/20 text-violet-300';
+      }
+    }
+
+    function getStockBadgeHTML(stock) {
+      if (stock <= 0) {
+        return `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/25 px-2.5 py-1 rounded-lg">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Esgotado
+        </span>`;
+      }
+      if (stock <= 3) {
+        return `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 rounded-lg">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> Últimas unidades (${stock})
+        </span>`;
+      }
+      return `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-lg">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${stock} em estoque
+      </span>`;
+    }
+
+    function renderStoreProducts() {
+      const grid = document.getElementById('productsGrid');
+      const emptyState = document.getElementById('emptyState');
+
+      const filtered = products.filter((p) => {
+        if (!p.active) return false;
+        const matchesCat = selectedCategory === 'Todos' || p.category === selectedCategory;
+        const matchesSearch =
+          !searchQuery ||
+          p.name.toLowerCase().includes(searchQuery) ||
+          p.description.toLowerCase().includes(searchQuery) ||
+          p.category.toLowerCase().includes(searchQuery);
+        return matchesCat && matchesSearch;
+      });
+
+      document.getElementById('productCountLabel').textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      grid.innerHTML = filtered
+        .map((p) => {
+          const isOut = p.stock <= 0;
+          const grad = getCategoryGradient(p.category);
+          const fallbackUrl = `https://placehold.co/600x360/13131f/7c3aed?text=${encodeURIComponent(p.name)}`;
+          const visualBlock = p.image
+            ? `<img src="${p.image}" alt="${p.name}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackUrl}';" class="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-500" />`
+            : `<div class="w-full h-44 bg-gradient-to-br ${grad} flex items-center justify-center group-hover:scale-105 transition-transform duration-500">
+                <i class="fa-solid ${p.icon || 'fa-bolt'} text-5xl opacity-90 drop-shadow-lg"></i>
+              </div>`;
+
+          return `
+            <article class="group bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden flex flex-col justify-between card-glow transition-all duration-300 hover:border-violet-500/40 ${isOut ? 'opacity-75' : ''}">
+              <div>
+                <!-- Foto em Destaque com Badges Sobrepostos -->
+                <div class="relative w-full h-44 overflow-hidden bg-[#0a0a0f] border-b border-white/10">
+                  ${visualBlock}
+                  <div class="absolute inset-0 bg-gradient-to-t from-[#13131f]/80 via-transparent to-black/40 pointer-events-none"></div>
+
+                  <!-- Badge de Categoria e Destaque no Topo -->
+                  <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold text-cyan-200 bg-black/70 backdrop-blur-md border border-cyan-400/30 px-2.5 py-0.5 rounded-full truncate">
+                      ${p.category}
+                    </span>
+                    ${
+                      p.badge
+                        ? `<span class="text-[11px] font-bold text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 px-2.5 py-0.5 rounded-full shrink-0 shadow-lg">${p.badge}</span>`
+                        : ''
+                    }
+                  </div>
+
+                  <!-- Badge de Estoque Sobreposto na Base da Foto -->
+                  <div class="absolute bottom-2.5 left-2.5">
+                    <div class="backdrop-blur-md rounded-lg bg-black/55">
+                      ${getStockBadgeHTML(p.stock)}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Nome e Descrição -->
+                <div class="p-4 pb-0">
+                  <h3 class="text-base font-bold text-white leading-snug">${p.name}</h3>
+                  <p class="text-xs text-gray-400 mt-1.5 line-clamp-2 leading-relaxed">${p.description}</p>
+                </div>
+              </div>
+
+              <div class="p-4 pt-3.5 mt-3 border-t border-white/10 space-y-3">
+                <div class="flex items-end justify-between gap-2">
+                  <div>
+                    <span class="block text-[11px] text-gray-400">Por apenas</span>
+                    <span class="text-2xl font-extrabold text-white tracking-tight">${formatBRL(p.price)}</span>
+                  </div>
+                  <span class="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
+                    <i class="fa-brands fa-pix"></i> Pix
+                  </span>
+                </div>
+
+                <button
+                  onclick="addToCart('${p.id}')"
+                  ${isOut ? 'disabled' : ''}
+                  class="w-full py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] ${
+                    isOut
+                      ? 'bg-white/5 text-gray-500 border border-white/10 cursor-not-allowed'
+                      : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20'
+                  }"
+                >
+                  <i class="fa-solid ${isOut ? 'fa-ban' : 'fa-cart-plus'}"></i>
+                  <span>${isOut ? 'Produto Esgotado' : 'Adicionar ao Carrinho'}</span>
+                </button>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // 6. CARRINHO E CHECKOUT WHATSAPP
+    // =========================================================================
+    function toggleCart(open) {
+      const overlay = document.getElementById('cartOverlay');
+      const drawer = document.getElementById('cartDrawer');
+      if (open) {
+        overlay.classList.remove('hidden');
+        drawer.classList.remove('translate-x-full');
+        renderCart();
+      } else {
+        overlay.classList.add('hidden');
+        drawer.classList.add('translate-x-full');
+      }
+    }
+
+    function addToCart(productId) {
+      const product = products.find((p) => p.id === productId);
+      if (!product || product.stock <= 0) {
+        showToast('Este produto está esgotado.', 'error');
+        return;
+      }
+
+      const existing = cart.find((item) => item.productId === productId);
+      if (existing) {
+        if (existing.qty >= product.stock) {
+          showToast(`Limite de estoque atingido (${product.stock} un.).`, 'info');
+          return;
+        }
+        existing.qty += 1;
+      } else {
+        cart.push({ productId, qty: 1 });
+      }
+
+      saveCart();
+      updateCartBadge();
+      showToast(`${product.name} adicionado ao carrinho!`, 'success');
+    }
+
+    function updateCartQty(productId, delta) {
+      const item = cart.find((i) => i.productId === productId);
+      const product = products.find((p) => p.id === productId);
+      if (!item || !product) return;
+
+      const nextQty = item.qty + delta;
+      if (nextQty <= 0) {
+        cart = cart.filter((i) => i.productId !== productId);
+      } else if (nextQty > product.stock) {
+        showToast(`Estoque máximo disponível: ${product.stock} unidade(s).`, 'info');
+        return;
+      } else {
+        item.qty = nextQty;
+      }
+
+      saveCart();
+      updateCartBadge();
+      renderCart();
+    }
+
+    function removeFromCart(productId) {
+      cart = cart.filter((i) => i.productId !== productId);
+      saveCart();
+      updateCartBadge();
+      renderCart();
+    }
+
+    function clearCart() {
+      cart = [];
+      saveCart();
+      updateCartBadge();
+      renderCart();
+      showToast('Carrinho esvaziado.', 'info');
+    }
+
+    function updateCartBadge() {
+      // Limpa itens inválidos ou sem estoque
+      cart = cart.filter((item) => {
+        const p = products.find((prod) => prod.id === item.productId && prod.active && prod.stock > 0);
+        if (!p) return false;
+        if (item.qty > p.stock) item.qty = p.stock;
+        return true;
+      });
+      saveCart();
+
+      const totalQty = cart.reduce((acc, i) => acc + i.qty, 0);
+      document.getElementById('cartBadge').textContent = totalQty;
+      document.getElementById('cartDrawerCount').textContent = totalQty;
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cartItemsContainer');
+      const checkoutBtn = document.getElementById('checkoutWhatsAppBtn');
+      const clearBtn = document.getElementById('clearCartBtn');
+
+      if (cart.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-white/5 flex items-center justify-center text-gray-500 mb-3">
+              <i class="fa-solid fa-cart-shopping text-2xl"></i>
+            </div>
+            <p class="text-sm font-semibold text-gray-300">Seu carrinho está vazio</p>
+            <p class="text-xs text-gray-500 mt-1">Adicione produtos da vitrine para finalizar pelo WhatsApp.</p>
+          </div>
+        `;
+        document.getElementById('cartSubtotal').textContent = formatBRL(0);
+        document.getElementById('cartTotal').textContent = formatBRL(0);
+        checkoutBtn.disabled = true;
+        clearBtn.classList.add('hidden');
+        return;
+      }
+
+      let total = 0;
+      container.innerHTML = cart
+        .map((item) => {
+          const p = products.find((prod) => prod.id === item.productId);
+          if (!p) return '';
+          const subtotal = p.price * item.qty;
+          total += subtotal;
+          const fallbackThumb = `https://placehold.co/100x100/13131f/7c3aed?text=${encodeURIComponent(p.name.slice(0, 2))}`;
+          const thumbHTML = p.image
+            ? `<img src="${p.image}" alt="${p.name}" onerror="this.onerror=null;this.src='${fallbackThumb}';" class="w-12 h-12 rounded-lg object-cover border border-white/10 shrink-0" />`
+            : `<div class="w-12 h-12 rounded-lg bg-violet-600/20 border border-white/10 flex items-center justify-center text-violet-300 shrink-0"><i class="fa-solid ${p.icon || 'fa-bolt'}"></i></div>`;
+
+          return `
+            <div class="bg-[#181826] border border-white/10 rounded-xl p-3 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                ${thumbHTML}
+                <div class="min-w-0 flex-1">
+                  <h4 class="text-sm font-bold text-white truncate">${p.name}</h4>
+                  <p class="text-xs text-gray-400 mt-0.5">${formatBRL(p.price)} cada • Estoque: ${p.stock}</p>
+                  <p class="text-xs font-bold text-emerald-400 mt-0.5">${formatBRL(subtotal)}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="updateCartQty('${p.id}', -1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
+                  <i class="fa-solid fa-minus"></i>
+                </button>
+                <span class="w-6 text-center text-sm font-bold text-white">${item.qty}</span>
+                <button onclick="updateCartQty('${p.id}', 1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
+                  <i class="fa-solid fa-plus"></i>
+                </button>
+                <button onclick="removeFromCart('${p.id}')" class="w-7 h-7 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 text-xs flex items-center justify-center ml-0.5" title="Remover">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      document.getElementById('cartSubtotal').textContent = formatBRL(total);
+      document.getElementById('cartTotal').textContent = formatBRL(total);
+      checkoutBtn.disabled = false;
+      clearBtn.classList.remove('hidden');
+    }
+
+    function checkoutWhatsApp() {
+      if (cart.length === 0) return;
+      const phone = (settings.whatsapp || '5521996946520').replace(/\D/g, '');
+      if (!phone) {
+        showToast('Número de WhatsApp não configurado no Painel Admin.', 'error');
+        return;
+      }
+
+      const customerName = (document.getElementById('cartCustomerName')?.value || '').trim();
+      const customerContact = (document.getElementById('cartCustomerContact')?.value || '').trim();
+      const paymentMethod = document.getElementById('cartPaymentMethod')?.value || 'Pix (Aprovação Imediata)';
+
+      const now = new Date();
+      const orderCode = `UV-${String(now.getTime()).slice(-5)}`;
+      const dateStr = now.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+      let total = 0;
+      const lines = [
+        `🛒 *NOVO PEDIDO — ${settings.brandName.toUpperCase()}*`,
+        `🧾 *Pedido:* #${orderCode} | 📅 ${dateStr}`,
+        '--------------------------------',
+      ];
+
+      if (customerName || customerContact) {
+        lines.push('👤 *Dados do Cliente:*');
+        if (customerName) lines.push(`• Nome: ${customerName}`);
+        if (customerContact) lines.push(`• Contato p/ entrega: ${customerContact}`);
+        lines.push('--------------------------------');
+      }
+
+      lines.push('📦 *Itens do Pedido:*');
+      cart.forEach((item) => {
+        const p = products.find((prod) => prod.id === item.productId);
+        if (p) {
+          const sub = p.price * item.qty;
+          total += sub;
+          lines.push(`• *${item.qty}x ${p.name}*`);
+          lines.push(`   Unitário: ${formatBRL(p.price)} | Subtotal: *${formatBRL(sub)}*`);
+        }
+      });
+
+      lines.push('--------------------------------');
+      lines.push(`💳 *Forma de Pagamento:* ${paymentMethod}`);
+      lines.push(`💰 *TOTAL DO PEDIDO: ${formatBRL(total)}*`);
+      lines.push('');
+      lines.push('Olá! Acabei de montar meu pedido na loja e aguardo as instruções para finalizar. ✅');
+
+      const url = `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
+      window.open(url, '_blank');
+      showToast(`Pedido #${orderCode} enviado para o WhatsApp!`, 'success');
+    }
+
+    // =========================================================================
+    // 7. AUTENTICAÇÃO E NAVEGAÇÃO DO PAINEL ADMIN
+    // =========================================================================
+    function updateCloudStatusUI() {
+      const badge = document.getElementById('cloudStatusBadge');
+      const notice = document.getElementById('localModeNotice');
+      const pill = document.getElementById('settingsCloudPill');
+      const logoutBtn = document.getElementById('adminLogoutBtn');
+
+      if (isCloudMode) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-emerald-500/15 border-emerald-500/35 text-emerald-300';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Conectado ao Supabase';
+        notice.classList.add('hidden');
+        if (pill) {
+          pill.textContent = 'Conectado';
+          pill.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300';
+        }
+        if (logoutBtn) logoutBtn.classList.remove('hidden');
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-amber-500/15 border-amber-500/35 text-amber-300';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Modo Local';
+        notice.classList.remove('hidden');
+        if (pill) {
+          pill.textContent = 'Modo Local';
+          pill.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300';
+        }
+        if (logoutBtn) logoutBtn.classList.add('hidden');
+      }
+    }
+
+    function openAdminAuth() {
+      if (isAdminAuthenticated) {
+        openAdminPanel();
+        return;
+      }
+
+      const emailGroup = document.getElementById('adminEmailGroup');
+      const emailInput = document.getElementById('adminEmailInput');
+      const localHint = document.getElementById('adminLocalHint');
+      const subtitle = document.getElementById('adminLoginSubtitle');
+
+      if (isCloudMode) {
+        emailGroup.classList.remove('hidden');
+        emailInput.required = true;
+        localHint.classList.add('hidden');
+        subtitle.textContent = 'Autenticação segura via Supabase Auth';
+      } else {
+        emailGroup.classList.add('hidden');
+        emailInput.required = false;
+        localHint.classList.remove('hidden');
+        subtitle.textContent = 'Área restrita para gestão da loja (Modo Local)';
+      }
+
+      document.getElementById('adminPasswordInput').value = '';
+      document.getElementById('adminLoginError').classList.add('hidden');
+      document.getElementById('adminLoginModal').classList.remove('hidden');
+      setTimeout(() => {
+        if (isCloudMode) emailInput.focus();
+        else document.getElementById('adminPasswordInput').focus();
+      }, 100);
+    }
+
+    function closeAdminLogin() {
+      document.getElementById('adminLoginModal').classList.add('hidden');
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('adminLoginError');
+      const submitBtn = document.getElementById('adminLoginSubmitBtn');
+      const password = document.getElementById('adminPasswordInput').value;
+      errEl.classList.add('hidden');
+
+      if (isCloudMode && supabaseClient) {
+        const email = document.getElementById('adminEmailInput').value.trim();
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Autenticando...';
+        try {
+          const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) {
+            errEl.textContent = 'E-mail ou senha inválidos no Supabase.';
+            errEl.classList.remove('hidden');
+          } else {
+            isAdminAuthenticated = true;
+            closeAdminLogin();
+            openAdminPanel();
+            showToast('Conectado ao Painel Admin (Supabase)!', 'success');
+          }
+        } catch (err) {
+          errEl.textContent = 'Erro de conexão com o Supabase.';
+          errEl.classList.remove('hidden');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Entrar no Painel';
+        }
+        return;
+      }
+
+      // Modo Local
+      if (password === settings.adminPassword) {
+        isAdminAuthenticated = true;
+        closeAdminLogin();
+        openAdminPanel();
+        showToast('Bem-vindo ao Painel Admin!', 'success');
+      } else {
+        errEl.textContent = 'Senha incorreta. Tente novamente.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    async function handleAdminLogout() {
+      if (isCloudMode && supabaseClient) {
+        await supabaseClient.auth.signOut();
+      }
+      isAdminAuthenticated = false;
+      closeAdminPanel();
+      showToast('Sessão do administrador encerrada.', 'info');
+    }
+
+    function openAdminPanel() {
+      document.getElementById('adminPanelModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      updateCloudStatusUI();
+      switchAdminTab('products');
+      updateAdminStats();
+      renderAdminProducts();
+      populateSettingsForm();
+    }
+
+    function closeAdminPanel() {
+      document.getElementById('adminPanelModal').classList.add('hidden');
+      document.body.style.overflow = '';
+      renderStoreProducts();
+      updateCartBadge();
+    }
+
+    function switchAdminTab(tabName) {
+      ['products', 'bulk', 'settings'].forEach((t) => {
+        const panel = document.getElementById(`adminTab-${t}`);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        if (t === tabName) {
+          panel.classList.remove('hidden');
+          btn.className = 'admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-violet-600 text-white shadow-lg shadow-violet-600/25';
+        } else {
+          panel.classList.add('hidden');
+          btn.className = 'admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-white/5 text-gray-300 hover:bg-white/10';
+        }
+      });
+    }
+
+    function updateAdminStats() {
+      const total = products.length;
+      const active = products.filter((p) => p.active).length;
+      const lowStock = products.filter((p) => p.stock > 0 && p.stock <= 3).length;
+      const outOfStock = products.filter((p) => p.stock <= 0).length;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statActive').textContent = active;
+      document.getElementById('statLowStock').textContent = lowStock;
+      document.getElementById('statOutOfStock').textContent = outOfStock;
+    }
+
+    // =========================================================================
+    // 8. GESTÃO DE PRODUTOS E ESTOQUE MANUAL NO ADMIN
+    // =========================================================================
+    function renderAdminProducts() {
+      const tbody = document.getElementById('adminProductsTableBody');
+      const query = (document.getElementById('adminSearchInput')?.value || '').trim().toLowerCase();
+
+      const list = products.filter(
+        (p) => !query || p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query)
+      );
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-gray-400">Nenhum produto encontrado.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list
+        .map((p) => {
+          const stockColor =
+            p.stock <= 0 ? 'text-rose-400 border-rose-500/40' : p.stock <= 3 ? 'text-amber-300 border-amber-500/40' : 'text-emerald-300 border-white/10';
+          const fallbackThumb = `https://placehold.co/80x80/13131f/7c3aed?text=${encodeURIComponent(p.name.slice(0, 2))}`;
+          const adminThumb = p.image
+            ? `<img src="${p.image}" alt="${p.name}" onerror="this.onerror=null;this.src='${fallbackThumb}';" class="w-10 h-10 rounded-lg object-cover border border-white/10 shrink-0" />`
+            : `<div class="w-10 h-10 rounded-lg bg-violet-600/20 border border-white/10 flex items-center justify-center text-violet-300 shrink-0"><i class="fa-solid ${p.icon || 'fa-bolt'}"></i></div>`;
+
+          return `
+            <tr class="hover:bg-white/[0.02] transition">
+              <td class="py-3.5 px-4">
+                <div class="flex items-center gap-3">
+                  ${adminThumb}
+                  <div>
+                    <div class="font-semibold text-white">${p.name}</div>
+                    ${p.badge ? `<span class="text-[10px] font-bold text-violet-300 bg-violet-500/20 px-2 py-0.5 rounded-full">${p.badge}</span>` : ''}
+                  </div>
+                </div>
+              </td>
+              <td class="py-3.5 px-4 text-gray-300 text-xs">${p.category}</td>
+              <td class="py-3.5 px-4 font-bold text-emerald-400">${formatBRL(p.price)}</td>
+              <td class="py-3.5 px-4">
+                <div class="flex items-center justify-center gap-1.5">
+                  <button onclick="adjustStock('${p.id}', -1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
+                    <i class="fa-solid fa-minus"></i>
+                  </button>
+                  <input
+                    type="number"
+                    min="0"
+                    value="${p.stock}"
+                    onchange="setStockDirect('${p.id}', this.value)"
+                    class="w-14 text-center bg-[#0a0a0f] border ${stockColor} rounded-lg py-1 text-sm font-bold focus:outline-none focus:border-violet-500"
+                  />
+                  <button onclick="adjustStock('${p.id}', 1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
+                    <i class="fa-solid fa-plus"></i>
+    async function adjustStock(id, delta) {
+      const p = products.find((item) => item.id === id);
+      if (!p) return;
+      p.stock = Math.max(0, Number(p.stock) + delta);
+      saveProducts();
+      updateAdminStats();
+      renderAdminProducts();
+      renderStoreProducts();
+      updateCartBadge();
+
+      if (isCloudMode && supabaseClient) {
+        const { error } = await supabaseClient.from('products').update({ stock: p.stock }).eq('id', p.id);
+        if (error) {
+          showToast('Erro ao salvar estoque no Supabase.', 'error');
+        } else {
+          showToast(`Estoque de "${p.name}" salvo na nuvem (${p.stock}).`, 'success');
+        }
+      }
+    }
+
+    async function setStockDirect(id, value) {
+      const p = products.find((item) => item.id === id);
+      if (!p) return;
+      const num = parseInt(value, 10);
+      p.stock = isNaN(num) || num < 0 ? 0 : num;
+      saveProducts();
+      updateAdminStats();
+      renderAdminProducts();
+      renderStoreProducts();
+      updateCartBadge();
+
+      if (isCloudMode && supabaseClient) {
+        const { error } = await supabaseClient.from('products').update({ stock: p.stock }).eq('id', p.id);
+        if (error) {
+          showToast('Erro ao atualizar estoque no Supabase.', 'error');
+          return;
+        }
+      }
+      showToast(`Estoque de "${p.name}" atualizado para ${p.stock}.`, 'info');
+    }
+
+    async function toggleProductStatus(id) {
+      const p = products.find((item) => item.id === id);
+      if (!p) return;
+      p.active = !p.active;
+      saveProducts();
+      updateAdminStats();
+      renderAdminProducts();
+      renderStoreProducts();
+      updateCartBadge();
+
+      if (isCloudMode && supabaseClient) {
+        const { error } = await supabaseClient.from('products').update({ active: p.active }).eq('id', p.id);
+        if (error) showToast('Erro ao atualizar status no Supabase.', 'error');
+      }
+    }
+
+    function requestDeleteProduct(id) {
+      const p = products.find((item) => item.id === id);
+      if (!p) return;
+      openConfirmModal(
+        'Excluir Produto',
+        `Tem certeza que deseja excluir "${p.name}" do catálogo? Esta ação não pode ser desfeita.`,
+        async () => {
+          if (isCloudMode && supabaseClient) {
+            const { error } = await supabaseClient.from('products').delete().eq('id', id);
+            if (error) {
+              showToast('Erro ao excluir produto no Supabase.', 'error');
+              return;
+            }
+          }
+          products = products.filter((item) => item.id !== id);
+          saveProducts();
+          updateAdminStats();
+          renderAdminProducts();
+          renderStoreProducts();
+          updateCartBadge();
+          showToast('Produto excluído com sucesso.', 'info');
+        }
+      );
+    }
+    async function saveProduct(e) {
+      e.preventDefault();
+      const id = document.getElementById('prodId').value;
+      const data = {
+        id: id || 'p_' + Date.now(),
+        name: document.getElementById('prodName').value.trim(),
+        category: document.getElementById('prodCategory').value,
+        description: document.getElementById('prodDescription').value.trim(),
+        basePrice: parseFloat(document.getElementById('prodBasePrice').value) || 0,
+        price: parseFloat(document.getElementById('prodPrice').value) || 0,
+        stock: Math.max(0, parseInt(document.getElementById('prodStock').value, 10) || 0),
+        badge: document.getElementById('prodBadge').value.trim(),
+        active: document.getElementById('prodActive').value === 'true',
+        image: document.getElementById('prodImage').value.trim(),
+        icon: document.getElementById('prodIcon').value,
+      };
+
+      if (isCloudMode && supabaseClient) {
+        const dbPayload = mapProductToDB(data);
+        const { error } = id
+          ? await supabaseClient.from('products').update(dbPayload).eq('id', id)
+          : await supabaseClient.from('products').insert([dbPayload]);
+
+        if (error) {
+          showToast('Erro ao salvar produto no Supabase. Verifique as permissões.', 'error');
+          return;
+        }
+      }
+
+      if (id) {
+        const idx = products.findIndex((p) => p.id === id);
+        if (idx !== -1) products[idx] = data;
+        showToast('Produto atualizado com sucesso!', 'success');
+      } else {
+        products.unshift(data);
+        showToast('Novo produto adicionado ao catálogo!', 'success');
+      }
+
+      saveProducts();
+      closeProductForm();
+      updateAdminStats();
+      renderAdminProducts();
+      renderStoreProducts();
+    }
+
+    // =========================================================================
+    // 10. IMPORTAÇÃO RÁPIDA EM MASSA (+100%)
+    // =========================================================================
+    async function processBulkImport() {
+      const raw = document.getElementById('bulkImportTextarea').value.trim();
+      const applyDouble = document.getElementById('bulkApplyDouble').checked;
+
+      if (!raw) {
+        showToast('Cole pelo menos uma linha de produto para importar.', 'error');
+        return;
+      }
+
+      const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean);
+      const newItems = [];
+
+      lines.forEach((line, index) => {
+        const parts = line.split('|').map((s) => s.trim());
+        if (parts.length < 2) return;
+
+        const name = parts[0];
+        const basePrice = parseFloat((parts[1] || '0').replace('R$', '').replace(',', '.').trim());
+        const stock = parseInt(parts[2] || '10', 10);
+        const rawCategory = parts[3] || 'Softwares & Licenças';
+        const validCategory = CATEGORIES.includes(rawCategory) && rawCategory !== 'Todos' ? rawCategory : 'Softwares & Licenças';
+
+        if (!name || isNaN(basePrice)) return;
+
+        const finalPrice = applyDouble ? Number((basePrice * 2).toFixed(2)) : Number(basePrice.toFixed(2));
+
+        newItems.push({
+          id: `bulk_${Date.now()}_${index}`,
+          name,
+          category: validCategory,
+          description: `Acesso digital ${name} com entrega rápida e suporte dedicado ${settings.brandName}.`,
+          basePrice,
+          price: finalPrice,
+          stock: isNaN(stock) || stock < 0 ? 10 : stock,
+          badge: '',
+          icon: 'fa-bolt',
+          image: '',
+          active: true,
+        });
+      });
+
+      if (newItems.length > 0) {
+        if (isCloudMode && supabaseClient) {
+          const { error } = await supabaseClient.from('products').insert(newItems.map(mapProductToDB));
+          if (error) {
+            showToast('Erro ao importar produtos para o Supabase.', 'error');
+            return;
+          }
+        }
+
+        products = [...newItems, ...products];
+        saveProducts();
+        updateAdminStats();
+        renderAdminProducts();
+        renderStoreProducts();
+        document.getElementById('bulkImportTextarea').value = '';
+        showToast(`${newItems.length} produto(s) importado(s) com sucesso!`, 'success');
+        switchAdminTab('products');
+      } else {
+        showToast('Nenhuma linha válida encontrada. Use: Nome | Preço | Estoque | Categoria', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 11. CONFIGURAÇÕES, SUPABASE SYNC, BACKUP JSON E RESTAURAÇÃO
+    // =========================================================================
+    function populateSettingsForm() {
+      document.getElementById('setBrandName').value = settings.brandName;
+      document.getElementById('setWhatsapp').value = settings.whatsapp;
+      document.getElementById('setHeroSubtitle').value = settings.heroSubtitle;
+      document.getElementById('setAdminPassword').value = '';
+    }
+
+    async function saveSettings(e) {
+      e.preventDefault();
+      settings.brandName = document.getElementById('setBrandName').value.trim() || 'UltraView';
+      settings.whatsapp = document.getElementById('setWhatsapp').value.replace(/\D/g, '');
+      settings.heroSubtitle = document.getElementById('setHeroSubtitle').value.trim();
+
+      const newPass = document.getElementById('setAdminPassword').value.trim();
+      if (newPass) {
+        settings.adminPassword = newPass;
+      }
+
+      if (isCloudMode && supabaseClient) {
+        const { error } = await supabaseClient.from('store_settings').upsert({
+          id: 1,
+          brand_name: settings.brandName,
+          whatsapp: settings.whatsapp,
+          hero_subtitle: settings.heroSubtitle,
+        });
+        if (error) {
+          showToast('Erro ao salvar configurações no Supabase.', 'error');
+          return;
+        }
+      }
+
+      saveSettingsToStorage();
+      applyBranding();
+      document.getElementById('setAdminPassword').value = '';
+      showToast('Configurações salvas com sucesso!', 'success');
+    }
+
+    async function syncCatalogToSupabase() {
+      if (!isCloudMode || !supabaseClient) {
+        showToast('Configure SUPABASE_URL e SUPABASE_ANON_KEY no arquivo HTML primeiro.', 'error');
+        return;
+      }
+
+      try {
+        const { error: prodErr } = await supabaseClient
+          .from('products')
+          .upsert(products.map(mapProductToDB), { onConflict: 'id' });
+
+        if (prodErr) throw prodErr;
+
+        const { error: setErr } = await supabaseClient.from('store_settings').upsert({
+          id: 1,
+          brand_name: settings.brandName,
+          whatsapp: settings.whatsapp,
+          hero_subtitle: settings.heroSubtitle,
+        });
+
+        if (setErr) throw setErr;
+
+        showToast(`${products.length} produtos e configurações enviados para o Supabase!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Erro ao enviar catálogo. Verifique se as tabelas foram criadas no Supabase.', 'error');
+      }
+    }
+
+    function copySupabaseSQL() {
+      const sql = `-- Tabelas da Vitrine UltraView no Supabase
+create table if not exists public.products (
+  id text primary key,
+  name text not null,
+  category text not null,
+  description text default '',
+  base_price numeric default 0,
+  price numeric not null default 0,
+  stock integer not null default 0,
+  badge text default '',
+  icon text default 'fa-bolt',
+  image text default '',
+  active boolean not null default true,
+  created_at timestamptz default now()
+);
+
+create table if not exists public.store_settings (
+  id integer primary key,
+  brand_name text not null default 'UltraView',
+  whatsapp text not null default '5521996946520',
+  hero_subtitle text default ''
+);
+
+-- Habilitar RLS (Leitura pública, escrita apenas para Admin autenticado)
+alter table public.products enable row level security;
+alter table public.store_settings enable row level security;
+
+create policy "Leitura publica products" on public.products for select using (true);
+create policy "Escrita admin products" on public.products for all to authenticated using (true) with check (true);
+
+create policy "Leitura publica settings" on public.store_settings for select using (true);
+create policy "Escrita admin settings" on public.store_settings for all to authenticated using (true) with check (true);`;
+
+      const temp = document.createElement('textarea');
+      temp.value = sql;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast('SQL copiado! Cole no SQL Editor do Supabase.', 'success');
+    }
+
+      modal.classList.remove('hidden');
+    }
+
+    function updateImagePreview(url) {
+      const box = document.getElementById('prodImagePreviewBox');
+      const img = document.getElementById('prodImagePreview');
+      const cleanUrl = (url || '').trim();
+      if (cleanUrl) {
+        img.src = cleanUrl;
+        img.onerror = () => {
+          img.onerror = null;
+          img.src = 'https://placehold.co/600x240/13131f/f43f5e?text=Imagem+Indisponivel';
+        };
+        box.classList.remove('hidden');
+      } else {
+        img.src = '';
+        box.classList.add('hidden');
+      }
+    }
+
+    function closeProductForm() {
+      document.getElementById('productFormModal').classList.add('hidden');
+    }
+
+    function applyDoublePrice() {
+      const baseVal = parseFloat(document.getElementById('prodBasePrice').value);
+      if (isNaN(baseVal) || baseVal <= 0) {
+        showToast('Informe um Preço Base válido para calcular +100%.', 'error');
+        return;
+      }
+      const doubled = (baseVal * 2).toFixed(2);
+      document.getElementById('prodPrice').value = doubled;
+      showToast(`Preço +100% aplicado: ${formatBRL(doubled)}`, 'success');
+    }
+
+    function saveProduct(e) {
+      e.preventDefault();
+      const id = document.getElementById('prodId').value;
+      const data = {
+        id: id || 'p_' + Date.now(),
+        name: document.getElementById('prodName').value.trim(),
+        category: document.getElementById('prodCategory').value,
+        description: document.getElementById('prodDescription').value.trim(),
+        basePrice: parseFloat(document.getElementById('prodBasePrice').value) || 0,
+        price: parseFloat(document.getElementById('prodPrice').value) || 0,
+        stock: Math.max(0, parseInt(document.getElementById('prodStock').value, 10) || 0),
+        badge: document.getElementById('prodBadge').value.trim(),
+        active: document.getElementById('prodActive').value === 'true',
+        image: document.getElementById('prodImage').value.trim(),
+        icon: document.getElementById('prodIcon').value,
+      };
+
+      if (id) {
+        const idx = products.findIndex((p) => p.id === id);
+        if (idx !== -1) products[idx] = data;
+        showToast('Produto atualizado com sucesso!', 'success');
+      } else {
+        products.unshift(data);
+        showToast('Novo produto adicionado ao catálogo!', 'success');
+      }
+
+      saveProducts();
+      closeProductForm();
+      updateAdminStats();
+      renderAdminProducts();
+      renderStoreProducts();
+    }
+
+    // =========================================================================
+    // 10. IMPORTAÇÃO RÁPIDA EM MASSA (+100%)
+    // =========================================================================
+    function processBulkImport() {
+      const raw = document.getElementById('bulkImportTextarea').value.trim();
+      const applyDouble = document.getElementById('bulkApplyDouble').checked;
+
+      if (!raw) {
+        showToast('Cole pelo menos uma linha de produto para importar.', 'error');
+        return;
+      }
+
+      const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean);
+      let importedCount = 0;
+
+      lines.forEach((line, index) => {
+        const parts = line.split('|').map((s) => s.trim());
+        if (parts.length < 2) return;
+
+        const name = parts[0];
+        const basePrice = parseFloat((parts[1] || '0').replace('R$', '').replace(',', '.').trim());
+        const stock = parseInt(parts[2] || '10', 10);
+        const rawCategory = parts[3] || 'Softwares & Licenças';
+        const validCategory = CATEGORIES.includes(rawCategory) && rawCategory !== 'Todos' ? rawCategory : 'Softwares & Licenças';
+
+        if (!name || isNaN(basePrice)) return;
+
+        const finalPrice = applyDouble ? Number((basePrice * 2).toFixed(2)) : Number(basePrice.toFixed(2));
+
+        products.unshift({
+          id: `bulk_${Date.now()}_${index}`,
+          name,
+          category: validCategory,
+          description: `Acesso digital ${name} com entrega rápida e suporte dedicado ${settings.brandName}.`,
+          basePrice,
+          price: finalPrice,
+          stock: isNaN(stock) || stock < 0 ? 10 : stock,
+          badge: '',
+          icon: 'fa-bolt',
+          image: '',
+          active: true,
+        });
+        importedCount++;
+      });
+
+      if (importedCount > 0) {
+        saveProducts();
+        updateAdminStats();
+        renderAdminProducts();
+        renderStoreProducts();
+        document.getElementById('bulkImportTextarea').value = '';
+        showToast(`${importedCount} produto(s) importado(s) com sucesso!`, 'success');
+        switchAdminTab('products');
+      } else {
+        showToast('Nenhuma linha válida encontrada. Use: Nome | Preço | Estoque | Categoria', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 11. CONFIGURAÇÕES, BACKUP JSON E RESTAURAÇÃO
+    // =========================================================================
+    function populateSettingsForm() {
+      document.getElementById('setBrandName').value = settings.brandName;
+      document.getElementById('setWhatsapp').value = settings.whatsapp;
+      document.getElementById('setHeroSubtitle').value = settings.heroSubtitle;
+      document.getElementById('setAdminPassword').value = '';
+    }
+
+    function saveSettings(e) {
+      e.preventDefault();
+      settings.brandName = document.getElementById('setBrandName').value.trim() || 'UltraView';
+      settings.whatsapp = document.getElementById('setWhatsapp').value.replace(/\D/g, '');
+      settings.heroSubtitle = document.getElementById('setHeroSubtitle').value.trim();
+
+      const newPass = document.getElementById('setAdminPassword').value.trim();
+      if (newPass) {
+        settings.adminPassword = newPass;
+      }
+
+      saveSettingsToStorage();
+      applyBranding();
+      document.getElementById('setAdminPassword').value = '';
+      showToast('Configurações salvas com sucesso!', 'success');
+    }
+
+    function exportBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        settings,
+        products,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `backup-${settings.brandName.toLowerCase().replace(/\s+/g, '-')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup exportado em JSON!', 'success');
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data.products)) {
+            products = data.products;
+            saveProducts();
+          }
+          if (data.settings && typeof data.settings === 'object') {
+            settings = { ...DEFAULT_SETTINGS, ...data.settings };
+            saveSettingsToStorage();
+          }
+          applyBranding();
+          updateAdminStats();
+          renderAdminProducts();
+          renderStoreProducts();
+          populateSettingsForm();
+          showToast('Backup importado com sucesso!', 'success');
+        } catch (err) {
+          showToast('Arquivo JSON inválido.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function requestRestoreDefault() {
+      openConfirmModal(
+        'Restaurar Catálogo Padrão',
+        'Isso substituirá todos os produtos atuais pelo catálogo inicial de 10 itens da UltraView. Deseja continuar?',
+        () => {
+          products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+          saveProducts();
+          updateAdminStats();
+          renderAdminProducts();
+          renderStoreProducts();
+          updateCartBadge();
+          showToast('Catálogo padrão restaurado!', 'info');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 12. INICIALIZAÇÃO
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      await loadState();
+      applyBranding();
+      renderCategoryTabs();
+      renderStoreProducts();
+      updateCartBadge();
+    });
+  </script>
+</body>
+</html>
