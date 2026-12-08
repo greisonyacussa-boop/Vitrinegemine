@@ -1,69 +1,3646 @@
-<!-- ... existing code ... -->
-      function sendBuyerChatMessage(e) {
-        e.preventDefault();
-        const input = document.getElementById('mpChatInput');
-        const text = (input.value || '').trim();
-        if (!text) return;
-        appendChatMessage('user', text);
-        input.value = '';
-        setTimeout(() => {
-          appendChatMessage(
-            'system',
-            `Recebemos sua mensagem: "${text}". Se precisar de suporte adicional, fale também no WhatsApp oficial da ${settings.brandName}.`
-          );
-        }, 450);
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UltraView | Loja Digital Premium</title>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Ícones Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS v2 via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              bg: '#0a0a0f',
+              card: '#13131f',
+              cardHover: '#1a1a2b',
+              purple: '#7c3aed',
+              cyan: '#06b6d4',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Estilização customizada para scrollbar e efeitos sutis */
+    body {
+      background-color: #0a0a0f;
+      color: #f3f4f6;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0a0f;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27273a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #7c3aed;
+    }
+    .glass-header {
+      background: rgba(10, 10, 15, 0.85);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .hero-glow {
+      background: radial-gradient(circle at 20% 20%, rgba(124, 58, 237, 0.18), transparent 45%),
+                  radial-gradient(circle at 80% 30%, rgba(6, 182, 212, 0.14), transparent 45%);
+    }
+    .card-glow:hover {
+      box-shadow: 0 0 28px -8px rgba(124, 58, 237, 0.35);
+    }
+    /* Remove setas padrão de inputs numéricos */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-brand-bg text-gray-100 antialiased selection:bg-violet-600 selection:text-white">
+
+  <!-- ==================== CABEÇALHO FIXO ==================== -->
+  <header class="sticky top-0 z-40 glass-header border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
+        <!-- Logo UltraView -->
+        <a href="#" onclick="resetFilters(); return false;" class="flex items-center gap-2.5 group">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-violet-600/30 group-hover:scale-105 transition-transform">
+            <i class="fa-solid fa-bolt text-white text-lg"></i>
+          </div>
+          <div class="flex flex-col">
+            <span id="headerBrandName" class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-violet-200 to-cyan-300 bg-clip-text text-transparent">
+              UltraView
+            </span>
+            <span class="text-[10px] uppercase tracking-widest text-gray-400 font-semibold -mt-1">Digital Store</span>
+          </div>
+        </a>
+
+        <!-- Barra de Busca (Desktop) -->
+        <div class="hidden md:flex flex-1 max-w-md mx-4">
+          <div class="relative w-full">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+            <input
+              type="text"
+              id="searchInputDesktop"
+              oninput="handleSearch(this.value)"
+              placeholder="Buscar produtos, licenças, IA, streaming..."
+              class="w-full bg-[#13131f] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-violet-500 focus:ring-1 focus:ring-violet-500 transition"
+            />
+          </div>
+        </div>
+
+        <!-- Ações do Cabeçalho -->
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Botão Discreto Painel Admin -->
+          <button
+            onclick="openAdminAuth()"
+            class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-medium text-gray-300 hover:text-white transition"
+            title="Acessar Painel Administrativo"
+          >
+            <i class="fa-solid fa-shield-halved text-violet-400"></i>
+            <span class="hidden sm:inline">Painel Admin</span>
+          </button>
+
+          <!-- Botão Carrinho -->
+          <button
+            onclick="toggleCart(true)"
+            class="relative flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-sm font-semibold shadow-lg shadow-violet-600/25 transition active:scale-95"
+          >
+            <i class="fa-solid fa-cart-shopping"></i>
+            <span class="hidden sm:inline">Carrinho</span>
+            <span
+              id="cartBadge"
+              class="min-w-[20px] h-5 px-1.5 rounded-full bg-cyan-400 text-[#0a0a0f] text-xs font-extrabold flex items-center justify-center"
+            >0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de Busca (Mobile) -->
+      <div class="md:hidden pb-3">
+        <div class="relative w-full">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+          <input
+            type="text"
+            id="searchInputMobile"
+            oninput="handleSearch(this.value)"
+            placeholder="Buscar produtos na loja..."
+            class="w-full bg-[#13131f] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-violet-500 transition"
+          />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== SEÇÃO HERO COMPACTA ==================== -->
+  <section class="relative hero-glow border-b border-white/5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/10 border border-violet-500/30 text-violet-300 text-xs font-semibold mb-4">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+          Catálogo Oficial Atualizado • Estoque Verificado
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+          Acesso Premium a <span class="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-400 bg-clip-text text-transparent">Ferramentas & Licenças Digitais</span>
+        </h1>
+        <p id="heroSubtitle" class="mt-3.5 text-gray-300 text-sm sm:text-base leading-relaxed max-w-2xl">
+          Entrega rápida direto no seu WhatsApp, garantia total durante todo o período contratado e suporte humanizado para ativar seus acessos sem complicação.
+        </p>
+
+        <!-- Selos de Confiança -->
+        <div class="mt-6 flex flex-wrap gap-3">
+          <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#13131f]/90 border border-white/10 text-xs sm:text-sm text-gray-200">
+            <i class="fa-solid fa-bolt text-cyan-400"></i>
+            <span>Entrega Rápida</span>
+          </div>
+          <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#13131f]/90 border border-white/10 text-xs sm:text-sm text-gray-200">
+            <i class="fa-solid fa-headset text-violet-400"></i>
+            <span>Suporte Dedicado</span>
+          </div>
+          <div class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#13131f]/90 border border-white/10 text-xs sm:text-sm text-gray-200">
+            <i class="fa-brands fa-pix text-emerald-400"></i>
+            <span>Pagamento via Pix / WhatsApp</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini Banner: Top 3 Categorias Mais Vendidas -->
+      <div class="mt-8 pt-7 border-t border-white/10">
+        <div class="flex items-center justify-between mb-3.5">
+          <span class="text-xs font-bold uppercase tracking-wider text-violet-300 flex items-center gap-2">
+            <i class="fa-solid fa-fire text-amber-400"></i> Categorias Mais Vendidas
+          </span>
+          <span class="text-[11px] text-gray-400 hidden sm:inline">Clique para filtrar rapidamente</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <!-- Card 1: IPTV -->
+          <button
+            type="button"
+            onclick="selectCategory('IPTV'); document.getElementById('categoryTabs').scrollIntoView({ behavior: 'smooth', block: 'center' });"
+            class="group text-left p-4 rounded-2xl bg-gradient-to-br from-cyan-500/15 via-[#13131f] to-[#13131f] hover:from-cyan-500/25 border border-cyan-500/25 hover:border-cyan-400/50 transition-all flex items-center justify-between gap-3 shadow-lg"
+          >
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-xl bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center text-cyan-300 shrink-0 group-hover:scale-105 transition-transform">
+                <i class="fa-solid fa-tv text-lg"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-extrabold text-white truncate">IPTV HD / 4K</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 shrink-0">TOP 1</span>
+                </div>
+                <p class="text-xs text-gray-400 truncate mt-0.5">Canais, filmes, séries + teste grátis</p>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right text-xs text-gray-500 group-hover:text-cyan-300 group-hover:translate-x-0.5 transition"></i>
+          </button>
+
+          <!-- Card 2: Inteligência Artificial -->
+          <button
+            type="button"
+            onclick="selectCategory('Inteligência Artificial'); document.getElementById('categoryTabs').scrollIntoView({ behavior: 'smooth', block: 'center' });"
+            class="group text-left p-4 rounded-2xl bg-gradient-to-br from-violet-500/15 via-[#13131f] to-[#13131f] hover:from-violet-500/25 border border-violet-500/25 hover:border-violet-400/50 transition-all flex items-center justify-between gap-3 shadow-lg"
+          >
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-xl bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300 shrink-0 group-hover:scale-105 transition-transform">
+                <i class="fa-solid fa-robot text-lg"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-extrabold text-white truncate">IAs Premium</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 shrink-0">TOP 2</span>
+                </div>
+                <p class="text-xs text-gray-400 truncate mt-0.5">ChatGPT Plus, Gemini Advanced e mais</p>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right text-xs text-gray-500 group-hover:text-violet-300 group-hover:translate-x-0.5 transition"></i>
+          </button>
+
+          <!-- Card 3: Instagram / Redes Sociais -->
+          <button
+            type="button"
+            onclick="selectCategory('Redes Sociais'); document.getElementById('categoryTabs').scrollIntoView({ behavior: 'smooth', block: 'center' });"
+            class="group text-left p-4 rounded-2xl bg-gradient-to-br from-pink-500/15 via-[#13131f] to-[#13131f] hover:from-pink-500/25 border border-pink-500/25 hover:border-pink-400/50 transition-all flex items-center justify-between gap-3 shadow-lg"
+          >
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-11 h-11 rounded-xl bg-pink-500/20 border border-pink-400/30 flex items-center justify-center text-pink-300 shrink-0 group-hover:scale-105 transition-transform">
+                <i class="fa-brands fa-instagram text-xl"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-extrabold text-white truncate">Instagram</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 shrink-0">TOP 3</span>
+                </div>
+                <p class="text-xs text-gray-400 truncate mt-0.5">Seguidores BR & INT sem senha</p>
+              </div>
+            </div>
+            <i class="fa-solid fa-chevron-right text-xs text-gray-500 group-hover:text-pink-300 group-hover:translate-x-0.5 transition"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CONTEÚDO PRINCIPAL (FILTROS + VITRINE) ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Abas de Categoria -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
+      <div id="categoryTabs" class="flex items-center gap-2 overflow-x-auto pb-1.5 sm:pb-0">
+        <!-- Renderizado dinamicamente via JS -->
+      </div>
+      <div class="text-xs sm:text-sm text-gray-400 whitespace-nowrap">
+        Exibindo <span id="productCountLabel" class="text-white font-semibold">0</span> produtos
+      </div>
+    </div>
+
+    <!-- Banner Especial de Teste IPTV (Exibido na aba IPTV ou Todos) -->
+    <div id="iptvTestBanner" class="mb-7 rounded-2xl bg-gradient-to-r from-[#161627] via-[#1b1830] to-[#122029] border border-violet-500/30 p-5 sm:p-6 shadow-xl">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div class="space-y-1.5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-bold">
+            <i class="fa-solid fa-tv"></i> IPTV HD / 4K • Teste Grátis Disponível
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-white">
+            Experimente nossa lista IPTV antes de assinar
+          </h2>
+          <p class="text-xs sm:text-sm text-gray-300 max-w-2xl">
+            Gere seu acesso na hora pelo <strong class="text-cyan-300">Teste Automático</strong> ou solicite atendimento personalizado no <strong class="text-emerald-400">Teste Manual via WhatsApp</strong>.
+          </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+          <a
+            href="https://painel.granorbit.com/t/Darktv2024/71"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-5 py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-600 hover:from-violet-500 hover:to-cyan-500 text-white font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-violet-600/25 transition active:scale-[0.98]"
+          >
+            <i class="fa-solid fa-bolt text-cyan-200"></i>
+            <span>Teste Automático (Gerar Agora)</span>
+            <i class="fa-solid fa-arrow-up-right-from-square text-xs opacity-80"></i>
+          </a>
+
+          <button
+            type="button"
+            onclick="requestManualIptvTest()"
+            class="px-5 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-600/25 transition active:scale-[0.98]"
+          >
+            <i class="fa-brands fa-whatsapp text-lg"></i>
+            <span>Teste Manual (WhatsApp)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grid de Produtos -->
+    <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+      <!-- Cards renderizados dinamicamente via JS -->
+    </div>
+
+    <!-- Estado Vazio -->
+    <div id="emptyState" class="hidden text-center py-16 px-4 bg-[#13131f] border border-white/10 rounded-2xl">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center mb-4">
+        <i class="fa-solid fa-box-open text-2xl text-violet-400"></i>
+      </div>
+      <h3 class="text-lg font-bold text-white">Nenhum produto encontrado</h3>
+      <p class="text-sm text-gray-400 mt-1">Tente buscar por outro termo ou selecione outra categoria.</p>
+      <button onclick="resetFilters()" class="mt-4 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold transition">
+        Limpar filtros
+      </button>
+    </div>
+  </main>
+
+  <!-- ==================== RODAPÉ ==================== -->
+  <footer class="border-t border-white/10 bg-[#0d0d14] mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-gray-400">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-bolt text-violet-400"></i>
+        <span>&copy; <span id="footerYear"></span> <strong id="footerBrandName" class="text-white">UltraView</strong>. Todos os direitos reservados.</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <span class="flex items-center gap-1.5 text-emerald-400">
+          <i class="fa-solid fa-lock"></i> Compra 100% Segura
+        </span>
+        <button onclick="openAdminAuth()" class="hover:text-white transition">Acesso Restrito</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== CARRINHO LATERAL (DRAWER) ==================== -->
+  <div id="cartOverlay" onclick="toggleCart(false)" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden transition-opacity"></div>
+  <aside id="cartDrawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-[#11111b] border-l border-white/10 z-50 transform translate-x-full transition-transform duration-300 flex flex-col shadow-2xl">
+    <!-- Cabeçalho do Carrinho -->
+    <div class="p-5 border-b border-white/10 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-violet-400">
+          <i class="fa-solid fa-cart-shopping"></i>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-white">Seu Carrinho</h2>
+          <p class="text-xs text-gray-400"><span id="cartDrawerCount">0</span> item(ns) selecionado(s)</p>
+        </div>
+      </div>
+      <button onclick="toggleCart(false)" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Lista de Itens do Carrinho -->
+    <div id="cartItemsContainer" class="flex-1 overflow-y-auto p-5 space-y-3">
+      <!-- Renderizado dinamicamente via JS -->
+    </div>
+
+    <!-- Rodapé do Carrinho -->
+    <div class="p-5 border-t border-white/10 bg-[#0d0d16] space-y-3.5">
+      <!-- Dados opcionais do cliente e forma de pagamento -->
+      <div id="cartCustomerFields" class="space-y-2.5 pb-2 border-b border-white/10">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            type="text"
+            id="cartCustomerName"
+            placeholder="Seu nome (opcional)"
+            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-violet-500"
+          />
+          <input
+            type="text"
+            id="cartCustomerContact"
+            placeholder="WhatsApp ou E-mail p/ entrega"
+            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-violet-500"
+          />
+        </div>
+        <div>
+          <label for="cartPaymentMethod" class="block text-[11px] font-semibold text-gray-400 mb-1">Forma de Pagamento</label>
+          <select
+            id="cartPaymentMethod"
+            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"
+          >
+            <option value="Pix (Aprovação Imediata)">Pix (Aprovação Imediata)</option>
+            <option value="Cartão de Crédito">Cartão de Crédito</option>
+            <option value="Cartão de Débito">Cartão de Débito</option>
+            <option value="Transferência Bancária">Transferência Bancária</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="space-y-1.5 text-sm">
+        <div class="flex justify-between text-gray-400">
+          <span>Subtotal</span>
+          <span id="cartSubtotal">R$ 0,00</span>
+        </div>
+        <div class="flex justify-between text-base font-bold text-white pt-2 border-t border-white/10">
+          <span>Total do Pedido</span>
+          <span id="cartTotal" class="text-emerald-400 text-lg">R$ 0,00</span>
+        </div>
+      </div>
+
+      <button
+        id="checkoutWhatsAppBtn"
+        onclick="checkoutWhatsApp()"
+        class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-600/25 transition active:scale-[0.98]"
+      >
+        <i class="fa-brands fa-whatsapp text-lg"></i>
+        <span>Finalizar Pedido via WhatsApp</span>
+      </button>
+
+      <button
+        onclick="clearCart()"
+        id="clearCartBtn"
+        class="w-full py-2 text-xs text-gray-400 hover:text-rose-400 transition hidden"
+      >
+        Esvaziar carrinho
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== MODAL DE LOGIN DO ADMIN ==================== -->
+  <div id="adminLoginModal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-[#13131f] border border-white/10 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-violet-400">
+            <i class="fa-solid fa-shield-halved text-lg"></i>
+          </div>
+          <div>
+            <h3 class="text-lg font-bold text-white">Painel Administrativo</h3>
+            <p id="adminLoginSubtitle" class="text-xs text-gray-400">Área restrita para gestão da loja</p>
+          </div>
+        </div>
+        <button onclick="closeAdminLogin()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div id="adminEmailGroup" class="hidden">
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">E-mail do Administrador</label>
+          <input
+            type="email"
+            id="adminEmailInput"
+            placeholder="admin@ultraview.com"
+            class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-violet-500"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Senha de Acesso</label>
+          <input
+            type="password"
+            id="adminPasswordInput"
+            required
+            placeholder="Digite a senha do administrador"
+            class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-violet-500"
+          />
+          <p id="adminLocalHint" class="hidden"></p>
+          <p id="adminLoginError" class="hidden mt-2 text-xs text-rose-400 font-medium"></p>
+        </div>
+
+        <button id="adminLoginSubmitBtn" type="submit" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm transition shadow-lg shadow-violet-600/25">
+          Entrar no Painel
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== PAINEL ADMINISTRATIVO COMPLETO ==================== -->
+  <div id="adminPanelModal" class="fixed inset-0 z-50 hidden bg-[#0a0a0f]/95 backdrop-blur-md overflow-y-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <!-- Topo do Admin -->
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-white/10">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center shadow-lg">
+            <i class="fa-solid fa-sliders text-white text-lg"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-xl font-extrabold text-white">Painel Admin • <span id="adminBrandTitle">UltraView</span></h2>
+              <span id="cloudStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border">
+                <!-- Preenchido via JS -->
+              </span>
+            </div>
+            <p class="text-xs text-gray-400 mt-0.5">Gerencie produtos, preços (+100%), estoques manuais e configurações</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button onclick="openProductForm()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-lg shadow-emerald-600/20 transition">
+            <i class="fa-solid fa-plus"></i>
+            <span>Novo Produto</span>
+          </button>
+          <button onclick="closeAdminPanel()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+            <i class="fa-solid fa-store"></i>
+            <span>Voltar à Loja</span>
+          </button>
+          <button id="adminLogoutBtn" onclick="handleAdminLogout()" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition" title="Encerrar sessão">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span class="hidden sm:inline">Sair</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Aviso discreto quando em Modo Local -->
+      <div id="localModeNotice" class="hidden mt-4 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200 text-xs sm:text-sm flex items-start gap-2.5">
+        <i class="fa-solid fa-triangle-exclamation text-amber-400 mt-0.5 shrink-0"></i>
+        <span>
+          <strong>Modo Local (localStorage) ativo:</strong> as alterações estão sendo salvas apenas neste navegador. Preencha <code class="bg-black/40 px-1.5 py-0.5 rounded text-amber-300">SUPABASE_URL</code> e <code class="bg-black/40 px-1.5 py-0.5 rounded text-amber-300">SUPABASE_ANON_KEY</code> no código para sincronizar na nuvem para todos os clientes.
+        </span>
+      </div>
+
+      <!-- Cards de Resumo do Admin -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 my-6">
+        <div class="bg-[#13131f] border border-white/10 rounded-2xl p-4">
+          <div class="flex items-center justify-between text-gray-400 text-xs font-medium">
+            <span>Total de Produtos</span>
+            <i class="fa-solid fa-boxes-stacked text-violet-400"></i>
+          </div>
+          <p id="statTotal" class="text-2xl font-extrabold text-white mt-2">0</p>
+        </div>
+        <div class="bg-[#13131f] border border-white/10 rounded-2xl p-4">
+          <div class="flex items-center justify-between text-gray-400 text-xs font-medium">
+            <span>Produtos Ativos</span>
+            <i class="fa-solid fa-eye text-cyan-400"></i>
+          </div>
+          <p id="statActive" class="text-2xl font-extrabold text-emerald-400 mt-2">0</p>
+        </div>
+        <div class="bg-[#13131f] border border-white/10 rounded-2xl p-4">
+          <div class="flex items-center justify-between text-gray-400 text-xs font-medium">
+            <span>Baixo Estoque (≤ 3)</span>
+            <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
+          </div>
+          <p id="statLowStock" class="text-2xl font-extrabold text-amber-400 mt-2">0</p>
+        </div>
+        <div class="bg-[#13131f] border border-white/10 rounded-2xl p-4">
+          <div class="flex items-center justify-between text-gray-400 text-xs font-medium">
+            <span>Esgotados (0)</span>
+            <i class="fa-solid fa-ban text-rose-400"></i>
+          </div>
+          <p id="statOutOfStock" class="text-2xl font-extrabold text-rose-400 mt-2">0</p>
+        </div>
+      </div>
+
+      <!-- Navegação de Abas do Admin -->
+      <div class="flex items-center gap-2 border-b border-white/10 mb-6 overflow-x-auto pb-2">
+        <button onclick="switchAdminTab('products')" id="tabBtn-products" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
+          <i class="fa-solid fa-list-check mr-1.5"></i> Produtos & Estoque
+        </button>
+        <button onclick="switchAdminTab('bulk')" id="tabBtn-bulk" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
+          <i class="fa-solid fa-file-import mr-1.5"></i> Importação Rápida (+100%)
+        </button>
+        <button onclick="switchAdminTab('settings')" id="tabBtn-settings" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
+          <i class="fa-solid fa-gear mr-1.5"></i> Configurações & Backup
+        </button>
+      </div>
+
+      <!-- ABA 1: LISTA DE PRODUTOS & CONTROLE DE ESTOQUE -->
+      <div id="adminTab-products" class="space-y-4">
+        <div class="flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
+          <div class="relative flex-1 max-w-md">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+            <input
+              type="text"
+              id="adminSearchInput"
+              oninput="renderAdminProducts()"
+              placeholder="Filtrar produtos no painel..."
+              class="w-full bg-[#13131f] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500"
+            />
+          </div>
+          <p class="text-xs text-gray-400">
+            <i class="fa-solid fa-circle-info text-cyan-400 mr-1"></i>
+            Altere o estoque diretamente nos botões <strong>- / +</strong> ou digitando o número.
+          </p>
+        </div>
+
+        <div class="bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-white/5 text-gray-400 text-xs uppercase tracking-wider border-b border-white/10">
+                  <th class="py-3.5 px-4">Produto</th>
+                  <th class="py-3.5 px-4">Categoria</th>
+                  <th class="py-3.5 px-4">Preço Venda</th>
+                  <th class="py-3.5 px-4 text-center">Estoque Manual</th>
+                  <th class="py-3.5 px-4 text-center">Status</th>
+                  <th class="py-3.5 px-4 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="adminProductsTableBody" class="divide-y divide-white/5 text-sm">
+                <!-- Renderizado via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 2: IMPORTAÇÃO RÁPIDA / AÇÃO EM MASSA -->
+      <div id="adminTab-bulk" class="hidden">
+        <div class="bg-[#13131f] border border-white/10 rounded-2xl p-6 max-w-4xl">
+          <div class="flex items-start gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+            </div>
+            <div>
+              <h3 class="text-lg font-bold text-white">Importação Rápida em Massa</h3>
+              <p class="text-xs sm:text-sm text-gray-400 mt-0.5">
+                Cole uma lista de produtos (um por linha) no formato: <code class="text-cyan-300 bg-black/40 px-1.5 py-0.5 rounded">Nome | Preço Base | Estoque | Categoria</code>
+              </p>
+            </div>
+          </div>
+
+          <textarea
+            id="bulkImportTextarea"
+            rows="7"
+            placeholder="Exemplo:&#10;Netflix 4K (30 dias) | 19,90 | 20 | Streaming&#10;Midjourney Pro (30 dias) | 35,00 | 10 | Inteligência Artificial&#10;Adobe Creative Cloud | 45,00 | 5 | Softwares & Licenças"
+            class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl p-4 text-sm text-white placeholder-gray-500 font-mono focus:outline-none focus:border-violet-500"
+          ></textarea>
+
+          <div class="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="bulkApplyDouble" checked class="w-4 h-4 rounded accent-violet-600" />
+              <span class="text-sm text-gray-200 font-medium">
+                Aplicar <span class="text-emerald-400 font-bold">+100% (dobro)</span> sobre o preço base colado
+              </span>
+            </label>
+
+            <button onclick="processBulkImport()" class="px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-violet-600/25 transition">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+              <span>Importar Produtos Agora</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA 3: CONFIGURAÇÕES & BACKUP -->
+      <div id="adminTab-settings" class="hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Formulário de Configurações -->
+          <form onsubmit="saveSettings(event)" class="bg-[#13131f] border border-white/10 rounded-2xl p-6 space-y-4">
+            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-store text-violet-400"></i>
+              Configurações da Loja
+            </h3>
+
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1.5">Nome da Marca</label>
+              <input type="text" id="setBrandName" required class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1.5">WhatsApp para Pedidos (com DDI + DDD)</label>
+              <input type="text" id="setWhatsapp" required placeholder="5521996946520" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+              <p class="text-[11px] text-gray-400 mt-1">Apenas números. Ex: 5521996946520</p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1.5">Subtítulo do Banner Principal</label>
+              <textarea id="setHeroSubtitle" rows="3" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500"></textarea>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-gray-300 mb-1.5">Nova Senha do Admin (Modo Local)</label>
+              <input type="password" id="setAdminPassword" placeholder="Deixe em branco para manter a atual" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+
+            <button type="submit" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm transition shadow-lg shadow-violet-600/25">
+              Salvar Configurações
+            </button>
+          </form>
+
+          <!-- Backup & Restauração + Sincronização Nuvem -->
+          <div class="bg-[#13131f] border border-white/10 rounded-2xl p-6 flex flex-col justify-between space-y-5">
+            <div class="space-y-5">
+              <!-- Bloco Supabase -->
+              <div class="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-up text-emerald-400"></i>
+                    Sincronização Supabase (Nuvem)
+                  </h3>
+                  <span id="settingsCloudPill" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-black/40 text-gray-300">Local</span>
+                </div>
+                <p class="text-xs text-gray-300 leading-relaxed">
+                  Use o botão abaixo para enviar os produtos atuais (incluindo os 10 itens iniciais com fotos) e as configurações da loja direto para o seu banco Supabase.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <button type="button" onclick="syncCatalogToSupabase()" class="flex-1 py-2.5 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition shadow-lg shadow-emerald-600/20">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    Enviar catálogo atual para o Supabase
+                  </button>
+                  <button type="button" onclick="copySupabaseSQL()" class="py-2.5 px-3.5 rounded-xl bg-white/10 hover:bg-white/15 text-gray-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition" title="Copiar SQL para criar as tabelas no Supabase">
+                    <i class="fa-solid fa-code text-cyan-400"></i>
+                    Copiar SQL
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <h3 class="text-lg font-bold text-white flex items-center gap-2 mb-2">
+                  <i class="fa-solid fa-database text-cyan-400"></i>
+                  Backup & Restauração (JSON)
+                </h3>
+                <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">
+                  Exporte uma cópia de segurança do seu catálogo e configurações ou restaure a partir de um arquivo JSON.
+                </p>
+
+                <div class="mt-4 space-y-3">
+                  <button type="button" onclick="exportBackup()" class="w-full py-3 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-sm font-semibold flex items-center justify-center gap-2 transition">
+                    <i class="fa-solid fa-download text-cyan-400"></i>
+                    Exportar Catálogo e Configurações (.json)
+                  </button>
+
+                  <label class="w-full py-3 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
+                    <i class="fa-solid fa-upload text-violet-400"></i>
+                    Importar Backup (.json)
+                    <input type="file" accept=".json" onchange="importBackup(event)" class="hidden" />
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-white/10">
+              <button type="button" onclick="requestRestoreDefault()" class="w-full py-3 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-sm font-semibold flex items-center justify-center gap-2 transition">
+                <i class="fa-solid fa-rotate-left"></i>
+                Restaurar Catálogo Padrão da UltraView
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL ADICIONAR / EDITAR PRODUTO ==================== -->
+  <div id="productFormModal" class="fixed inset-0 z-[60] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+    <div class="w-full max-w-2xl bg-[#13131f] border border-white/10 rounded-2xl p-6 shadow-2xl my-8">
+      <div class="flex items-center justify-between mb-5 pb-3 border-b border-white/10">
+        <h3 id="productFormTitle" class="text-lg font-bold text-white">Novo Produto</h3>
+        <button onclick="closeProductForm()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="saveProduct(event)" class="space-y-4">
+        <input type="hidden" id="prodId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Nome do Produto *</label>
+            <input type="text" id="prodName" required placeholder="Ex: ChatGPT Plus (30 dias)" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Categoria *</label>
+            <select id="prodCategory" required class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
+              <option value="Games">Games</option>
+              <option value="IPTV">IPTV</option>
+              <option value="Redes Sociais">Redes Sociais</option>
+              <option value="Apps Android Vitalícios">Apps Android Vitalícios</option>
+              <option value="Programas para PC">Programas para PC</option>
+              <option value="Inteligência Artificial">Inteligência Artificial</option>
+              <option value="Streaming">Streaming</option>
+              <option value="Softwares & Licenças">Softwares & Licenças</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Descrição Curta *</label>
+          <textarea id="prodDescription" rows="2" required placeholder="Descreva os benefícios e prazo de entrega..." class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500"></textarea>
+        </div>
+
+        <!-- Calculadora de Preço +100% -->
+        <div class="p-4 rounded-xl bg-violet-500/10 border border-violet-500/25 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-violet-300 uppercase tracking-wider">Precificação Inteligente</span>
+            <button type="button" onclick="applyDoublePrice()" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold flex items-center gap-1.5 transition shadow">
+              <i class="fa-solid fa-calculator"></i> Aplicar +100%
+            </button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Preço Base / Concorrente (R$)</label>
+              <input type="number" step="0.01" min="0" id="prodBasePrice" placeholder="Ex: 24.95" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-emerald-300 font-semibold mb-1">Preço de Venda Final (R$) *</label>
+              <input type="number" step="0.01" min="0" id="prodPrice" required placeholder="Ex: 49.90" class="w-full bg-[#0a0a0f] border border-emerald-500/40 rounded-xl px-3.5 py-2 text-sm text-emerald-300 font-bold focus:outline-none focus:border-emerald-400" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Estoque Manual *</label>
+            <input type="number" min="0" id="prodStock" required value="10" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Tag / Destaque</label>
+            <input type="text" id="prodBadge" placeholder="Ex: Mais Vendido, Oferta" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Status na Vitrine</label>
+            <select id="prodActive" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
+              <option value="true">Ativo (Visível)</option>
+              <option value="false">Oculto</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">URL da Imagem (opcional)</label>
+            <input type="url" id="prodImage" oninput="updateImagePreview(this.value)" placeholder="https://..." class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+            <!-- Pré-visualização instantânea da imagem -->
+            <div id="prodImagePreviewBox" class="mt-2.5 hidden">
+              <p class="text-[11px] text-gray-400 mb-1">Pré-visualização:</p>
+              <img id="prodImagePreview" src="" alt="Prévia do produto" class="w-full h-28 object-cover rounded-xl border border-white/10 bg-[#0a0a0f]" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Ícone Visual (caso sem imagem)</label>
+            <select id="prodIcon" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
+              <option value="fa-gamepad">Games / Xbox</option>
+              <option value="fa-brands fa-instagram">Instagram / Seguidores</option>
+              <option value="fa-robot">Robô / IA</option>
+              <option value="fa-wand-magic-sparkles">Brilho / IA</option>
+              <option value="fa-palette">Design / Canva</option>
+              <option value="fa-windows">Sistema / Windows</option>
+              <option value="fa-file-word">Pacote Office</option>
+              <option value="fa-film">Vídeo / Edição</option>
+              <option value="fa-tv">Streaming / TV</option>
+              <option value="fa-music">Música / Spotify</option>
+              <option value="fa-users">Seguidores / Social</option>
+              <option value="fa-eye">Visualizações / Social</option>
+              <option value="fa-mobile-screen-button">App Android / Mobile</option>
+              <option value="fa-bolt">Digital / Padrão</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-3 border-t border-white/10">
+          <button type="button" onclick="closeProductForm()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 text-sm font-semibold transition">
+            Cancelar
+          </button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition shadow-lg shadow-emerald-600/20">
+            Salvar Produto
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DE CONFIRMAÇÃO CUSTOMIZADO ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-[70] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-[#13131f] border border-white/10 rounded-2xl p-6 shadow-2xl">
+      <h3 id="confirmTitle" class="text-lg font-bold text-white">Confirmar ação</h3>
+      <p id="confirmMessage" class="text-sm text-gray-300 mt-2"></p>
+      <div class="flex justify-end gap-2.5 mt-6">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 text-sm font-semibold">Cancelar</button>
+        <button id="confirmActionBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONTAINER DE TOASTS ==================== -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2.5 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- ==================== LÓGICA JAVASCRIPT ==================== -->
+  <script>
+    // =========================================================================
+    // 0. CONFIGURAÇÃO DO SUPABASE (MODO NUVEM vs MODO LOCAL)
+    // =========================================================================
+    const SUPABASE_URL = 'https://qcakiyziqwdixopycqze.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjYWtpeXppcXdkaXhvcHljcXplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MDI2MTEsImV4cCI6MjExMjI3ODYxMX0.swv9wcI_Syhpc6L6kSuvGak3vJ31OLltS0jk-T4uJlw';
+
+    const isCloudMode =
+      typeof SUPABASE_URL === 'string' &&
+      SUPABASE_URL.startsWith('https://') &&
+      !SUPABASE_URL.includes('COLE_SUA_URL') &&
+      typeof SUPABASE_ANON_KEY === 'string' &&
+      SUPABASE_ANON_KEY.length > 20 &&
+      !SUPABASE_ANON_KEY.includes('COLE_SUA_ANON_KEY') &&
+      typeof window.supabase !== 'undefined';
+
+    const supabaseClient = isCloudMode
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
+    // =========================================================================
+    // 1. DADOS PADRÃO E CHAVES DE ARMAZENAMENTO (V2)
+    // =========================================================================
+    const STORAGE_KEYS = {
+      PRODUCTS: 'ultraview_products_v2',
+      SETTINGS: 'ultraview_settings_v2',
+      CART: 'ultraview_cart_v2',
+    };
+
+    const CATEGORIES = [
+      'Todos',
+      'Games',
+      'IPTV',
+      'Redes Sociais',
+      'Apps Android Vitalícios',
+      'Programas para PC',
+      'Inteligência Artificial',
+      'Streaming',
+      'Softwares & Licenças',
+    ];
+
+    const DEFAULT_SETTINGS = {
+      brandName: 'UltraView',
+      whatsapp: '5521996946520',
+      heroSubtitle:
+        'Entrega rápida direto no seu WhatsApp, garantia total durante todo o período contratado e suporte humanizado para ativar seus acessos sem complicação.',
+      adminPassword: '7731',
+    };
+
+    // Catálogo inicial completo da UltraView
+    const DEFAULT_PRODUCTS = [
+      // ==================== GAMES ====================
+      {
+        id: 'games_xbox_gpu_14d',
+        name: 'Xbox Game Pass Ultimate por 14 dias - Conta Xbox Live - GLOBAL',
+        category: 'Games',
+        description: 'Acesso completo ao Xbox Game Pass Ultimate por 14 dias (Conta Xbox Live - GLOBAL). Centenas de jogos no console, PC e Cloud Gaming.',
+        basePrice: 17.50,
+        price: 35.00,
+        stock: 20,
+        badge: '14 Dias • GLOBAL',
+        icon: 'fa-gamepad',
+        image: 'https://placehold.co/800x450/4b4b4b/ffffff?text=Microsoft+GAME+PASS+ULTIMATE',
+        active: true,
+      },
+
+      // ==================== PLANOS IPTV ====================
+      {
+        id: 'iptv_mensal',
+        name: 'IPTV Plano Mensal (De R$ 40,00)',
+        category: 'IPTV',
+        description: 'Todos os canais HD/4K, filmes e séries completos e suporte 24/7. Economize 25% OFF.',
+        basePrice: 40.00,
+        price: 30.00,
+        stock: 20,
+        badge: '25% OFF',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1593784991095-a205069470b6?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'iptv_bimestral',
+        name: 'IPTV Plano Bimestral (De R$ 68,00)',
+        category: 'IPTV',
+        description: 'Todos os canais HD/4K, filmes e séries e suporte prioritário por 2 meses. Economize 26% OFF.',
+        basePrice: 68.00,
+        price: 50.00,
+        stock: 20,
+        badge: '26% OFF',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1593784991095-a205069470b6?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'iptv_trimestral',
+        name: 'IPTV Plano Trimestral (De R$ 90,00)',
+        category: 'IPTV',
+        description: 'Mais Popular! Todos os canais HD/4K, filmes e séries, suporte VIP e garantia estendida. 27% OFF.',
+        basePrice: 90.00,
+        price: 66.00,
+        stock: 20,
+        badge: 'Mais Popular • 27% OFF',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1593784991095-a205069470b6?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'iptv_semestral',
+        name: 'IPTV Plano Semestral (De R$ 168,00)',
+        category: 'IPTV',
+        description: 'Todos os canais HD/4K, filmes e séries, suporte VIP e múltiplas telas por 6 meses. 29% OFF.',
+        basePrice: 168.00,
+        price: 120.00,
+        stock: 20,
+        badge: '29% OFF',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1593784991095-a205069470b6?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'iptv_anual',
+        name: 'IPTV Plano Anual (De R$ 300,00)',
+        category: 'IPTV',
+        description: 'Todos os canais HD/4K, filmes e séries, suporte VIP, múltiplas telas e acesso premium por 12 meses. 40% OFF.',
+        basePrice: 300.00,
+        price: 180.00,
+        stock: 20,
+        badge: '40% OFF',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1593784991095-a205069470b6?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+
+      // ==================== SEGUIDORES BRASILEIROS ====================
+      {
+        id: 'seg_br_100',
+        name: '100 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 100 seguidores brasileiros reais. Entrega segura sem pedir senha.',
+        basePrice: 6.00,
+        price: 12.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_500',
+        name: '500 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 500 seguidores brasileiros. Entrega rápida apenas com o @ do perfil.',
+        basePrice: 10.00,
+        price: 20.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_1000',
+        name: '1.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 1.000 seguidores brasileiros. Reposição garantida e sem senha.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'BR • Mais Pedido',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_2000',
+        name: '2.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 2.000 seguidores brasileiros. Impulsione sua autoridade no Brasil.',
+        basePrice: 40.00,
+        price: 80.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_3000',
+        name: '3.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 3.000 seguidores brasileiros. Entrega gradual e segura.',
+        basePrice: 55.00,
+        price: 110.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_4000',
+        name: '4.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 4.000 seguidores brasileiros. Suporte dedicado UltraView.',
+        basePrice: 75.00,
+        price: 150.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_5000',
+        name: '5.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 5.000 seguidores brasileiros. Ideal para perfis comerciais e criadores.',
+        basePrice: 87.50,
+        price: 175.00,
+        stock: 20,
+        badge: 'BR • Oferta',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_10000',
+        name: '10.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote VIP para Instagram com 10.000 seguidores brasileiros. Máxima credibilidade para seu perfil.',
+        basePrice: 165.00,
+        price: 330.00,
+        stock: 20,
+        badge: 'BR • VIP',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+
+      // ==================== SEGUIDORES INTERNACIONAIS ====================
+      {
+        id: 'seg_int_100',
+        name: '100 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 100 seguidores internacionais. Entrega rápida e sem senha.',
+        basePrice: 5.00,
+        price: 10.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_500',
+        name: '500 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 500 seguidores internacionais. Ativação imediata pelo @.',
+        basePrice: 6.00,
+        price: 12.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_1000',
+        name: '1.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 1.000 seguidores internacionais. Melhor custo-benefício.',
+        basePrice: 10.00,
+        price: 20.00,
+        stock: 20,
+        badge: 'INT • Mais Pedido',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_2000',
+        name: '2.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 2.000 seguidores internacionais. Entrega estável.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_3000',
+        name: '3.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 3.000 seguidores internacionais. Sem necessidade de senha.',
+        basePrice: 30.00,
+        price: 60.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_4000',
+        name: '4.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 4.000 seguidores internacionais. Suporte rápido via WhatsApp.',
+        basePrice: 40.00,
+        price: 80.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_5000',
+        name: '5.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 5.000 seguidores internacionais. Crescimento acelerado.',
+        basePrice: 45.00,
+        price: 90.00,
+        stock: 20,
+        badge: 'INT • Oferta',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_10000',
+        name: '10.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote VIP para Instagram com 10.000 seguidores internacionais. Entrega garantida.',
+        basePrice: 85.00,
+        price: 170.00,
+        stock: 20,
+        badge: 'INT • VIP',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_500',
+        name: '500 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 500 seguidores brasileiros. Entrega rápida apenas com o @ do perfil.',
+        basePrice: 10.00,
+        price: 20.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_1000',
+        name: '1.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 1.000 seguidores brasileiros. Reposição garantida e sem senha.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'BR • Mais Pedido',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_2000',
+        name: '2.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 2.000 seguidores brasileiros. Impulsione sua autoridade no Brasil.',
+        basePrice: 40.00,
+        price: 80.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_3000',
+        name: '3.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 3.000 seguidores brasileiros. Entrega gradual e segura.',
+        basePrice: 55.00,
+        price: 110.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_4000',
+        name: '4.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 4.000 seguidores brasileiros. Suporte dedicado UltraView.',
+        basePrice: 75.00,
+        price: 150.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_5000',
+        name: '5.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 5.000 seguidores brasileiros. Ideal para perfis comerciais e criadores.',
+        basePrice: 87.50,
+        price: 175.00,
+        stock: 20,
+        badge: 'BR • Oferta',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_10000',
+        name: '10.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote VIP para Instagram com 10.000 seguidores brasileiros. Máxima credibilidade para seu perfil.',
+        basePrice: 165.00,
+        price: 330.00,
+        stock: 20,
+        badge: 'BR • VIP',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+
+      // ==================== SEGUIDORES INTERNACIONAIS ====================
+      {
+        id: 'seg_int_100',
+        name: '100 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 100 seguidores internacionais. Entrega rápida e sem senha.',
+        basePrice: 5.00,
+        price: 10.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_500',
+        name: '500 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 500 seguidores internacionais. Ativação imediata pelo @.',
+        basePrice: 6.00,
+        price: 12.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_1000',
+        name: '1.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 1.000 seguidores internacionais. Melhor custo-benefício.',
+        basePrice: 10.00,
+        price: 20.00,
+        stock: 20,
+        badge: 'INT • Mais Pedido',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_2000',
+        name: '2.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 2.000 seguidores internacionais. Entrega estável.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_3000',
+        name: '3.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 3.000 seguidores internacionais. Sem necessidade de senha.',
+        basePrice: 30.00,
+        price: 60.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_4000',
+        name: '4.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 4.000 seguidores internacionais. Suporte rápido via WhatsApp.',
+        basePrice: 40.00,
+        price: 80.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_5000',
+        name: '5.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 5.000 seguidores internacionais. Crescimento acelerado.',
+        basePrice: 45.00,
+        price: 90.00,
+        stock: 20,
+        badge: 'INT • Oferta',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_10000',
+        name: '10.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote VIP para Instagram com 10.000 seguidores internacionais. Entrega garantida.',
+        basePrice: 85.00,
+        price: 170.00,
+        stock: 20,
+        badge: 'INT • VIP',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+
+      // ==================== APPS ANDROID VITALÍCIOS ====================
+      {
+        id: 'app_rosetta',
+        name: 'Rosetta Stone — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Acesso vitalício para aprender idiomas no Android. Pode instalar em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-bolt',
+        image: 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'app_duolingo',
+        name: 'Duolingo Super — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Recursos premium desbloqueados com acesso vitalício. Pode instalar em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-bolt',
+        image: 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'app_vidma',
+        name: 'Vidma Editor de Vídeos — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Editor completo sem marca d’água com acesso vitalício. Instale em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-film',
+        image: 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'app_capcut_android',
+        name: 'CapCut Pro — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Todos os efeitos, filtros e exportação Pro vitalícios no Android. Instale em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-film',
+        image: 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'app_ewa',
+        name: 'EWA Inglês — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Cursos e audiolivros liberados com acesso vitalício. Pode instalar em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-bolt',
+        image: 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'app_reelshort',
+        name: 'ReelShort — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Séries e episódios liberados com acesso vitalício no Android. Instale em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'app_doramabox',
+        name: 'DoramaBox — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Doramas completos sem anúncios com acesso vitalício. Pode instalar em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+
+      // ==================== PROGRAMAS PARA PC ====================
+      {
+        id: 'pc_asc',
+        name: 'Advanced SystemCare (Licença Bimestral)',
+        category: 'Programas para PC',
+        description: 'Otimização, limpeza profunda e aceleração completa para Windows. Período: Bimestral.',
+        basePrice: 12.50,
+        price: 25.00,
+        stock: 20,
+        badge: 'Bimestral',
+        icon: 'fa-windows',
+        image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'pc_driver_booster',
+        name: 'Driver Booster 14 Pro (Bimestral)',
+        category: 'Programas para PC',
+        description: 'Atualização automática de drivers e componentes de jogos para Windows. Período: Bimestral.',
+        basePrice: 15.00,
+        price: 30.00,
+        stock: 20,
+        badge: 'Bimestral',
+        icon: 'fa-windows',
+        image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'pc_iobit_uninstaller',
+        name: 'IObit Uninstaller 16 Pro (4 meses)',
+        category: 'Programas para PC',
+        description: 'Remoção completa de programas, sobras de registro e plugins no Windows. Período: 4 meses.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: '4 Meses',
+        icon: 'fa-windows',
+        image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+
+      // ==================== PLANOS MENSAIS STREAMING ====================
+      {
+        id: 'stream_globo_sem_canais',
+        name: 'Globoplay sem canais (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay sem canais ao vivo. Filmes, séries e novelas originais Globo.',
+        basePrice: 3.00,
+        price: 6.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay',
+        active: true,
+      },
+      {
+        id: 'stream_globo_premium',
+        name: 'Globoplay Premium (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay Premium com canais ao vivo e catálogo completo.',
+        basePrice: 6.00,
+        price: 12.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay',
+        active: true,
+      },
+      {
+        id: 'stream_globo_prem_premiere_telecine',
+        name: 'Globoplay Premium + Premiere + Telecine (Mensal)',
+        category: 'Streaming',
+        description: 'Combo completo mensal: Globoplay Premium + futebol ao vivo Premiere + filmes Telecine.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'Combo Completo',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay+%2B+Premiere+%2B+Telecine',
+        active: true,
+      },
+      {
+        id: 'stream_globo_prem_combate',
+        name: 'Globoplay Premium + Combate (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay Premium com canal Combate ao vivo 24h.',
+        basePrice: 9.00,
+        price: 18.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay+%2B+Combate',
+        active: true,
+      },
+      {
+        id: 'stream_globo_prem_premiere',
+        name: 'Globoplay Premium + Premiere (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay Premium com todos os jogos do Premiere ao vivo.',
+        basePrice: 12.50,
+        price: 25.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay+%2B+Premiere',
+        active: true,
+      },
+      {
+        id: 'stream_globo_prem_telecine',
+        name: 'Globoplay Premium + Telecine (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay Premium com todos os canais e catálogo Telecine.',
+        basePrice: 12.00,
+        price: 24.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay+%2B+Telecine',
+        active: true,
+      },
+      {
+        id: 'stream_globo_prem_telecine_combate',
+        name: 'Globoplay Premium + Telecine + Combate (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay Premium + filmes Telecine + lutas Combate.',
+        basePrice: 15.00,
+        price: 30.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay+Combo',
+        active: true,
+      },
+      {
+        id: 'stream_hbomax_basico',
+        name: 'HBO Max Básico com Anúncios (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal HBO Max Básico com anúncios. Séries HBO, filmes Warner e Champions League.',
+        basePrice: 2.50,
+        price: 5.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/1e1b4b/ffffff?text=Max+Basico',
+        active: true,
+      },
+      {
+        id: 'stream_hbomax_premium',
+        name: 'HBO Max Premium (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal HBO Max Premium em 4K UHD, áudio Dolby Atmos e downloads offline.',
+        basePrice: 10.00,
+        price: 20.00,
+        stock: 20,
+        badge: '4K • Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/1e1b4b/ffffff?text=Max+Premium',
+        active: true,
+      },
+      {
+        id: 'stream_hbomax_standard',
+        name: 'HBO Max Standard (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal HBO Max Standard Full HD sem anúncios com acesso completo.',
+        basePrice: 11.00,
+        price: 22.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/1e1b4b/ffffff?text=Max+Standard',
+        active: true,
+      },
+      {
+        id: 'stream_telecine_globo',
+        name: 'Telecine via Globo (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Telecine via Globoplay com estreias e clássicos do cinema.',
+        basePrice: 2.50,
+        price: 5.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-film',
+        image: 'https://placehold.co/800x450/991b1b/ffffff?text=TELECINE',
+        active: true,
+      },
+      {
+        id: 'stream_clarotv_premiere',
+        name: 'Claro TV + Adicional Premiere (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Claro TV+ com canais ao vivo e adicional Premiere incluso.',
+        basePrice: 12.00,
+        price: 24.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=Claro+tv%2B+%2B+Premiere',
+        active: true,
+      },
+      {
+        id: 'soft_canva_equipe',
+        name: 'Canva Equipe (Mensal)',
+        category: 'Softwares & Licenças',
+        description: 'Plano mensal Canva Equipe. Todos os recursos Pro, templates e kit de marca liberados.',
+        basePrice: 8.50,
+        price: 17.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-palette',
+        image: 'https://placehold.co/800x450/0891b2/ffffff?text=Canva',
+        active: true,
+      },
+      {
+        id: 'stream_globo_prem_premiere_combate_2',
+        name: 'Globo Premium + Premiere + Combate (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay Premium + futebol Premiere + lutas Combate ao vivo.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay',
+        active: true,
+      },
+      {
+        id: 'stream_spotify_2m',
+        name: 'Spotify Premium (2 meses)',
+        category: 'Streaming',
+        description: 'Plano 2 meses Spotify Premium sem anúncios, modo offline e qualidade máxima.',
+        basePrice: 10.00,
+        price: 20.00,
+        stock: 20,
+        badge: '2 Meses',
+        icon: 'fa-music',
+        image: 'https://placehold.co/800x450/16a34a/ffffff?text=Spotify',
+        active: true,
+      },
+      {
+        id: 'stream_clarotv_mensal',
+        name: 'Claro TV (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Claro TV+ com canais ao vivo e conteúdos on-demand.',
+        basePrice: 5.00,
+        price: 10.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=Claro+tv%2B',
+        active: true,
+      },
+      {
+        id: 'stream_premiere_telecine_globo',
+        name: 'Premiere + Telecine via Globo (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Premiere + Telecine via Globoplay com futebol ao vivo e filmes.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/1e293b/ffffff?text=PREMIERE',
+        active: true,
+      },
+      {
+        id: 'stream_netflix_claro',
+        name: 'Netflix Premium via Claro (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Netflix Premium via Claro em Ultra HD 4K.',
+        basePrice: 30.00,
+        price: 60.00,
+        stock: 20,
+        badge: '4K • Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/b91c1c/ffffff?text=NETFLIX',
+        active: true,
+      },
+      {
+        id: 'stream_disney_premium',
+        name: 'Disney+ Premium (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Disney+ Premium em 4K UHD, ESPN ao vivo e sem anúncios.',
+        basePrice: 24.00,
+        price: 48.00,
+        stock: 20,
+        badge: 'Premium • Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/0f766e/ffffff?text=Disney%2B',
+        active: true,
+      },
+      {
+        id: 'stream_disney_padrao_anuncio',
+        name: 'Disney+ Padrão com Anúncio (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Disney+ Padrão com anúncios. Filmes Disney, Pixar, Marvel, Star Wars e ESPN.',
+        basePrice: 9.50,
+        price: 19.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/0f766e/ffffff?text=Disney%2B',
+        active: true,
+      },
+      {
+        id: 'stream_prime_anuncio',
+        name: 'Amazon Prime Video com Anúncio (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Amazon Prime Video com anúncios. Filmes, séries e esportes ao vivo.',
+        basePrice: 6.00,
+        price: 12.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/0284c7/ffffff?text=prime+video',
+        active: true,
+      },
+      {
+        id: 'stream_prime_video',
+        name: 'Amazon Prime Video (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Amazon Prime Video sem anúncios com catálogo completo.',
+        basePrice: 9.00,
+        price: 18.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/0284c7/ffffff?text=prime+video',
+        active: true,
+      },
+      {
+        id: 'stream_youtube_familia',
+        name: 'YouTube Premium Família (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal YouTube Premium Família sem anúncios, segundo plano e YouTube Music.',
+        basePrice: 12.00,
+        price: 24.00,
+        stock: 20,
+        badge: 'Família • Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=YouTube+Premium',
+        active: true,
+      },
+      {
+        id: 'stream_apple_music_5m',
+        name: 'Apple Music (5 meses na sua conta)',
+        category: 'Streaming',
+        description: 'Plano 5 meses Apple Music ativado diretamente na sua conta com áudio Spatial e Lossless.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: '5 Meses',
+        icon: 'fa-music',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=Apple+Music',
+        active: true,
+      },
+
+      // ==================== PLANOS ANUAIS & VITALÍCIOS ====================
+      {
+        id: 'anual_win11_global',
+        name: 'Microsoft Windows 11 Pro (PC) - Chave Global',
+        category: 'Softwares & Licenças',
+        description: 'Chave oficial Microsoft Windows 11 Pro (PC) - Chave Microsoft - GLOBAL 1 PC (12 meses).',
+        basePrice: 125.00,
+        price: 250.00,
+        stock: 20,
+        badge: 'Anual • Global',
+        icon: 'fa-windows',
+        image: 'https://placehold.co/800x450/0284c7/ffffff?text=Windows+11+Pro',
+        active: true,
+      },
+      {
+        id: 'anual_office_2024_ltsc',
+        name: 'Microsoft Office 2024 LTSC Standard (PC) - Vitalício',
+        category: 'Softwares & Licenças',
+        description: 'Pacote de produtividade vitalício (Word, Excel, PowerPoint, OneNote e Outlook). Chave Microsoft GLOBAL.',
+        basePrice: 50.00,
+        price: 100.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-file-word',
+        image: 'https://placehold.co/800x450/ea580c/ffffff?text=Office+2024+LTSC',
+        active: true,
+      },
+      {
+        id: 'anual_iptv_vitalicio',
+        name: 'IPTV Vitalício',
+        category: 'IPTV',
+        description: 'Acesso vitalício completo a todos os canais HD/4K, filmes e séries sem mensalidades.',
+        basePrice: 50.00,
+        price: 100.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/059669/ffffff?text=IPTV+Vitalicio',
+        active: true,
+      },
+      {
+        id: 'anual_apple_tv_plus',
+        name: 'Apple TV+ Anual',
+        category: 'Streaming',
+        description: 'Plano anual Apple TV+ com séries e filmes Apple Originals em 4K HDR.',
+        basePrice: 17.50,
+        price: 35.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/09090b/ffffff?text=Apple+tv%2B',
+        active: true,
+      },
+      {
+        id: 'anual_babbel_plus',
+        name: 'Babbel Plus Anual',
+        category: 'Softwares & Licenças',
+        description: 'Plano anual Babbel Plus com todos os cursos de idiomas liberados.',
+        basePrice: 15.00,
+        price: 30.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-bolt',
+        image: 'https://placehold.co/800x450/ea580c/ffffff?text=%2BBabbel',
+        active: true,
+      },
+      {
+        id: 'anual_brainly_plus',
+        name: 'Brainly Plus Anual',
+        category: 'Softwares & Licenças',
+        description: 'Plano anual Brainly Plus com respostas verificadas ilimitadas e sem anúncios.',
+        basePrice: 27.50,
+        price: 55.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-bolt',
+        image: 'https://placehold.co/800x450/18181b/4ade80?text=Brainly+Plus',
+        active: true,
+      },
+      {
+        id: 'anual_canva_pro_link',
+        name: 'Canva Pro Anual (Link de Ativação)',
+        category: 'Softwares & Licenças',
+        description: 'Plano anual Canva Pro com link de ativação direto na sua conta.',
+        basePrice: 24.98,
+        price: 49.97,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-palette',
+        image: 'https://placehold.co/800x450/0891b2/ffffff?text=Canva+Pro',
+        active: true,
+      },
+      {
+        id: 'anual_capcut_pro',
+        name: 'CapCut Pro Anual',
+        category: 'Softwares & Licenças',
+        description: 'Plano anual CapCut Pro com todos os recursos de edição desbloqueados por 12 meses.',
+        basePrice: 50.00,
+        price: 100.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-film',
+        image: 'https://placehold.co/800x450/18181b/ffffff?text=CapCut+Pro',
+        active: true,
+      },
+      {
+        id: 'anual_clarotv',
+        name: 'Claro TV+ Anual',
+        category: 'Streaming',
+        description: 'Plano anual Claro TV+ com canais ao vivo e catálogo sob demanda por 12 meses.',
+        basePrice: 30.00,
+        price: 60.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=Claro+tv%2B',
+        active: true,
+      },
+      {
+        id: 'anual_clarotv_completo',
+        name: 'Claro TV+ Completo Anual',
+        category: 'Streaming',
+        description: 'Plano anual Claro TV+ Completo com grade expandida de canais durante 12 meses.',
+        basePrice: 42.50,
+        price: 85.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=Claro+tv%2B+Completo',
+        active: true,
+      },
+      {
+        id: 'anual_clarotv_max_premiere',
+        name: 'Claro TV+ Max + Premiere Anual',
+        category: 'Streaming',
+        description: 'Plano anual Claro TV+ com canais Max e futebol Premiere ao vivo por 12 meses.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=Claro+tv%2B+Max+%2B+Premiere',
+        active: true,
+      },
+      {
+        id: 'anual_clarotv_premiere',
+        name: 'Claro TV+ Premiere Anual',
+        category: 'Streaming',
+        description: 'Plano anual Claro TV+ com adicional Premiere ao vivo durante 12 meses.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=Claro+tv%2B+Premiere',
+        active: true,
+      },
+      {
+        id: 'anual_crunchyroll',
+        name: 'Crunchyroll Anual',
+        category: 'Streaming',
+        description: 'Plano anual Crunchyroll Mega Fan com todos os animes em simulcast, sem anúncios e modo offline.',
+        basePrice: 35.00,
+        price: 70.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/ea580c/ffffff?text=Crunchyroll',
+        active: true,
+      },
+      {
+        id: 'anual_deezer_premium',
+        name: 'Deezer Premium Anual',
+        category: 'Streaming',
+        description: 'Plano anual Deezer Premium com músicas sem anúncios, modo offline e áudio HiFi.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-music',
+        image: 'https://placehold.co/800x450/be185d/ffffff?text=Deezer+Premium',
+        active: true,
+      },
+      {
+        id: 'anual_duolingo_plus',
+        name: 'Duolingo Plus Anual',
+        category: 'Softwares & Licenças',
+        description: 'Plano anual Duolingo Plus (Super) com vidas ilimitadas e sem anúncios por 12 meses.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-bolt',
+        image: 'https://placehold.co/800x450/16a34a/ffffff?text=Duolingo+Plus',
+        active: true,
+      },
+      {
+        id: 'anual_globoplay_canais_telecine',
+        name: 'Globoplay + Canais + Telecine Anual',
+        category: 'Streaming',
+        description: 'Plano anual completo Globoplay com canais ao vivo e todos os filmes Telecine por 12 meses.',
+        basePrice: 35.00,
+        price: 70.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay+%2B+Canais+%2B+Telecine',
+        active: true,
+      },
+      {
+        id: 'anual_globoplay_basica',
+        name: 'Globoplay Básica Anual',
+        category: 'Streaming',
+        description: 'Plano anual Globoplay Básica com séries, novelas e filmes originais por 12 meses.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay',
+        active: true,
+      },
+      {
+        id: 'anual_looke',
+        name: 'Looke Anual',
+        category: 'Streaming',
+        description: 'Plano anual Looke com filmes, séries e lançamentos para assistir onde quiser.',
+        basePrice: 17.50,
+        price: 35.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-film',
+        image: 'https://placehold.co/800x450/1d4ed8/ffffff?text=Looke',
+        active: true,
+      },
+      {
+        id: 'anual_max',
+        name: 'Max Anual',
+        category: 'Streaming',
+        description: 'Plano anual Max com séries HBO, filmes Warner, DC e Champions League por 12 meses.',
+        basePrice: 35.00,
+        price: 70.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/1e1b4b/ffffff?text=Max',
+        active: true,
+      },
+      {
+        id: 'licenca_win10_pro_retail',
+        name: 'Windows 10 Pro (Key Retail - 1 PC)',
+        category: 'Softwares & Licenças',
+        description: 'Licença Retail Windows 10 Pro original para ativação em 1 PC.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Key Retail',
+        icon: 'fa-windows',
+        image: 'https://placehold.co/800x450/0284c7/ffffff?text=Windows+10+Pro',
+        active: true,
+      },
+      {
+        id: 'licenca_win11_pro_retail',
+        name: 'Windows 11 Pro (Key Retail - 1 PC)',
+        category: 'Softwares & Licenças',
+        description: 'Licença Retail Windows 11 Pro original para ativação em 1 PC.',
+        basePrice: 37.50,
+        price: 75.00,
+        stock: 20,
+        badge: 'Key Retail',
+        icon: 'fa-windows',
+        image: 'https://placehold.co/800x450/0284c7/ffffff?text=Windows+11+Pro',
+        active: true,
+      },
+      {
+        id: 'anual_office_365_plus',
+        name: 'Microsoft Office 365 Plus (12 meses)',
+        category: 'Softwares & Licenças',
+        description: 'Plano anual Microsoft Office 365 Plus com Word, Excel, PowerPoint e OneDrive por 12 meses.',
+        basePrice: 30.00,
+        price: 60.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-file-word',
+        image: 'https://placehold.co/800x450/ea580c/ffffff?text=Office+365+Plus',
+        active: true,
+      },
+      {
+        id: 'plano_autodesk_3anos',
+        name: 'Autodesk — Todos os Aplicativos (3 anos)',
+        category: 'Softwares & Licenças',
+        description: 'Acesso completo a todos os aplicativos Autodesk (AutoCAD, Revit, 3ds Max, Maya e mais) por 3 anos.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: '3 Anos',
+        icon: 'fa-bolt',
+        image: 'https://placehold.co/800x450/18181b/ffffff?text=Autodesk+3+Anos',
+        active: true,
+      },
+
+      // ==================== CATÁLOGO DIGITAL ORIGINAL ====================
+      {
+        id: 'p_chatgpt',
+        name: 'ChatGPT Plus (30 dias)',
+        category: 'Inteligência Artificial',
+        description: 'Acesso completo ao GPT-4o, geração de imagens, análise de arquivos e respostas prioritárias com suporte UltraView.',
+        basePrice: 24.95,
+        price: 49.90,
+        stock: 15,
+        badge: 'Mais Vendido',
+        icon: 'fa-robot',
+        image: 'https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'p_gemini',
+        name: 'Gemini Advanced + 2TB (30 dias)',
+        category: 'Inteligência Artificial',
+        description: 'IA avançada do Google integrada ao Workspace + armazenamento em nuvem de 2TB com ativação assistida.',
+        basePrice: 29.95,
+        price: 59.90,
+        stock: 12,
+        badge: 'Novidade',
+        icon: 'fa-wand-magic-sparkles',
+        image: 'https://images.unsplash.com/photo-1620712943543-bcc4688e7485?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'p_canva',
+        name: 'Canva Pro (12 meses)',
+        category: 'Softwares & Licenças',
+        description: 'Ativação no seu próprio e-mail com acesso a todos os templates premium, removedor de fundo e kit de marca.',
+        basePrice: 14.95,
+        price: 29.90,
+        stock: 25,
+        badge: 'Oferta',
+        icon: 'fa-palette',
+        image: 'https://images.unsplash.com/photo-1626785774573-4b799315345d?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'p_capcut',
+        name: 'CapCut Pro (30 dias)',
+        category: 'Softwares & Licenças',
+        description: 'Edição profissional para PC e celular com legendas automáticas, efeitos Pro e exportação em 4K sem marca d’água.',
+        basePrice: 19.95,
+        price: 39.90,
+        stock: 18,
+        badge: 'Popular',
+        icon: 'fa-film',
+        image: 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'p_win11',
+        name: 'Windows 11 Pro — Licença Vitalícia',
+        category: 'Softwares & Licenças',
+        description: 'Chave original de 25 dígitos para ativação permanente no seu PC ou notebook com nota de suporte.',
+        basePrice: 22.45,
+        price: 44.90,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-windows',
+        image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'p_office',
+        name: 'Microsoft 365 / Office Pro (12 meses)',
+        category: 'Softwares & Licenças',
+        description: 'Word, Excel, PowerPoint e OneDrive 1TB liberados para Windows, Mac e dispositivos móveis.',
+        basePrice: 24.95,
+        price: 49.90,
+        stock: 14,
+        badge: '',
+        icon: 'fa-file-word',
+        image: 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'p_netflix',
+        name: 'Netflix 4K Ultra HD (30 dias)',
+        category: 'Streaming',
+        description: 'Tela privada com PIN exclusivo, qualidade 4K HDR e garantia total durante todo o mês.',
+        basePrice: 17.45,
+        price: 34.90,
+        stock: 10,
+        badge: '4K HDR',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'p_spotify',
+        name: 'Spotify Premium Individual (3 meses)',
+        category: 'Streaming',
+        description: 'Músicas e podcasts sem anúncios, modo offline e qualidade máxima de áudio.',
+        basePrice: 19.95,
+        price: 39.90,
+        stock: 9,
+        badge: '',
+        icon: 'fa-music',
+        image: 'https://images.unsplash.com/photo-1614680376593-902f74cf0d41?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'p_followers',
+        name: '1.000 Seguidores Instagram (Reposição)',
+        category: 'Redes Sociais',
+        description: 'Entrega gradual e segura apenas com o @ do perfil (sem pedir senha) e reposição de 30 dias.',
+        basePrice: 14.95,
+        price: 29.90,
+        stock: 50,
+        badge: 'Sem Senha',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'p_views',
+        name: '10.000 Visualizações Reels / TikTok',
+        category: 'Redes Sociais',
+        description: 'Impulsione o alcance dos seus vídeos com início rápido e entrega estável.',
+        basePrice: 9.95,
+        price: 19.90,
+        stock: 3,
+        badge: 'Relâmpago',
+        icon: 'fa-eye',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+    ];
+
+    // =========================================================================
+    // 2. ESTADO GLOBAL DA APLICAÇÃO
+    // =========================================================================
+    let products = [];
+    let settings = { ...DEFAULT_SETTINGS };
+    let cart = [];
+    let selectedCategory = 'Todos';
+    let searchQuery = '';
+    let isAdminAuthenticated = false;
+    let confirmCallback = null;
+
+    // =========================================================================
+    // 3. PERSISTÊNCIA (SUPABASE NUVEM + LOCALSTORAGE FALLBACK)
+    // =========================================================================
+    function mapProductFromDB(row) {
+      let cat = row.category || 'Softwares & Licenças';
+      if (cat === 'Seguidores Brasileiros' || cat === 'Seguidores Internacionais') {
+        cat = 'Redes Sociais';
+      }
+      let img = row.image || '';
+      if (cat === 'Redes Sociais' && (img.includes('1611162617474') || img.includes('1611162616305'))) {
+        img = 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80';
+      }
+      return {
+        id: String(row.id),
+        name: row.name || '',
+        category: cat,
+        description: row.description || '',
+        basePrice: Number(row.base_price ?? row.basePrice ?? 0),
+        price: Number(row.price ?? 0),
+        stock: Number(row.stock ?? 0),
+        badge: row.badge || '',
+        icon: row.icon || 'fa-bolt',
+        image: img,
+        active: row.active !== false,
+      };
+    }
+
+    function mapProductToDB(p) {
+      return {
+        id: String(p.id),
+        name: p.name,
+        category: p.category,
+        description: p.description,
+        base_price: Number(p.basePrice || 0),
+        price: Number(p.price || 0),
+        stock: Number(p.stock || 0),
+        badge: p.badge || '',
+        icon: p.icon || 'fa-bolt',
+        image: p.image || '',
+        active: Boolean(p.active),
+      };
+    }
+
+    function mapSettingsFromDB(row) {
+      return {
+        ...DEFAULT_SETTINGS,
+        brandName: row.brand_name || DEFAULT_SETTINGS.brandName,
+        whatsapp: row.whatsapp || DEFAULT_SETTINGS.whatsapp,
+        heroSubtitle: row.hero_subtitle || DEFAULT_SETTINGS.heroSubtitle,
+      };
+    }
+
+    async function loadState() {
+      // Carrega carrinho local sempre do localStorage
+      try {
+        const savedCart = localStorage.getItem(STORAGE_KEYS.CART);
+        cart = savedCart ? JSON.parse(savedCart) : [];
+      } catch (e) {
+        cart = [];
       }
 
-      function checkoutWhatsApp() {
-        if (!Array.isArray(cart) || cart.length === 0) return;
+      if (isCloudMode && supabaseClient) {
+        try {
+          // Verifica sessão ativa do admin
+          const { data: sessionData } = await supabaseClient.auth.getSession();
+          isAdminAuthenticated = Boolean(sessionData?.session);
 
-        const customerName = (document.getElementById('cartCustomerName')?.value || '').trim();
-        const customerContact = (document.getElementById('cartCustomerContact')?.value || '').trim();
-        const customerNote = (document.getElementById('cartCustomerNote')?.value || '').trim();
+          // Busca produtos no Supabase
+          const { data: dbProducts, error: prodErr } = await supabaseClient
+            .from('products')
+            .select('*')
+            .order('created_at', { ascending: false });
 
-        let total = 0;
-        const lines = [];
+          if (!prodErr && Array.isArray(dbProducts) && dbProducts.length > 0) {
+            const mappedDb = dbProducts.map(mapProductFromDB);
+            const dbIds = new Set(mappedDb.map((item) => item.id));
+            // Mescla produtos do banco com os novos pacotes padrão caso ainda não tenham sido sincronizados
+            const missingDefaults = DEFAULT_PRODUCTS.filter((def) => !dbIds.has(def.id));
+            products = [...mappedDb, ...missingDefaults];
+          } else {
+            // Se o banco ainda estiver vazio, exibe catálogo padrão até o admin sincronizar
+            products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+          }
 
-        cart.forEach((item, idx) => {
-          const prod = products.find((p) => p.id === item.productId);
-          if (!prod) return;
-          const subtotal = prod.price * item.qty;
+          // Busca configurações no Supabase (id = 1)
+          const { data: dbSettings, error: setErr } = await supabaseClient
+            .from('store_settings')
+            .select('*')
+            .eq('id', 1)
+            .maybeSingle();
+
+          if (!setErr && dbSettings) {
+            settings = mapSettingsFromDB(dbSettings);
+          } else {
+            settings = { ...DEFAULT_SETTINGS };
+          }
+          return;
+        } catch (err) {
+          console.error('Erro ao conectar ao Supabase, usando fallback local:', err);
+          showToast('Aviso: falha ao carregar da nuvem, exibindo dados locais.', 'error');
+        }
+      }
+
+      // Modo Local (localStorage)
+      try {
+        const savedProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
+        if (savedProducts) {
+          const parsedLocal = JSON.parse(savedProducts);
+          const localIds = new Set(parsedLocal.map((item) => item.id));
+          const missingDefaults = DEFAULT_PRODUCTS.filter((def) => !localIds.has(def.id));
+          products = [...parsedLocal, ...missingDefaults];
+        } else {
+          products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+        }
+
+        const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+        settings = savedSettings ? { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) } : { ...DEFAULT_SETTINGS };
+      } catch (e) {
+        products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+        settings = { ...DEFAULT_SETTINGS };
+      }
+    }
+
+    function saveProducts() {
+      localStorage.setItem(STORAGE_KEYS.PRODUCTS, JSON.stringify(products));
+    }
+
+    function saveSettingsToStorage() {
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+    }
+
+    function saveCart() {
+      localStorage.setItem(STORAGE_KEYS.CART, JSON.stringify(cart));
+    }
+
+    // =========================================================================
+    // 4. UTILITÁRIOS DE FORMATAÇÃO E TOAST
+    // =========================================================================
+    function formatBRL(value) {
+      return Number(value || 0).toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+      });
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600/95 border-emerald-400/40 text-white',
+        error: 'bg-rose-600/95 border-rose-400/40 text-white',
+        info: 'bg-violet-600/95 border-violet-400/40 text-white',
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        info: 'fa-circle-info',
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-sm font-medium backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    document.getElementById('confirmActionBtn').addEventListener('click', () => {
+      if (typeof confirmCallback === 'function') confirmCallback();
+      closeConfirmModal();
+    });
+
+    // =========================================================================
+    // 5. RENDERIZAÇÃO DA VITRINE
+    // =========================================================================
+    function applyBranding() {
+      document.title = `${settings.brandName} | Loja Digital Premium`;
+      document.getElementById('headerBrandName').textContent = settings.brandName;
+      document.getElementById('footerBrandName').textContent = settings.brandName;
+      document.getElementById('adminBrandTitle').textContent = settings.brandName;
+      document.getElementById('heroSubtitle').textContent = settings.heroSubtitle;
+      document.getElementById('footerYear').textContent = new Date().getFullYear();
+    }
+
+    function renderCategoryTabs() {
+      const container = document.getElementById('categoryTabs');
+      container.innerHTML = CATEGORIES.map((cat) => {
+        const isActive = cat === selectedCategory;
+        return `
+          <button
+            onclick="selectCategory('${cat}')"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap border ${
+              isActive
+                ? 'bg-violet-600 border-violet-500 text-white shadow-lg shadow-violet-600/25'
+                : 'bg-[#13131f] border-white/10 text-gray-300 hover:text-white hover:border-white/20'
+            }"
+          >
+            ${cat}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCategory(category) {
+      selectedCategory = category;
+      renderCategoryTabs();
+      renderStoreProducts();
+    }
+
+    function requestManualIptvTest() {
+      const phone = (settings.whatsapp || '5521996946520').replace(/\D/g, '');
+      const msg = `Olá! Vim pela loja *${settings.brandName}* e gostaria de solicitar um *Teste Manual de IPTV*. 📺✅`;
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function handleSearch(val) {
+      searchQuery = val.trim().toLowerCase();
+      document.getElementById('searchInputDesktop').value = val;
+      document.getElementById('searchInputMobile').value = val;
+      renderStoreProducts();
+    }
+
+    function resetFilters() {
+      selectedCategory = 'Todos';
+      handleSearch('');
+      renderCategoryTabs();
+      renderStoreProducts();
+    }
+
+    function getCategoryGradient(category) {
+      switch (category) {
+        case 'Games':
+          return 'from-emerald-600/35 via-green-600/25 to-lime-600/20 text-emerald-300';
+        case 'IPTV':
+          return 'from-cyan-600/30 via-violet-600/20 to-indigo-600/20 text-cyan-300';
+        case 'Seguidores Brasileiros':
+          return 'from-emerald-600/30 via-green-600/20 to-teal-600/20 text-emerald-300';
+        case 'Seguidores Internacionais':
+          return 'from-blue-600/30 via-cyan-600/20 to-indigo-600/20 text-cyan-300';
+        case 'Apps Android Vitalícios':
+          return 'from-emerald-500/30 via-teal-600/20 to-cyan-600/20 text-emerald-300';
+        case 'Programas para PC':
+          return 'from-sky-600/30 via-blue-600/20 to-indigo-600/20 text-sky-300';
+        case 'Inteligência Artificial':
+          return 'from-violet-600/30 via-fuchsia-600/20 to-cyan-500/20 text-violet-300';
+        case 'Streaming':
+          return 'from-rose-600/30 via-purple-600/20 to-indigo-600/20 text-rose-300';
+        case 'Softwares & Licenças':
+          return 'from-cyan-600/30 via-blue-600/20 to-indigo-600/20 text-cyan-300';
+        case 'Redes Sociais':
+          return 'from-emerald-600/30 via-teal-600/20 to-cyan-600/20 text-emerald-300';
+        default:
+          return 'from-violet-600/30 to-indigo-600/20 text-violet-300';
+      }
+    }
+
+    function getStockBadgeHTML(stock) {
+      if (stock <= 0) {
+        return `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-400 bg-rose-500/10 border border-rose-500/25 px-2.5 py-1 rounded-lg">
+          <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Esgotado
+        </span>`;
+      }
+      if (stock <= 3) {
+        return `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/25 px-2.5 py-1 rounded-lg">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> Últimas unidades (${stock})
+        </span>`;
+      }
+      return `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-lg">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${stock} em estoque
+      </span>`;
+    }
+
+    function renderStoreProducts() {
+      const grid = document.getElementById('productsGrid');
+      const emptyState = document.getElementById('emptyState');
+      const iptvBanner = document.getElementById('iptvTestBanner');
+
+      if (iptvBanner) {
+        if (selectedCategory === 'IPTV' || selectedCategory === 'Todos') {
+          iptvBanner.classList.remove('hidden');
+        } else {
+          iptvBanner.classList.add('hidden');
+        }
+      }
+
+      const filtered = products.filter((p) => {
+        if (!p.active) return false;
+        const prodCat = (p.category || '').trim().toLowerCase();
+        const selCat = (selectedCategory || '').trim().toLowerCase();
+        const matchesCat = selCat === 'todos' || prodCat === selCat;
+        const matchesSearch =
+          !searchQuery ||
+          (p.name || '').toLowerCase().includes(searchQuery) ||
+          (p.description || '').toLowerCase().includes(searchQuery) ||
+          prodCat.includes(searchQuery);
+        return matchesCat && matchesSearch;
+      });
+
+      document.getElementById('productCountLabel').textContent = filtered.length;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      grid.innerHTML = filtered
+        .map((p) => {
+          const isOut = p.stock <= 0;
+          const grad = getCategoryGradient(p.category);
+          const fallbackUrl = `https://placehold.co/600x360/13131f/7c3aed?text=${encodeURIComponent(p.name)}`;
+          const iconClass = (p.icon || 'fa-bolt').includes(' ') ? p.icon : `fa-solid ${p.icon || 'fa-bolt'}`;
+          const visualBlock = p.image
+            ? `<img src="${p.image}" alt="${p.name}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackUrl}';" class="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-500" />`
+            : `<div class="w-full h-44 bg-gradient-to-br ${grad} flex items-center justify-center group-hover:scale-105 transition-transform duration-500">
+                <i class="${iconClass} text-5xl opacity-90 drop-shadow-lg"></i>
+              </div>`;
+
+          return `
+            <article class="group bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden flex flex-col justify-between card-glow transition-all duration-300 hover:border-violet-500/40 ${isOut ? 'opacity-75' : ''}">
+              <div>
+                <!-- Foto em Destaque com Badges Sobrepostos -->
+                <div class="relative w-full h-44 overflow-hidden bg-[#0a0a0f] border-b border-white/10">
+                  ${visualBlock}
+                  <div class="absolute inset-0 bg-gradient-to-t from-[#13131f]/80 via-transparent to-black/40 pointer-events-none"></div>
+
+                  <!-- Badge de Categoria e Destaque no Topo -->
+                  <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold text-cyan-200 bg-black/70 backdrop-blur-md border border-cyan-400/30 px-2.5 py-0.5 rounded-full truncate">
+                      ${p.category}
+                    </span>
+                    ${
+                      p.badge
+                        ? `<span class="text-[11px] font-bold text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 px-2.5 py-0.5 rounded-full shrink-0 shadow-lg">${p.badge}</span>`
+                        : ''
+                    }
+                  </div>
+
+                  <!-- Badge de Estoque Sobreposto na Base da Foto -->
+                  <div class="absolute bottom-2.5 left-2.5">
+                    <div class="backdrop-blur-md rounded-lg bg-black/55">
+                      ${getStockBadgeHTML(p.stock)}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Nome e Descrição -->
+                <div class="p-4 pb-0">
+                  <h3 class="text-base font-bold text-white leading-snug">${p.name}</h3>
+                  <p class="text-xs text-gray-400 mt-1.5 line-clamp-2 leading-relaxed">${p.description}</p>
+                </div>
+              </div>
+
+              <div class="p-4 pt-3.5 mt-3 border-t border-white/10 space-y-3">
+                <div class="flex items-end justify-between gap-2">
+                  <div>
+                    <span class="block text-[11px] text-gray-400">Por apenas</span>
+                    <span class="text-2xl font-extrabold text-white tracking-tight">${formatBRL(p.price)}</span>
+                  </div>
+                  <span class="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
+                    <i class="fa-brands fa-pix"></i> Pix
+                  </span>
+                </div>
+
+                <button
+                  onclick="addToCart('${p.id}')"
+                  ${isOut ? 'disabled' : ''}
+                  class="w-full py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] ${
+                    isOut
+                      ? 'bg-white/5 text-gray-500 border border-white/10 cursor-not-allowed'
+                      : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20'
+                  }"
+                >
+                  <i class="fa-solid ${isOut ? 'fa-ban' : 'fa-cart-plus'}"></i>
+                  <span>${isOut ? 'Produto Esgotado' : 'Adicionar ao Carrinho'}</span>
+                </button>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+    }
+
+    // =========================================================================
+    // 6. CARRINHO E CHECKOUT WHATSAPP
+    // =========================================================================
+    function toggleCart(open) {
+      const overlay = document.getElementById('cartOverlay');
+      const drawer = document.getElementById('cartDrawer');
+      if (open) {
+        overlay.classList.remove('hidden');
+        drawer.classList.remove('translate-x-full');
+        renderCart();
+      } else {
+        overlay.classList.add('hidden');
+        drawer.classList.add('translate-x-full');
+      }
+    }
+
+    function addToCart(productId) {
+      const product = products.find((p) => p.id === productId);
+      if (!product || product.stock <= 0) {
+        showToast('Este produto está esgotado.', 'error');
+        return;
+      }
+
+      const existing = cart.find((item) => item.productId === productId);
+      if (existing) {
+        if (existing.qty >= product.stock) {
+          showToast(`Limite de estoque atingido (${product.stock} un.).`, 'info');
+          return;
+        }
+        existing.qty += 1;
+      } else {
+        cart.push({ productId, qty: 1 });
+      }
+
+      saveCart();
+      updateCartBadge();
+      showToast(`${product.name} adicionado ao carrinho!`, 'success');
+    }
+
+    function updateCartQty(productId, delta) {
+      const item = cart.find((i) => i.productId === productId);
+      const product = products.find((p) => p.id === productId);
+      if (!item || !product) return;
+
+      const nextQty = item.qty + delta;
+      if (nextQty <= 0) {
+        cart = cart.filter((i) => i.productId !== productId);
+      } else if (nextQty > product.stock) {
+        showToast(`Estoque máximo disponível: ${product.stock} unidade(s).`, 'info');
+        return;
+      } else {
+        item.qty = nextQty;
+      }
+
+      saveCart();
+      updateCartBadge();
+      renderCart();
+    }
+
+    function removeFromCart(productId) {
+      cart = cart.filter((i) => i.productId !== productId);
+      saveCart();
+      updateCartBadge();
+      renderCart();
+    }
+
+    function clearCart() {
+      cart = [];
+      saveCart();
+      updateCartBadge();
+      renderCart();
+      showToast('Carrinho esvaziado.', 'info');
+    }
+
+    function updateCartBadge() {
+      // Limpa itens inválidos ou sem estoque
+      cart = cart.filter((item) => {
+        const p = products.find((prod) => prod.id === item.productId && prod.active && prod.stock > 0);
+        if (!p) return false;
+        if (item.qty > p.stock) item.qty = p.stock;
+        return true;
+      });
+      saveCart();
+
+      const totalQty = cart.reduce((acc, i) => acc + i.qty, 0);
+      document.getElementById('cartBadge').textContent = totalQty;
+      document.getElementById('cartDrawerCount').textContent = totalQty;
+    }
+
+    function renderCart() {
+      const container = document.getElementById('cartItemsContainer');
+      const checkoutBtn = document.getElementById('checkoutWhatsAppBtn');
+      const clearBtn = document.getElementById('clearCartBtn');
+
+      if (cart.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-white/5 flex items-center justify-center text-gray-500 mb-3">
+              <i class="fa-solid fa-cart-shopping text-2xl"></i>
+            </div>
+            <p class="text-sm font-semibold text-gray-300">Seu carrinho está vazio</p>
+            <p class="text-xs text-gray-500 mt-1">Adicione produtos da vitrine para finalizar pelo WhatsApp.</p>
+          </div>
+        `;
+        document.getElementById('cartSubtotal').textContent = formatBRL(0);
+        document.getElementById('cartTotal').textContent = formatBRL(0);
+        checkoutBtn.disabled = true;
+        clearBtn.classList.add('hidden');
+        return;
+      }
+
+      let total = 0;
+      container.innerHTML = cart
+        .map((item) => {
+          const p = products.find((prod) => prod.id === item.productId);
+          if (!p) return '';
+          const subtotal = p.price * item.qty;
           total += subtotal;
-          lines.push(
-            `${idx + 1}. *${prod.name}* (${prod.category})\n   Qtd: ${item.qty}x ${formatBRL(prod.price)} = *${formatBRL(subtotal)}*`
-          );
+          const fallbackThumb = `https://placehold.co/100x100/13131f/7c3aed?text=${encodeURIComponent(p.name.slice(0, 2))}`;
+          const thumbHTML = p.image
+            ? `<img src="${p.image}" alt="${p.name}" onerror="this.onerror=null;this.src='${fallbackThumb}';" class="w-12 h-12 rounded-lg object-cover border border-white/10 shrink-0" />`
+            : `<div class="w-12 h-12 rounded-lg bg-violet-600/20 border border-white/10 flex items-center justify-center text-violet-300 shrink-0"><i class="fa-solid ${p.icon || 'fa-bolt'}"></i></div>`;
+
+          return `
+            <div class="bg-[#181826] border border-white/10 rounded-xl p-3 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                ${thumbHTML}
+                <div class="min-w-0 flex-1">
+                  <h4 class="text-sm font-bold text-white truncate">${p.name}</h4>
+                  <p class="text-xs text-gray-400 mt-0.5">${formatBRL(p.price)} cada • Estoque: ${p.stock}</p>
+                  <p class="text-xs font-bold text-emerald-400 mt-0.5">${formatBRL(subtotal)}</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="updateCartQty('${p.id}', -1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
+                  <i class="fa-solid fa-minus"></i>
+                </button>
+                <span class="w-6 text-center text-sm font-bold text-white">${item.qty}</span>
+                <button onclick="updateCartQty('${p.id}', 1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
+                  <i class="fa-solid fa-plus"></i>
+                </button>
+                <button onclick="removeFromCart('${p.id}')" class="w-7 h-7 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 text-xs flex items-center justify-center ml-0.5" title="Remover">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      document.getElementById('cartSubtotal').textContent = formatBRL(total);
+      document.getElementById('cartTotal').textContent = formatBRL(total);
+      checkoutBtn.disabled = false;
+      clearBtn.classList.remove('hidden');
+    }
+
+    function checkoutWhatsApp() {
+      if (cart.length === 0) return;
+      const phone = (settings.whatsapp || '5521996946520').replace(/\D/g, '');
+      if (!phone) {
+        showToast('Número de WhatsApp não configurado no Painel Admin.', 'error');
+        return;
+      }
+
+      const customerName = (document.getElementById('cartCustomerName')?.value || '').trim();
+      const customerContact = (document.getElementById('cartCustomerContact')?.value || '').trim();
+      const paymentMethod = document.getElementById('cartPaymentMethod')?.value || 'Pix (Aprovação Imediata)';
+
+      const now = new Date();
+      const orderCode = `UV-${String(now.getTime()).slice(-5)}`;
+      const dateStr = now.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+
+      let total = 0;
+      const lines = [
+        `🛒 *NOVO PEDIDO — ${settings.brandName.toUpperCase()}*`,
+        `🧾 *Pedido:* #${orderCode} | 📅 ${dateStr}`,
+        '--------------------------------',
+      ];
+
+      if (customerName || customerContact) {
+        lines.push('👤 *Dados do Cliente:*');
+        if (customerName) lines.push(`• Nome: ${customerName}`);
+        if (customerContact) lines.push(`• Contato p/ entrega: ${customerContact}`);
+        lines.push('--------------------------------');
+      }
+
+      lines.push('📦 *Itens do Pedido:*');
+      cart.forEach((item) => {
+        const p = products.find((prod) => prod.id === item.productId);
+        if (p) {
+          const sub = p.price * item.qty;
+          total += sub;
+          lines.push(`• *${item.qty}x ${p.name}*`);
+          lines.push(`   Unitário: ${formatBRL(p.price)} | Subtotal: *${formatBRL(sub)}*`);
+        }
+      });
+
+      lines.push('--------------------------------');
+      lines.push(`💳 *Forma de Pagamento:* ${paymentMethod}`);
+      lines.push(`💰 *TOTAL DO PEDIDO: ${formatBRL(total)}*`);
+      lines.push('');
+      lines.push('Olá! Acabei de montar meu pedido na loja e aguardo as instruções para finalizar. ✅');
+
+      const url = `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
+      window.open(url, '_blank');
+      showToast(`Pedido #${orderCode} enviado para o WhatsApp!`, 'success');
+    }
+
+    // =========================================================================
+    // 7. AUTENTICAÇÃO E NAVEGAÇÃO DO PAINEL ADMIN
+    // =========================================================================
+    function updateCloudStatusUI() {
+      const badge = document.getElementById('cloudStatusBadge');
+      const notice = document.getElementById('localModeNotice');
+      const pill = document.getElementById('settingsCloudPill');
+      const logoutBtn = document.getElementById('adminLogoutBtn');
+
+      if (isCloudMode) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-emerald-500/15 border-emerald-500/35 text-emerald-300';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Conectado ao Supabase';
+        notice.classList.add('hidden');
+        if (pill) {
+          pill.textContent = 'Conectado';
+          pill.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300';
+        }
+        if (logoutBtn) logoutBtn.classList.remove('hidden');
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-amber-500/15 border-amber-500/35 text-amber-300';
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Modo Local';
+        notice.classList.remove('hidden');
+        if (pill) {
+          pill.textContent = 'Modo Local';
+          pill.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300';
+        }
+        if (logoutBtn) logoutBtn.classList.add('hidden');
+      }
+    }
+
+    function openAdminAuth() {
+      if (isAdminAuthenticated) {
+        openAdminPanel();
+        return;
+      }
+
+      const emailGroup = document.getElementById('adminEmailGroup');
+      const emailInput = document.getElementById('adminEmailInput');
+      const subtitle = document.getElementById('adminLoginSubtitle');
+
+      if (isCloudMode) {
+        emailGroup.classList.remove('hidden');
+        emailInput.required = true;
+        subtitle.textContent = 'Autenticação segura via Supabase Auth';
+      } else {
+        emailGroup.classList.add('hidden');
+        emailInput.required = false;
+        subtitle.textContent = 'Área restrita para gestão da loja';
+      }
+
+      document.getElementById('adminPasswordInput').value = '';
+      document.getElementById('adminLoginError').classList.add('hidden');
+      document.getElementById('adminLoginModal').classList.remove('hidden');
+      setTimeout(() => {
+        if (isCloudMode) emailInput.focus();
+        else document.getElementById('adminPasswordInput').focus();
+      }, 100);
+    }
+
+    function closeAdminLogin() {
+      document.getElementById('adminLoginModal').classList.add('hidden');
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('adminLoginError');
+      const submitBtn = document.getElementById('adminLoginSubmitBtn');
+      const password = document.getElementById('adminPasswordInput').value;
+      errEl.classList.add('hidden');
+
+      if (isCloudMode && supabaseClient) {
+        const email = document.getElementById('adminEmailInput').value.trim();
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Autenticando...';
+        try {
+          const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) {
+            errEl.textContent = 'E-mail ou senha inválidos no Supabase.';
+            errEl.classList.remove('hidden');
+          } else {
+            isAdminAuthenticated = true;
+            closeAdminLogin();
+            openAdminPanel();
+            showToast('Conectado ao Painel Admin (Supabase)!', 'success');
+          }
+        } catch (err) {
+          errEl.textContent = 'Erro de conexão com o Supabase.';
+          errEl.classList.remove('hidden');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Entrar no Painel';
+        }
+        return;
+      }
+
+      // Modo Local
+      if (password === settings.adminPassword) {
+        isAdminAuthenticated = true;
+        closeAdminLogin();
+        openAdminPanel();
+        showToast('Bem-vindo ao Painel Admin!', 'success');
+      } else {
+        errEl.textContent = 'Senha incorreta. Tente novamente.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    async function handleAdminLogout() {
+      if (isCloudMode && supabaseClient) {
+        await supabaseClient.auth.signOut();
+      }
+      isAdminAuthenticated = false;
+      closeAdminPanel();
+      showToast('Sessão do administrador encerrada.', 'info');
+    }
+
+    function openAdminPanel() {
+      document.getElementById('adminPanelModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      updateCloudStatusUI();
+      switchAdminTab('products');
+      updateAdminStats();
+      renderAdminProducts();
+      populateSettingsForm();
+    }
+
+    function closeAdminPanel() {
+      document.getElementById('adminPanelModal').classList.add('hidden');
+      document.body.style.overflow = '';
+      renderStoreProducts();
+      updateCartBadge();
+    }
+
+    function switchAdminTab(tabName) {
+      ['products', 'bulk', 'settings'].forEach((t) => {
+        const panel = document.getElementById(`adminTab-${t}`);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        if (t === tabName) {
+          panel.classList.remove('hidden');
+          btn.className = 'admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-violet-600 text-white shadow-lg shadow-violet-600/25';
+        } else {
+          panel.classList.add('hidden');
+          btn.className = 'admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-white/5 text-gray-300 hover:bg-white/10';
+        }
+      });
+    }
+
+    function updateAdminStats() {
+      const total = products.length;
+      const active = products.filter((p) => p.active).length;
+      const lowStock = products.filter((p) => p.stock > 0 && p.stock <= 3).length;
+      const outOfStock = products.filter((p) => p.stock <= 0).length;
+
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statActive').textContent = active;
+      document.getElementById('statLowStock').textContent = lowStock;
+      document.getElementById('statOutOfStock').textContent = outOfStock;
+    }
+
+    // =========================================================================
+    // 8. GESTÃO DE PRODUTOS E ESTOQUE MANUAL NO ADMIN
+    // =========================================================================
+    function renderAdminProducts() {
+      const tbody = document.getElementById('adminProductsTableBody');
+      const query = (document.getElementById('adminSearchInput')?.value || '').trim().toLowerCase();
+
+      const list = products.filter(
+        (p) => !query || p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query)
+      );
+
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-gray-400">Nenhum produto encontrado.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = list
+        .map((p) => {
+          const stockColor =
+            p.stock <= 0 ? 'text-rose-400 border-rose-500/40' : p.stock <= 3 ? 'text-amber-300 border-amber-500/40' : 'text-emerald-300 border-white/10';
+          const fallbackThumb = `https://placehold.co/80x80/13131f/7c3aed?text=${encodeURIComponent(p.name.slice(0, 2))}`;
+          const adminThumb = p.image
+            ? `<img src="${p.image}" alt="${p.name}" onerror="this.onerror=null;this.src='${fallbackThumb}';" class="w-10 h-10 rounded-lg object-cover border border-white/10 shrink-0" />`
+            : `<div class="w-10 h-10 rounded-lg bg-violet-600/20 border border-white/10 flex items-center justify-center text-violet-300 shrink-0"><i class="fa-solid ${p.icon || 'fa-bolt'}"></i></div>`;
+
+          return `
+            <tr class="hover:bg-white/[0.02] transition">
+              <td class="py-3.5 px-4">
+                <div class="flex items-center gap-3">
+                  ${adminThumb}
+                  <div>
+                    <div class="font-semibold text-white">${p.name}</div>
+                    ${p.badge ? `<span class="text-[10px] font-bold text-violet-300 bg-violet-500/20 px-2 py-0.5 rounded-full">${p.badge}</span>` : ''}
+                  </div>
+                </div>
+              </td>
+              <td class="py-3.5 px-4 text-gray-300 text-xs">${p.category}</td>
+              <td class="py-3.5 px-4 font-bold text-emerald-400">${formatBRL(p.price)}</td>
+              <td class="py-3.5 px-4">
+                <div class="flex items-center justify-center gap-1.5">
+                  <button onclick="adjustStock('${p.id}', -1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
+                    <i class="fa-solid fa-minus"></i>
+                  </button>
+                  <input
+                    type="number"
+                    min="0"
+                    value="${p.stock}"
+                    onchange="setStockDirect('${p.id}', this.value)"
+                    class="w-14 text-center bg-[#0a0a0f] border ${stockColor} rounded-lg py-1 text-sm font-bold focus:outline-none focus:border-violet-500"
+                  />
+                  <button onclick="adjustStock('${p.id}', 1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
+                    <i class="fa-solid fa-plus"></i>
+                  </button>
+                </div>
+              </td>
+              <td class="py-3.5 px-4 text-center">
+                <button
+                  onclick="toggleProductStatus('${p.id}')"
+                  class="px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
+                    p.active
+                      ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25'
+                      : 'bg-gray-500/15 border-gray-500/30 text-gray-400 hover:bg-gray-500/25'
+                  }"
+                >
+                  ${p.active ? 'Ativo' : 'Oculto'}
+                </button>
+              </td>
+              <td class="py-3.5 px-4 text-right">
+                <div class="inline-flex items-center gap-1.5">
+                  <button onclick="openProductForm('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/30 text-violet-300 text-xs font-semibold transition" title="Editar produto">
+                    <i class="fa-solid fa-pen"></i>
+                  </button>
+                  <button onclick="requestDeleteProduct('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 text-xs font-semibold transition" title="Excluir produto">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    async function adjustStock(id, delta) {
+      const p = products.find((item) => item.id === id);
+      if (!p) return;
+      p.stock = Math.max(0, Number(p.stock) + delta);
+      saveProducts();
+      updateAdminStats();
+      renderAdminProducts();
+      renderStoreProducts();
+      updateCartBadge();
+
+      if (isCloudMode && supabaseClient) {
+        const { error } = await supabaseClient.from('products').update({ stock: p.stock }).eq('id', p.id);
+        if (error) {
+          showToast('Erro ao salvar estoque no Supabase.', 'error');
+        } else {
+          showToast(`Estoque de "${p.name}" salvo na nuvem (${p.stock}).`, 'success');
+        }
+      }
+    }
+
+    async function setStockDirect(id, value) {
+      const p = products.find((item) => item.id === id);
+      if (!p) return;
+      const num = parseInt(value, 10);
+      p.stock = isNaN(num) || num < 0 ? 0 : num;
+      saveProducts();
+      updateAdminStats();
+      renderAdminProducts();
+      renderStoreProducts();
+      updateCartBadge();
+
+      if (isCloudMode && supabaseClient) {
+        const { error } = await supabaseClient.from('products').update({ stock: p.stock }).eq('id', p.id);
+        if (error) {
+          showToast('Erro ao atualizar estoque no Supabase.', 'error');
+          return;
+        }
+      }
+      showToast(`Estoque de "${p.name}" atualizado para ${p.stock}.`, 'info');
+    }
+
+    async function toggleProductStatus(id) {
+      const p = products.find((item) => item.id === id);
+      if (!p) return;
+      p.active = !p.active;
+      saveProducts();
+      updateAdminStats();
+      renderAdminProducts();
+      renderStoreProducts();
+      updateCartBadge();
+
+      if (isCloudMode && supabaseClient) {
+        const { error } = await supabaseClient.from('products').update({ active: p.active }).eq('id', p.id);
+        if (error) showToast('Erro ao atualizar status no Supabase.', 'error');
+      }
+    }
+
+    function requestDeleteProduct(id) {
+      const p = products.find((item) => item.id === id);
+      if (!p) return;
+      openConfirmModal(
+        'Excluir Produto',
+        `Tem certeza que deseja excluir "${p.name}" do catálogo? Esta ação não pode ser desfeita.`,
+        async () => {
+          if (isCloudMode && supabaseClient) {
+            const { error } = await supabaseClient.from('products').delete().eq('id', id);
+            if (error) {
+              showToast('Erro ao excluir produto no Supabase.', 'error');
+              return;
+            }
+          }
+          products = products.filter((item) => item.id !== id);
+          saveProducts();
+          updateAdminStats();
+          renderAdminProducts();
+          renderStoreProducts();
+          updateCartBadge();
+          showToast('Produto excluído com sucesso.', 'info');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 9. FORMULÁRIO DE PRODUTO (CRIAR / EDITAR + CALCULADORA +100%)
+    // =========================================================================
+    function openProductForm(id = null) {
+      const modal = document.getElementById('productFormModal');
+      const title = document.getElementById('productFormTitle');
+
+      if (id) {
+        const p = products.find((item) => item.id === id);
+        if (!p) return;
+        title.textContent = 'Editar Produto';
+        document.getElementById('prodId').value = p.id;
+        document.getElementById('prodName').value = p.name;
+        document.getElementById('prodCategory').value = p.category;
+        document.getElementById('prodDescription').value = p.description;
+        document.getElementById('prodBasePrice').value = p.basePrice || '';
+        document.getElementById('prodPrice').value = p.price;
+        document.getElementById('prodStock').value = p.stock;
+        document.getElementById('prodBadge').value = p.badge || '';
+        document.getElementById('prodActive').value = p.active ? 'true' : 'false';
+        document.getElementById('prodImage').value = p.image || '';
+        document.getElementById('prodIcon').value = p.icon || 'fa-bolt';
+        updateImagePreview(p.image || '');
+      } else {
+        title.textContent = 'Novo Produto';
+        document.getElementById('prodId').value = '';
+        document.getElementById('prodName').value = '';
+        document.getElementById('prodCategory').value = 'Inteligência Artificial';
+        document.getElementById('prodDescription').value = '';
+        document.getElementById('prodBasePrice').value = '';
+        document.getElementById('prodPrice').value = '';
+        document.getElementById('prodStock').value = 10;
+        document.getElementById('prodBadge').value = '';
+        document.getElementById('prodActive').value = 'true';
+        document.getElementById('prodImage').value = '';
+        document.getElementById('prodIcon').value = 'fa-bolt';
+        updateImagePreview('');
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function updateImagePreview(url) {
+      const box = document.getElementById('prodImagePreviewBox');
+      const img = document.getElementById('prodImagePreview');
+      const cleanUrl = (url || '').trim();
+      if (cleanUrl) {
+        img.src = cleanUrl;
+        img.onerror = () => {
+          img.onerror = null;
+          img.src = 'https://placehold.co/600x240/13131f/f43f5e?text=Imagem+Indisponivel';
+        };
+        box.classList.remove('hidden');
+      } else {
+        img.src = '';
+        box.classList.add('hidden');
+      }
+    }
+
+    function closeProductForm() {
+      document.getElementById('productFormModal').classList.add('hidden');
+    }
+
+    function applyDoublePrice() {
+      const baseVal = parseFloat(document.getElementById('prodBasePrice').value);
+      if (isNaN(baseVal) || baseVal <= 0) {
+        showToast('Informe um Preço Base válido para calcular +100%.', 'error');
+        return;
+      }
+      const doubled = (baseVal * 2).toFixed(2);
+      document.getElementById('prodPrice').value = doubled;
+      showToast(`Preço +100% aplicado: ${formatBRL(doubled)}`, 'success');
+    }
+
+    async function saveProduct(e) {
+      e.preventDefault();
+      const id = document.getElementById('prodId').value;
+      const data = {
+        id: id || 'p_' + Date.now(),
+        name: document.getElementById('prodName').value.trim(),
+        category: document.getElementById('prodCategory').value,
+        description: document.getElementById('prodDescription').value.trim(),
+        basePrice: parseFloat(document.getElementById('prodBasePrice').value) || 0,
+        price: parseFloat(document.getElementById('prodPrice').value) || 0,
+        stock: Math.max(0, parseInt(document.getElementById('prodStock').value, 10) || 0),
+        badge: document.getElementById('prodBadge').value.trim(),
+        active: document.getElementById('prodActive').value === 'true',
+        image: document.getElementById('prodImage').value.trim(),
+        icon: document.getElementById('prodIcon').value,
+      };
+
+      if (isCloudMode && supabaseClient) {
+        const dbPayload = mapProductToDB(data);
+        const { error } = id
+          ? await supabaseClient.from('products').update(dbPayload).eq('id', id)
+          : await supabaseClient.from('products').insert([dbPayload]);
+
+        if (error) {
+          showToast('Erro ao salvar produto no Supabase. Verifique as permissões.', 'error');
+          return;
+        }
+      }
+
+      if (id) {
+        const idx = products.findIndex((p) => p.id === id);
+        if (idx !== -1) products[idx] = data;
+        showToast('Produto atualizado com sucesso!', 'success');
+      } else {
+        products.unshift(data);
+        showToast('Novo produto adicionado ao catálogo!', 'success');
+      }
+
+      saveProducts();
+      closeProductForm();
+      updateAdminStats();
+      renderAdminProducts();
+      renderStoreProducts();
+    }
+
+    // =========================================================================
+    // 10. IMPORTAÇÃO RÁPIDA EM MASSA (+100%)
+    // =========================================================================
+    async function processBulkImport() {
+      const raw = document.getElementById('bulkImportTextarea').value.trim();
+      const applyDouble = document.getElementById('bulkApplyDouble').checked;
+
+      if (!raw) {
+        showToast('Cole pelo menos uma linha de produto para importar.', 'error');
+        return;
+      }
+
+      const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean);
+      const newItems = [];
+
+      lines.forEach((line, index) => {
+        const parts = line.split('|').map((s) => s.trim());
+        if (parts.length < 2) return;
+
+        const name = parts[0];
+        const basePrice = parseFloat((parts[1] || '0').replace('R$', '').replace(',', '.').trim());
+        const stock = parseInt(parts[2] || '10', 10);
+        const rawCategory = parts[3] || 'Softwares & Licenças';
+        const validCategory = CATEGORIES.includes(rawCategory) && rawCategory !== 'Todos' ? rawCategory : 'Softwares & Licenças';
+
+        if (!name || isNaN(basePrice)) return;
+
+        const finalPrice = applyDouble ? Number((basePrice * 2).toFixed(2)) : Number(basePrice.toFixed(2));
+
+        newItems.push({
+          id: `bulk_${Date.now()}_${index}`,
+          name,
+          category: validCategory,
+          description: `Acesso digital ${name} com entrega rápida e suporte dedicado ${settings.brandName}.`,
+          basePrice,
+          price: finalPrice,
+          stock: isNaN(stock) || stock < 0 ? 10 : stock,
+          badge: '',
+          icon: 'fa-bolt',
+          image: '',
+          active: true,
+        });
+      });
+
+      if (newItems.length > 0) {
+        if (isCloudMode && supabaseClient) {
+          const { error } = await supabaseClient.from('products').insert(newItems.map(mapProductToDB));
+          if (error) {
+            showToast('Erro ao importar produtos para o Supabase.', 'error');
+            return;
+          }
+        }
+
+        products = [...newItems, ...products];
+        saveProducts();
+        updateAdminStats();
+        renderAdminProducts();
+        renderStoreProducts();
+        document.getElementById('bulkImportTextarea').value = '';
+        showToast(`${newItems.length} produto(s) importado(s) com sucesso!`, 'success');
+        switchAdminTab('products');
+      } else {
+        showToast('Nenhuma linha válida encontrada. Use: Nome | Preço | Estoque | Categoria', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 11. CONFIGURAÇÕES, SUPABASE SYNC, BACKUP JSON E RESTAURAÇÃO
+    // =========================================================================
+    function populateSettingsForm() {
+      document.getElementById('setBrandName').value = settings.brandName;
+      document.getElementById('setWhatsapp').value = settings.whatsapp;
+      document.getElementById('setHeroSubtitle').value = settings.heroSubtitle;
+      document.getElementById('setAdminPassword').value = '';
+    }
+
+    async function saveSettings(e) {
+      e.preventDefault();
+      settings.brandName = document.getElementById('setBrandName').value.trim() || 'UltraView';
+      settings.whatsapp = document.getElementById('setWhatsapp').value.replace(/\D/g, '');
+      settings.heroSubtitle = document.getElementById('setHeroSubtitle').value.trim();
+
+      const newPass = document.getElementById('setAdminPassword').value.trim();
+      if (newPass) {
+        settings.adminPassword = newPass;
+      }
+
+      if (isCloudMode && supabaseClient) {
+        const { error } = await supabaseClient.from('store_settings').upsert({
+          id: 1,
+          brand_name: settings.brandName,
+          whatsapp: settings.whatsapp,
+          hero_subtitle: settings.heroSubtitle,
+        });
+        if (error) {
+          showToast('Erro ao salvar configurações no Supabase.', 'error');
+          return;
+        }
+      }
+
+      saveSettingsToStorage();
+      applyBranding();
+      document.getElementById('setAdminPassword').value = '';
+      showToast('Configurações salvas com sucesso!', 'success');
+    }
+
+    async function syncCatalogToSupabase() {
+      if (!isCloudMode || !supabaseClient) {
+        showToast('Configure SUPABASE_URL e SUPABASE_ANON_KEY no arquivo HTML primeiro.', 'error');
+        return;
+      }
+
+      try {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (!sessionData?.session) {
+          throw new Error('Sessão expirada ou não autenticada. Clique em "Sair" no topo e entre com seu E-mail e Senha do Supabase.');
+        }
+
+        const { error: prodErr } = await supabaseClient
+          .from('products')
+          .upsert(products.map(mapProductToDB), { onConflict: 'id' });
+
+        if (prodErr) throw prodErr;
+
+        const { error: setErr } = await supabaseClient.from('store_settings').upsert({
+          id: 1,
+          brand_name: settings.brandName,
+          whatsapp: settings.whatsapp,
+          hero_subtitle: settings.heroSubtitle,
         });
 
-        if (lines.length === 0) {
-          showToast('Não foi possível montar o pedido.', 'error');
-          return;
-        }
+        if (setErr) throw setErr;
 
-        const cleanPhone = normalizeWhatsApp(settings.whatsapp);
-        if (!cleanPhone) {
-          showToast('Número de WhatsApp da loja não configurado.', 'error');
-          return;
-        }
-
-        let message = `Olá *${settings.brandName}*! Gostaria de fazer o seguinte pedido:\n\n`;
-        message += `${lines.join('\n\n')}\n\n`;
-        message += `💰 *Total do Pedido:* ${formatBRL(total)}`;
-
-        if (customerName || customerContact || customerNote) {
-          message += `\n\n📋 *Dados do Cliente:*`;
-          if (customerName) message += `\n• Nome: ${customerName}`;
-          if (customerContact) message += `\n• Contato: ${customerContact}`;
-          if (customerNote) message += `\n• Observação: ${customerNote}`;
-        }
-
-        const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
-        window.open(url, '_blank', 'noopener,noreferrer');
-        showToast('Pedido montado! Abrindo WhatsApp...', 'success');
+        showToast(`${products.length} produtos e configurações enviados para o Supabase!`, 'success');
+      } catch (err) {
+        console.error('Erro detalhado Supabase:', err);
+        const detail = err?.message || err?.details || JSON.stringify(err);
+        showToast(`Erro Supabase: ${detail}`, 'error');
       }
+    }
 
-      window.checkoutWhatsApp = checkoutWhatsApp;
+    function copySupabaseSQL() {
+      const sql = `-- Tabelas da Vitrine UltraView no Supabase
+create table if not exists public.products (
+  id text primary key,
+  name text not null,
+  category text not null,
+  description text default '',
+  base_price numeric default 0,
+  price numeric not null default 0,
+  stock integer not null default 0,
+  badge text default '',
+  icon text default 'fa-bolt',
+  image text default '',
+  active boolean not null default true,
+  created_at timestamptz default now()
+);
 
-      // =========================================================================
-      // 7. PAINEL ADMINISTRATIVO (CRUD DE PRODUTOS, CONFIGURAÇÕES E BACKUP)
-      // =========================================================================
-<!-- ... existing code ... -->
+create table if not exists public.store_settings (
+  id integer primary key,
+  brand_name text not null default 'UltraView',
+  whatsapp text not null default '5521996946520',
+  hero_subtitle text default ''
+);
+
+-- Habilitar RLS (Leitura pública, escrita apenas para Admin autenticado)
+alter table public.products enable row level security;
+alter table public.store_settings enable row level security;
+
+grant usage on schema public to anon, authenticated;
+grant select on table public.products to anon, authenticated;
+grant insert, update, delete on table public.products to authenticated;
+grant select on table public.store_settings to anon, authenticated;
+grant insert, update, delete on table public.store_settings to authenticated;
+
+drop policy if exists "Leitura publica products" on public.products;
+drop policy if exists "Escrita admin products" on public.products;
+drop policy if exists "Leitura publica settings" on public.store_settings;
+drop policy if exists "Escrita admin settings" on public.store_settings;
+
+create policy "Leitura publica products" on public.products for select using (true);
+create policy "Escrita admin products" on public.products for all to authenticated using (true) with check (true);
+
+create policy "Leitura publica settings" on public.store_settings for select using (true);
+create policy "Escrita admin settings" on public.store_settings for all to authenticated using (true) with check (true);`;
+
+      const temp = document.createElement('textarea');
+      temp.value = sql;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast('SQL copiado! Cole no SQL Editor do Supabase.', 'success');
+    }
+
+    function exportBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        settings,
+        products,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `backup-${settings.brandName.toLowerCase().replace(/\s+/g, '-')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup exportado em JSON!', 'success');
+    }
+
+    function importBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data.products)) {
+            products = data.products;
+            saveProducts();
+          }
+          if (data.settings && typeof data.settings === 'object') {
+            settings = { ...DEFAULT_SETTINGS, ...data.settings };
+            saveSettingsToStorage();
+          }
+          applyBranding();
+          updateAdminStats();
+          renderAdminProducts();
+          renderStoreProducts();
+          populateSettingsForm();
+          showToast('Backup importado com sucesso!', 'success');
+        } catch (err) {
+          showToast('Arquivo JSON inválido.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function requestRestoreDefault() {
+      openConfirmModal(
+        'Restaurar Catálogo Padrão',
+        'Isso substituirá todos os produtos atuais pelo catálogo completo da UltraView (33 itens). Deseja continuar?',
+        () => {
+          products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+          saveProducts();
+          updateAdminStats();
+          renderAdminProducts();
+          renderStoreProducts();
+          updateCartBadge();
+          showToast('Catálogo padrão restaurado!', 'info');
+        }
+      );
+    }
+
+    // =========================================================================
+    // 12. INICIALIZAÇÃO
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      await loadState();
+      applyBranding();
+      renderCategoryTabs();
+      renderStoreProducts();
+      updateCartBadge();
+    });
+  </script>
+</body>
+</html>
