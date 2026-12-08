@@ -202,6 +202,45 @@
       </div>
     </div>
 
+    <!-- Banner Especial de Teste IPTV (Exibido na aba IPTV ou Todos) -->
+    <div id="iptvTestBanner" class="mb-7 rounded-2xl bg-gradient-to-r from-[#161627] via-[#1b1830] to-[#122029] border border-violet-500/30 p-5 sm:p-6 shadow-xl">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div class="space-y-1.5">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-bold">
+            <i class="fa-solid fa-tv"></i> IPTV HD / 4K • Teste Grátis Disponível
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-white">
+            Experimente nossa lista IPTV antes de assinar
+          </h2>
+          <p class="text-xs sm:text-sm text-gray-300 max-w-2xl">
+            Gere seu acesso na hora pelo <strong class="text-cyan-300">Teste Automático</strong> ou solicite atendimento personalizado no <strong class="text-emerald-400">Teste Manual via WhatsApp</strong>.
+          </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
+          <a
+            href="https://painel.granorbit.com/t/Darktv2024/71"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-5 py-3.5 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-600 hover:from-violet-500 hover:to-cyan-500 text-white font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-violet-600/25 transition active:scale-[0.98]"
+          >
+            <i class="fa-solid fa-bolt text-cyan-200"></i>
+            <span>Teste Automático (Gerar Agora)</span>
+            <i class="fa-solid fa-arrow-up-right-from-square text-xs opacity-80"></i>
+          </a>
+
+          <button
+            type="button"
+            onclick="requestManualIptvTest()"
+            class="px-5 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-600/25 transition active:scale-[0.98]"
+          >
+            <i class="fa-brands fa-whatsapp text-lg"></i>
+            <span>Teste Manual (WhatsApp)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Grid de Produtos -->
     <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
       <!-- Cards renderizados dinamicamente via JS -->
@@ -659,10 +698,14 @@
           <div>
             <label class="block text-xs font-semibold text-gray-300 mb-1.5">Categoria *</label>
             <select id="prodCategory" required class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
+              <option value="Games">Games</option>
+              <option value="IPTV">IPTV</option>
+              <option value="Redes Sociais">Redes Sociais</option>
+              <option value="Apps Android Vitalícios">Apps Android Vitalícios</option>
+              <option value="Programas para PC">Programas para PC</option>
               <option value="Inteligência Artificial">Inteligência Artificial</option>
               <option value="Streaming">Streaming</option>
               <option value="Softwares & Licenças">Softwares & Licenças</option>
-              <option value="Redes Sociais">Redes Sociais</option>
             </select>
           </div>
         </div>
@@ -726,6 +769,8 @@
           <div>
             <label class="block text-xs font-semibold text-gray-300 mb-1.5">Ícone Visual (caso sem imagem)</label>
             <select id="prodIcon" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
+              <option value="fa-gamepad">Games / Xbox</option>
+              <option value="fa-brands fa-instagram">Instagram / Seguidores</option>
               <option value="fa-robot">Robô / IA</option>
               <option value="fa-wand-magic-sparkles">Brilho / IA</option>
               <option value="fa-palette">Design / Canva</option>
@@ -736,6 +781,7 @@
               <option value="fa-music">Música / Spotify</option>
               <option value="fa-users">Seguidores / Social</option>
               <option value="fa-eye">Visualizações / Social</option>
+              <option value="fa-mobile-screen-button">App Android / Mobile</option>
               <option value="fa-bolt">Digital / Padrão</option>
             </select>
           </div>
@@ -800,10 +846,14 @@
 
     const CATEGORIES = [
       'Todos',
+      'Games',
+      'IPTV',
+      'Redes Sociais',
+      'Apps Android Vitalícios',
+      'Programas para PC',
       'Inteligência Artificial',
       'Streaming',
       'Softwares & Licenças',
-      'Redes Sociais',
     ];
 
     const DEFAULT_SETTINGS = {
@@ -814,8 +864,1249 @@
       adminPassword: '7731',
     };
 
-    // Catálogo inicial com +100% já aplicado sobre o preço base e fotos reais
+    // Catálogo inicial completo da UltraView
     const DEFAULT_PRODUCTS = [
+      // ==================== GAMES ====================
+      {
+        id: 'games_xbox_gpu_14d',
+        name: 'Xbox Game Pass Ultimate por 14 dias - Conta Xbox Live - GLOBAL',
+        category: 'Games',
+        description: 'Acesso completo ao Xbox Game Pass Ultimate por 14 dias (Conta Xbox Live - GLOBAL). Centenas de jogos no console, PC e Cloud Gaming.',
+        basePrice: 17.50,
+        price: 35.00,
+        stock: 20,
+        badge: '14 Dias • GLOBAL',
+        icon: 'fa-gamepad',
+        image: 'https://placehold.co/800x450/4b4b4b/ffffff?text=Microsoft+GAME+PASS+ULTIMATE',
+        active: true,
+      },
+
+      // ==================== PLANOS IPTV ====================
+      {
+        id: 'iptv_mensal',
+        name: 'IPTV Plano Mensal (De R$ 40,00)',
+        category: 'IPTV',
+        description: 'Todos os canais HD/4K, filmes e séries completos e suporte 24/7. Economize 25% OFF.',
+        basePrice: 40.00,
+        price: 30.00,
+        stock: 20,
+        badge: '25% OFF',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1593784991095-a205069470b6?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'iptv_bimestral',
+        name: 'IPTV Plano Bimestral (De R$ 68,00)',
+        category: 'IPTV',
+        description: 'Todos os canais HD/4K, filmes e séries e suporte prioritário por 2 meses. Economize 26% OFF.',
+        basePrice: 68.00,
+        price: 50.00,
+        stock: 20,
+        badge: '26% OFF',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1593784991095-a205069470b6?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'iptv_trimestral',
+        name: 'IPTV Plano Trimestral (De R$ 90,00)',
+        category: 'IPTV',
+        description: 'Mais Popular! Todos os canais HD/4K, filmes e séries, suporte VIP e garantia estendida. 27% OFF.',
+        basePrice: 90.00,
+        price: 66.00,
+        stock: 20,
+        badge: 'Mais Popular • 27% OFF',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1593784991095-a205069470b6?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'iptv_semestral',
+        name: 'IPTV Plano Semestral (De R$ 168,00)',
+        category: 'IPTV',
+        description: 'Todos os canais HD/4K, filmes e séries, suporte VIP e múltiplas telas por 6 meses. 29% OFF.',
+        basePrice: 168.00,
+        price: 120.00,
+        stock: 20,
+        badge: '29% OFF',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1593784991095-a205069470b6?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'iptv_anual',
+        name: 'IPTV Plano Anual (De R$ 300,00)',
+        category: 'IPTV',
+        description: 'Todos os canais HD/4K, filmes e séries, suporte VIP, múltiplas telas e acesso premium por 12 meses. 40% OFF.',
+        basePrice: 300.00,
+        price: 180.00,
+        stock: 20,
+        badge: '40% OFF',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1593784991095-a205069470b6?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+
+      // ==================== SEGUIDORES BRASILEIROS ====================
+      {
+        id: 'seg_br_100',
+        name: '100 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 100 seguidores brasileiros reais. Entrega segura sem pedir senha.',
+        basePrice: 6.00,
+        price: 12.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_500',
+        name: '500 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 500 seguidores brasileiros. Entrega rápida apenas com o @ do perfil.',
+        basePrice: 10.00,
+        price: 20.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_1000',
+        name: '1.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 1.000 seguidores brasileiros. Reposição garantida e sem senha.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'BR • Mais Pedido',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_2000',
+        name: '2.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 2.000 seguidores brasileiros. Impulsione sua autoridade no Brasil.',
+        basePrice: 40.00,
+        price: 80.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_3000',
+        name: '3.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 3.000 seguidores brasileiros. Entrega gradual e segura.',
+        basePrice: 55.00,
+        price: 110.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_4000',
+        name: '4.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 4.000 seguidores brasileiros. Suporte dedicado UltraView.',
+        basePrice: 75.00,
+        price: 150.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_5000',
+        name: '5.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 5.000 seguidores brasileiros. Ideal para perfis comerciais e criadores.',
+        basePrice: 87.50,
+        price: 175.00,
+        stock: 20,
+        badge: 'BR • Oferta',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_10000',
+        name: '10.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote VIP para Instagram com 10.000 seguidores brasileiros. Máxima credibilidade para seu perfil.',
+        basePrice: 165.00,
+        price: 330.00,
+        stock: 20,
+        badge: 'BR • VIP',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+
+      // ==================== SEGUIDORES INTERNACIONAIS ====================
+      {
+        id: 'seg_int_100',
+        name: '100 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 100 seguidores internacionais. Entrega rápida e sem senha.',
+        basePrice: 5.00,
+        price: 10.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_500',
+        name: '500 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 500 seguidores internacionais. Ativação imediata pelo @.',
+        basePrice: 6.00,
+        price: 12.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_1000',
+        name: '1.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 1.000 seguidores internacionais. Melhor custo-benefício.',
+        basePrice: 10.00,
+        price: 20.00,
+        stock: 20,
+        badge: 'INT • Mais Pedido',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_2000',
+        name: '2.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 2.000 seguidores internacionais. Entrega estável.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_3000',
+        name: '3.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 3.000 seguidores internacionais. Sem necessidade de senha.',
+        basePrice: 30.00,
+        price: 60.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_4000',
+        name: '4.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 4.000 seguidores internacionais. Suporte rápido via WhatsApp.',
+        basePrice: 40.00,
+        price: 80.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_5000',
+        name: '5.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 5.000 seguidores internacionais. Crescimento acelerado.',
+        basePrice: 45.00,
+        price: 90.00,
+        stock: 20,
+        badge: 'INT • Oferta',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_10000',
+        name: '10.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote VIP para Instagram com 10.000 seguidores internacionais. Entrega garantida.',
+        basePrice: 85.00,
+        price: 170.00,
+        stock: 20,
+        badge: 'INT • VIP',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_500',
+        name: '500 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 500 seguidores brasileiros. Entrega rápida apenas com o @ do perfil.',
+        basePrice: 10.00,
+        price: 20.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_1000',
+        name: '1.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 1.000 seguidores brasileiros. Reposição garantida e sem senha.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'BR • Mais Pedido',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_2000',
+        name: '2.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 2.000 seguidores brasileiros. Impulsione sua autoridade no Brasil.',
+        basePrice: 40.00,
+        price: 80.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_3000',
+        name: '3.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 3.000 seguidores brasileiros. Entrega gradual e segura.',
+        basePrice: 55.00,
+        price: 110.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_4000',
+        name: '4.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 4.000 seguidores brasileiros. Suporte dedicado UltraView.',
+        basePrice: 75.00,
+        price: 150.00,
+        stock: 20,
+        badge: 'BR',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_5000',
+        name: '5.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 5.000 seguidores brasileiros. Ideal para perfis comerciais e criadores.',
+        basePrice: 87.50,
+        price: 175.00,
+        stock: 20,
+        badge: 'BR • Oferta',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_br_10000',
+        name: '10.000 Seguidores Brasileiros',
+        category: 'Redes Sociais',
+        description: 'Pacote VIP para Instagram com 10.000 seguidores brasileiros. Máxima credibilidade para seu perfil.',
+        basePrice: 165.00,
+        price: 330.00,
+        stock: 20,
+        badge: 'BR • VIP',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+
+      // ==================== SEGUIDORES INTERNACIONAIS ====================
+      {
+        id: 'seg_int_100',
+        name: '100 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 100 seguidores internacionais. Entrega rápida e sem senha.',
+        basePrice: 5.00,
+        price: 10.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_500',
+        name: '500 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 500 seguidores internacionais. Ativação imediata pelo @.',
+        basePrice: 6.00,
+        price: 12.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_1000',
+        name: '1.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 1.000 seguidores internacionais. Melhor custo-benefício.',
+        basePrice: 10.00,
+        price: 20.00,
+        stock: 20,
+        badge: 'INT • Mais Pedido',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_2000',
+        name: '2.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 2.000 seguidores internacionais. Entrega estável.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_3000',
+        name: '3.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 3.000 seguidores internacionais. Sem necessidade de senha.',
+        basePrice: 30.00,
+        price: 60.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_4000',
+        name: '4.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 4.000 seguidores internacionais. Suporte rápido via WhatsApp.',
+        basePrice: 40.00,
+        price: 80.00,
+        stock: 20,
+        badge: 'INT',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_5000',
+        name: '5.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote para Instagram com 5.000 seguidores internacionais. Crescimento acelerado.',
+        basePrice: 45.00,
+        price: 90.00,
+        stock: 20,
+        badge: 'INT • Oferta',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'seg_int_10000',
+        name: '10.000 Seguidores Internacionais',
+        category: 'Redes Sociais',
+        description: 'Pacote VIP para Instagram com 10.000 seguidores internacionais. Entrega garantida.',
+        basePrice: 85.00,
+        price: 170.00,
+        stock: 20,
+        badge: 'INT • VIP',
+        icon: 'fa-users',
+        image: 'https://images.unsplash.com/photo-1611162616305-c69b3fa7fbe0?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+
+      // ==================== APPS ANDROID VITALÍCIOS ====================
+      {
+        id: 'app_rosetta',
+        name: 'Rosetta Stone — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Acesso vitalício para aprender idiomas no Android. Pode instalar em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-bolt',
+        image: 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'app_duolingo',
+        name: 'Duolingo Super — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Recursos premium desbloqueados com acesso vitalício. Pode instalar em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-bolt',
+        image: 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'app_vidma',
+        name: 'Vidma Editor de Vídeos — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Editor completo sem marca d’água com acesso vitalício. Instale em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-film',
+        image: 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'app_capcut_android',
+        name: 'CapCut Pro — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Todos os efeitos, filtros e exportação Pro vitalícios no Android. Instale em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-film',
+        image: 'https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'app_ewa',
+        name: 'EWA Inglês — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Cursos e audiolivros liberados com acesso vitalício. Pode instalar em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-bolt',
+        image: 'https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'app_reelshort',
+        name: 'ReelShort — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Séries e episódios liberados com acesso vitalício no Android. Instale em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'app_doramabox',
+        name: 'DoramaBox — App Android Vitalício',
+        category: 'Apps Android Vitalícios',
+        description: 'Doramas completos sem anúncios com acesso vitalício. Pode instalar em quantos celulares quiser.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-tv',
+        image: 'https://images.unsplash.com/photo-1522869635100-9f4c5e86aa37?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+
+      // ==================== PROGRAMAS PARA PC ====================
+      {
+        id: 'pc_asc',
+        name: 'Advanced SystemCare (Licença Bimestral)',
+        category: 'Programas para PC',
+        description: 'Otimização, limpeza profunda e aceleração completa para Windows. Período: Bimestral.',
+        basePrice: 12.50,
+        price: 25.00,
+        stock: 20,
+        badge: 'Bimestral',
+        icon: 'fa-windows',
+        image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'pc_driver_booster',
+        name: 'Driver Booster 14 Pro (Bimestral)',
+        category: 'Programas para PC',
+        description: 'Atualização automática de drivers e componentes de jogos para Windows. Período: Bimestral.',
+        basePrice: 15.00,
+        price: 30.00,
+        stock: 20,
+        badge: 'Bimestral',
+        icon: 'fa-windows',
+        image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+      {
+        id: 'pc_iobit_uninstaller',
+        name: 'IObit Uninstaller 16 Pro (4 meses)',
+        category: 'Programas para PC',
+        description: 'Remoção completa de programas, sobras de registro e plugins no Windows. Período: 4 meses.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: '4 Meses',
+        icon: 'fa-windows',
+        image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=800&q=80',
+        active: true,
+      },
+
+      // ==================== PLANOS MENSAIS STREAMING ====================
+      {
+        id: 'stream_globo_sem_canais',
+        name: 'Globoplay sem canais (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay sem canais ao vivo. Filmes, séries e novelas originais Globo.',
+        basePrice: 3.00,
+        price: 6.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay',
+        active: true,
+      },
+      {
+        id: 'stream_globo_premium',
+        name: 'Globoplay Premium (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay Premium com canais ao vivo e catálogo completo.',
+        basePrice: 6.00,
+        price: 12.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay',
+        active: true,
+      },
+      {
+        id: 'stream_globo_prem_premiere_telecine',
+        name: 'Globoplay Premium + Premiere + Telecine (Mensal)',
+        category: 'Streaming',
+        description: 'Combo completo mensal: Globoplay Premium + futebol ao vivo Premiere + filmes Telecine.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'Combo Completo',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay+%2B+Premiere+%2B+Telecine',
+        active: true,
+      },
+      {
+        id: 'stream_globo_prem_combate',
+        name: 'Globoplay Premium + Combate (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay Premium com canal Combate ao vivo 24h.',
+        basePrice: 9.00,
+        price: 18.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay+%2B+Combate',
+        active: true,
+      },
+      {
+        id: 'stream_globo_prem_premiere',
+        name: 'Globoplay Premium + Premiere (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay Premium com todos os jogos do Premiere ao vivo.',
+        basePrice: 12.50,
+        price: 25.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay+%2B+Premiere',
+        active: true,
+      },
+      {
+        id: 'stream_globo_prem_telecine',
+        name: 'Globoplay Premium + Telecine (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay Premium com todos os canais e catálogo Telecine.',
+        basePrice: 12.00,
+        price: 24.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay+%2B+Telecine',
+        active: true,
+      },
+      {
+        id: 'stream_globo_prem_telecine_combate',
+        name: 'Globoplay Premium + Telecine + Combate (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay Premium + filmes Telecine + lutas Combate.',
+        basePrice: 15.00,
+        price: 30.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay+Combo',
+        active: true,
+      },
+      {
+        id: 'stream_hbomax_basico',
+        name: 'HBO Max Básico com Anúncios (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal HBO Max Básico com anúncios. Séries HBO, filmes Warner e Champions League.',
+        basePrice: 2.50,
+        price: 5.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/1e1b4b/ffffff?text=Max+Basico',
+        active: true,
+      },
+      {
+        id: 'stream_hbomax_premium',
+        name: 'HBO Max Premium (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal HBO Max Premium em 4K UHD, áudio Dolby Atmos e downloads offline.',
+        basePrice: 10.00,
+        price: 20.00,
+        stock: 20,
+        badge: '4K • Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/1e1b4b/ffffff?text=Max+Premium',
+        active: true,
+      },
+      {
+        id: 'stream_hbomax_standard',
+        name: 'HBO Max Standard (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal HBO Max Standard Full HD sem anúncios com acesso completo.',
+        basePrice: 11.00,
+        price: 22.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/1e1b4b/ffffff?text=Max+Standard',
+        active: true,
+      },
+      {
+        id: 'stream_telecine_globo',
+        name: 'Telecine via Globo (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Telecine via Globoplay com estreias e clássicos do cinema.',
+        basePrice: 2.50,
+        price: 5.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-film',
+        image: 'https://placehold.co/800x450/991b1b/ffffff?text=TELECINE',
+        active: true,
+      },
+      {
+        id: 'stream_clarotv_premiere',
+        name: 'Claro TV + Adicional Premiere (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Claro TV+ com canais ao vivo e adicional Premiere incluso.',
+        basePrice: 12.00,
+        price: 24.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=Claro+tv%2B+%2B+Premiere',
+        active: true,
+      },
+      {
+        id: 'soft_canva_equipe',
+        name: 'Canva Equipe (Mensal)',
+        category: 'Softwares & Licenças',
+        description: 'Plano mensal Canva Equipe. Todos os recursos Pro, templates e kit de marca liberados.',
+        basePrice: 8.50,
+        price: 17.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-palette',
+        image: 'https://placehold.co/800x450/0891b2/ffffff?text=Canva',
+        active: true,
+      },
+      {
+        id: 'stream_globo_prem_premiere_combate_2',
+        name: 'Globo Premium + Premiere + Combate (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Globoplay Premium + futebol Premiere + lutas Combate ao vivo.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay',
+        active: true,
+      },
+      {
+        id: 'stream_spotify_2m',
+        name: 'Spotify Premium (2 meses)',
+        category: 'Streaming',
+        description: 'Plano 2 meses Spotify Premium sem anúncios, modo offline e qualidade máxima.',
+        basePrice: 10.00,
+        price: 20.00,
+        stock: 20,
+        badge: '2 Meses',
+        icon: 'fa-music',
+        image: 'https://placehold.co/800x450/16a34a/ffffff?text=Spotify',
+        active: true,
+      },
+      {
+        id: 'stream_clarotv_mensal',
+        name: 'Claro TV (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Claro TV+ com canais ao vivo e conteúdos on-demand.',
+        basePrice: 5.00,
+        price: 10.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=Claro+tv%2B',
+        active: true,
+      },
+      {
+        id: 'stream_premiere_telecine_globo',
+        name: 'Premiere + Telecine via Globo (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Premiere + Telecine via Globoplay com futebol ao vivo e filmes.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/1e293b/ffffff?text=PREMIERE',
+        active: true,
+      },
+      {
+        id: 'stream_netflix_claro',
+        name: 'Netflix Premium via Claro (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Netflix Premium via Claro em Ultra HD 4K.',
+        basePrice: 30.00,
+        price: 60.00,
+        stock: 20,
+        badge: '4K • Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/b91c1c/ffffff?text=NETFLIX',
+        active: true,
+      },
+      {
+        id: 'stream_disney_premium',
+        name: 'Disney+ Premium (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Disney+ Premium em 4K UHD, ESPN ao vivo e sem anúncios.',
+        basePrice: 24.00,
+        price: 48.00,
+        stock: 20,
+        badge: 'Premium • Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/0f766e/ffffff?text=Disney%2B',
+        active: true,
+      },
+      {
+        id: 'stream_disney_padrao_anuncio',
+        name: 'Disney+ Padrão com Anúncio (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Disney+ Padrão com anúncios. Filmes Disney, Pixar, Marvel, Star Wars e ESPN.',
+        basePrice: 9.50,
+        price: 19.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/0f766e/ffffff?text=Disney%2B',
+        active: true,
+      },
+      {
+        id: 'stream_prime_anuncio',
+        name: 'Amazon Prime Video com Anúncio (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Amazon Prime Video com anúncios. Filmes, séries e esportes ao vivo.',
+        basePrice: 6.00,
+        price: 12.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/0284c7/ffffff?text=prime+video',
+        active: true,
+      },
+      {
+        id: 'stream_prime_video',
+        name: 'Amazon Prime Video (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal Amazon Prime Video sem anúncios com catálogo completo.',
+        basePrice: 9.00,
+        price: 18.00,
+        stock: 20,
+        badge: 'Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/0284c7/ffffff?text=prime+video',
+        active: true,
+      },
+      {
+        id: 'stream_youtube_familia',
+        name: 'YouTube Premium Família (Mensal)',
+        category: 'Streaming',
+        description: 'Plano mensal YouTube Premium Família sem anúncios, segundo plano e YouTube Music.',
+        basePrice: 12.00,
+        price: 24.00,
+        stock: 20,
+        badge: 'Família • Mensal',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=YouTube+Premium',
+        active: true,
+      },
+      {
+        id: 'stream_apple_music_5m',
+        name: 'Apple Music (5 meses na sua conta)',
+        category: 'Streaming',
+        description: 'Plano 5 meses Apple Music ativado diretamente na sua conta com áudio Spatial e Lossless.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: '5 Meses',
+        icon: 'fa-music',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=Apple+Music',
+        active: true,
+      },
+
+      // ==================== PLANOS ANUAIS & VITALÍCIOS ====================
+      {
+        id: 'anual_win11_global',
+        name: 'Microsoft Windows 11 Pro (PC) - Chave Global',
+        category: 'Softwares & Licenças',
+        description: 'Chave oficial Microsoft Windows 11 Pro (PC) - Chave Microsoft - GLOBAL 1 PC (12 meses).',
+        basePrice: 125.00,
+        price: 250.00,
+        stock: 20,
+        badge: 'Anual • Global',
+        icon: 'fa-windows',
+        image: 'https://placehold.co/800x450/0284c7/ffffff?text=Windows+11+Pro',
+        active: true,
+      },
+      {
+        id: 'anual_office_2024_ltsc',
+        name: 'Microsoft Office 2024 LTSC Standard (PC) - Vitalício',
+        category: 'Softwares & Licenças',
+        description: 'Pacote de produtividade vitalício (Word, Excel, PowerPoint, OneNote e Outlook). Chave Microsoft GLOBAL.',
+        basePrice: 50.00,
+        price: 100.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-file-word',
+        image: 'https://placehold.co/800x450/ea580c/ffffff?text=Office+2024+LTSC',
+        active: true,
+      },
+      {
+        id: 'anual_iptv_vitalicio',
+        name: 'IPTV Vitalício',
+        category: 'IPTV',
+        description: 'Acesso vitalício completo a todos os canais HD/4K, filmes e séries sem mensalidades.',
+        basePrice: 50.00,
+        price: 100.00,
+        stock: 20,
+        badge: 'Vitalício',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/059669/ffffff?text=IPTV+Vitalicio',
+        active: true,
+      },
+      {
+        id: 'anual_apple_tv_plus',
+        name: 'Apple TV+ Anual',
+        category: 'Streaming',
+        description: 'Plano anual Apple TV+ com séries e filmes Apple Originals em 4K HDR.',
+        basePrice: 17.50,
+        price: 35.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/09090b/ffffff?text=Apple+tv%2B',
+        active: true,
+      },
+      {
+        id: 'anual_babbel_plus',
+        name: 'Babbel Plus Anual',
+        category: 'Softwares & Licenças',
+        description: 'Plano anual Babbel Plus com todos os cursos de idiomas liberados.',
+        basePrice: 15.00,
+        price: 30.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-bolt',
+        image: 'https://placehold.co/800x450/ea580c/ffffff?text=%2BBabbel',
+        active: true,
+      },
+      {
+        id: 'anual_brainly_plus',
+        name: 'Brainly Plus Anual',
+        category: 'Softwares & Licenças',
+        description: 'Plano anual Brainly Plus com respostas verificadas ilimitadas e sem anúncios.',
+        basePrice: 27.50,
+        price: 55.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-bolt',
+        image: 'https://placehold.co/800x450/18181b/4ade80?text=Brainly+Plus',
+        active: true,
+      },
+      {
+        id: 'anual_canva_pro_link',
+        name: 'Canva Pro Anual (Link de Ativação)',
+        category: 'Softwares & Licenças',
+        description: 'Plano anual Canva Pro com link de ativação direto na sua conta.',
+        basePrice: 24.98,
+        price: 49.97,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-palette',
+        image: 'https://placehold.co/800x450/0891b2/ffffff?text=Canva+Pro',
+        active: true,
+      },
+      {
+        id: 'anual_capcut_pro',
+        name: 'CapCut Pro Anual',
+        category: 'Softwares & Licenças',
+        description: 'Plano anual CapCut Pro com todos os recursos de edição desbloqueados por 12 meses.',
+        basePrice: 50.00,
+        price: 100.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-film',
+        image: 'https://placehold.co/800x450/18181b/ffffff?text=CapCut+Pro',
+        active: true,
+      },
+      {
+        id: 'anual_clarotv',
+        name: 'Claro TV+ Anual',
+        category: 'Streaming',
+        description: 'Plano anual Claro TV+ com canais ao vivo e catálogo sob demanda por 12 meses.',
+        basePrice: 30.00,
+        price: 60.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=Claro+tv%2B',
+        active: true,
+      },
+      {
+        id: 'anual_clarotv_completo',
+        name: 'Claro TV+ Completo Anual',
+        category: 'Streaming',
+        description: 'Plano anual Claro TV+ Completo com grade expandida de canais durante 12 meses.',
+        basePrice: 42.50,
+        price: 85.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=Claro+tv%2B+Completo',
+        active: true,
+      },
+      {
+        id: 'anual_clarotv_max_premiere',
+        name: 'Claro TV+ Max + Premiere Anual',
+        category: 'Streaming',
+        description: 'Plano anual Claro TV+ com canais Max e futebol Premiere ao vivo por 12 meses.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=Claro+tv%2B+Max+%2B+Premiere',
+        active: true,
+      },
+      {
+        id: 'anual_clarotv_premiere',
+        name: 'Claro TV+ Premiere Anual',
+        category: 'Streaming',
+        description: 'Plano anual Claro TV+ com adicional Premiere ao vivo durante 12 meses.',
+        basePrice: 20.00,
+        price: 40.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/dc2626/ffffff?text=Claro+tv%2B+Premiere',
+        active: true,
+      },
+      {
+        id: 'anual_crunchyroll',
+        name: 'Crunchyroll Anual',
+        category: 'Streaming',
+        description: 'Plano anual Crunchyroll Mega Fan com todos os animes em simulcast, sem anúncios e modo offline.',
+        basePrice: 35.00,
+        price: 70.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/ea580c/ffffff?text=Crunchyroll',
+        active: true,
+      },
+      {
+        id: 'anual_deezer_premium',
+        name: 'Deezer Premium Anual',
+        category: 'Streaming',
+        description: 'Plano anual Deezer Premium com músicas sem anúncios, modo offline e áudio HiFi.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-music',
+        image: 'https://placehold.co/800x450/be185d/ffffff?text=Deezer+Premium',
+        active: true,
+      },
+      {
+        id: 'anual_duolingo_plus',
+        name: 'Duolingo Plus Anual',
+        category: 'Softwares & Licenças',
+        description: 'Plano anual Duolingo Plus (Super) com vidas ilimitadas e sem anúncios por 12 meses.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-bolt',
+        image: 'https://placehold.co/800x450/16a34a/ffffff?text=Duolingo+Plus',
+        active: true,
+      },
+      {
+        id: 'anual_globoplay_canais_telecine',
+        name: 'Globoplay + Canais + Telecine Anual',
+        category: 'Streaming',
+        description: 'Plano anual completo Globoplay com canais ao vivo e todos os filmes Telecine por 12 meses.',
+        basePrice: 35.00,
+        price: 70.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay+%2B+Canais+%2B+Telecine',
+        active: true,
+      },
+      {
+        id: 'anual_globoplay_basica',
+        name: 'Globoplay Básica Anual',
+        category: 'Streaming',
+        description: 'Plano anual Globoplay Básica com séries, novelas e filmes originais por 12 meses.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/e11d48/ffffff?text=globoplay',
+        active: true,
+      },
+      {
+        id: 'anual_looke',
+        name: 'Looke Anual',
+        category: 'Streaming',
+        description: 'Plano anual Looke com filmes, séries e lançamentos para assistir onde quiser.',
+        basePrice: 17.50,
+        price: 35.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-film',
+        image: 'https://placehold.co/800x450/1d4ed8/ffffff?text=Looke',
+        active: true,
+      },
+      {
+        id: 'anual_max',
+        name: 'Max Anual',
+        category: 'Streaming',
+        description: 'Plano anual Max com séries HBO, filmes Warner, DC e Champions League por 12 meses.',
+        basePrice: 35.00,
+        price: 70.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-tv',
+        image: 'https://placehold.co/800x450/1e1b4b/ffffff?text=Max',
+        active: true,
+      },
+      {
+        id: 'licenca_win10_pro_retail',
+        name: 'Windows 10 Pro (Key Retail - 1 PC)',
+        category: 'Softwares & Licenças',
+        description: 'Licença Retail Windows 10 Pro original para ativação em 1 PC.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: 'Key Retail',
+        icon: 'fa-windows',
+        image: 'https://placehold.co/800x450/0284c7/ffffff?text=Windows+10+Pro',
+        active: true,
+      },
+      {
+        id: 'licenca_win11_pro_retail',
+        name: 'Windows 11 Pro (Key Retail - 1 PC)',
+        category: 'Softwares & Licenças',
+        description: 'Licença Retail Windows 11 Pro original para ativação em 1 PC.',
+        basePrice: 37.50,
+        price: 75.00,
+        stock: 20,
+        badge: 'Key Retail',
+        icon: 'fa-windows',
+        image: 'https://placehold.co/800x450/0284c7/ffffff?text=Windows+11+Pro',
+        active: true,
+      },
+      {
+        id: 'anual_office_365_plus',
+        name: 'Microsoft Office 365 Plus (12 meses)',
+        category: 'Softwares & Licenças',
+        description: 'Plano anual Microsoft Office 365 Plus com Word, Excel, PowerPoint e OneDrive por 12 meses.',
+        basePrice: 30.00,
+        price: 60.00,
+        stock: 20,
+        badge: 'Anual',
+        icon: 'fa-file-word',
+        image: 'https://placehold.co/800x450/ea580c/ffffff?text=Office+365+Plus',
+        active: true,
+      },
+      {
+        id: 'plano_autodesk_3anos',
+        name: 'Autodesk — Todos os Aplicativos (3 anos)',
+        category: 'Softwares & Licenças',
+        description: 'Acesso completo a todos os aplicativos Autodesk (AutoCAD, Revit, 3ds Max, Maya e mais) por 3 anos.',
+        basePrice: 25.00,
+        price: 50.00,
+        stock: 20,
+        badge: '3 Anos',
+        icon: 'fa-bolt',
+        image: 'https://placehold.co/800x450/18181b/ffffff?text=Autodesk+3+Anos',
+        active: true,
+      },
+
+      // ==================== CATÁLOGO DIGITAL ORIGINAL ====================
       {
         id: 'p_chatgpt',
         name: 'ChatGPT Plus (30 dias)',
@@ -929,8 +2220,8 @@
         price: 29.90,
         stock: 50,
         badge: 'Sem Senha',
-        icon: 'fa-users',
-        image: 'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=800&q=80',
+        icon: 'fa-brands fa-instagram',
+        image: 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80',
         active: true,
       },
       {
@@ -963,17 +2254,25 @@
     // 3. PERSISTÊNCIA (SUPABASE NUVEM + LOCALSTORAGE FALLBACK)
     // =========================================================================
     function mapProductFromDB(row) {
+      let cat = row.category || 'Softwares & Licenças';
+      if (cat === 'Seguidores Brasileiros' || cat === 'Seguidores Internacionais') {
+        cat = 'Redes Sociais';
+      }
+      let img = row.image || '';
+      if (cat === 'Redes Sociais' && (img.includes('1611162617474') || img.includes('1611162616305'))) {
+        img = 'https://images.unsplash.com/photo-1611262588024-d12430b98920?auto=format&fit=crop&w=800&q=80';
+      }
       return {
         id: String(row.id),
         name: row.name || '',
-        category: row.category || 'Softwares & Licenças',
+        category: cat,
         description: row.description || '',
         basePrice: Number(row.base_price ?? row.basePrice ?? 0),
         price: Number(row.price ?? 0),
         stock: Number(row.stock ?? 0),
         badge: row.badge || '',
         icon: row.icon || 'fa-bolt',
-        image: row.image || '',
+        image: img,
         active: row.active !== false,
       };
     }
@@ -1025,7 +2324,11 @@
             .order('created_at', { ascending: false });
 
           if (!prodErr && Array.isArray(dbProducts) && dbProducts.length > 0) {
-            products = dbProducts.map(mapProductFromDB);
+            const mappedDb = dbProducts.map(mapProductFromDB);
+            const dbIds = new Set(mappedDb.map((item) => item.id));
+            // Mescla produtos do banco com os novos pacotes padrão caso ainda não tenham sido sincronizados
+            const missingDefaults = DEFAULT_PRODUCTS.filter((def) => !dbIds.has(def.id));
+            products = [...mappedDb, ...missingDefaults];
           } else {
             // Se o banco ainda estiver vazio, exibe catálogo padrão até o admin sincronizar
             products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
@@ -1053,7 +2356,14 @@
       // Modo Local (localStorage)
       try {
         const savedProducts = localStorage.getItem(STORAGE_KEYS.PRODUCTS);
-        products = savedProducts ? JSON.parse(savedProducts) : JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+        if (savedProducts) {
+          const parsedLocal = JSON.parse(savedProducts);
+          const localIds = new Set(parsedLocal.map((item) => item.id));
+          const missingDefaults = DEFAULT_PRODUCTS.filter((def) => !localIds.has(def.id));
+          products = [...parsedLocal, ...missingDefaults];
+        } else {
+          products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
+        }
 
         const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
         settings = savedSettings ? { ...DEFAULT_SETTINGS, ...JSON.parse(savedSettings) } : { ...DEFAULT_SETTINGS };
@@ -1164,6 +2474,12 @@
       renderStoreProducts();
     }
 
+    function requestManualIptvTest() {
+      const phone = (settings.whatsapp || '5521996946520').replace(/\D/g, '');
+      const msg = `Olá! Vim pela loja *${settings.brandName}* e gostaria de solicitar um *Teste Manual de IPTV*. 📺✅`;
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
     function handleSearch(val) {
       searchQuery = val.trim().toLowerCase();
       document.getElementById('searchInputDesktop').value = val;
@@ -1180,6 +2496,18 @@
 
     function getCategoryGradient(category) {
       switch (category) {
+        case 'Games':
+          return 'from-emerald-600/35 via-green-600/25 to-lime-600/20 text-emerald-300';
+        case 'IPTV':
+          return 'from-cyan-600/30 via-violet-600/20 to-indigo-600/20 text-cyan-300';
+        case 'Seguidores Brasileiros':
+          return 'from-emerald-600/30 via-green-600/20 to-teal-600/20 text-emerald-300';
+        case 'Seguidores Internacionais':
+          return 'from-blue-600/30 via-cyan-600/20 to-indigo-600/20 text-cyan-300';
+        case 'Apps Android Vitalícios':
+          return 'from-emerald-500/30 via-teal-600/20 to-cyan-600/20 text-emerald-300';
+        case 'Programas para PC':
+          return 'from-sky-600/30 via-blue-600/20 to-indigo-600/20 text-sky-300';
         case 'Inteligência Artificial':
           return 'from-violet-600/30 via-fuchsia-600/20 to-cyan-500/20 text-violet-300';
         case 'Streaming':
@@ -1212,15 +2540,26 @@
     function renderStoreProducts() {
       const grid = document.getElementById('productsGrid');
       const emptyState = document.getElementById('emptyState');
+      const iptvBanner = document.getElementById('iptvTestBanner');
+
+      if (iptvBanner) {
+        if (selectedCategory === 'IPTV' || selectedCategory === 'Todos') {
+          iptvBanner.classList.remove('hidden');
+        } else {
+          iptvBanner.classList.add('hidden');
+        }
+      }
 
       const filtered = products.filter((p) => {
         if (!p.active) return false;
-        const matchesCat = selectedCategory === 'Todos' || p.category === selectedCategory;
+        const prodCat = (p.category || '').trim().toLowerCase();
+        const selCat = (selectedCategory || '').trim().toLowerCase();
+        const matchesCat = selCat === 'todos' || prodCat === selCat;
         const matchesSearch =
           !searchQuery ||
-          p.name.toLowerCase().includes(searchQuery) ||
-          p.description.toLowerCase().includes(searchQuery) ||
-          p.category.toLowerCase().includes(searchQuery);
+          (p.name || '').toLowerCase().includes(searchQuery) ||
+          (p.description || '').toLowerCase().includes(searchQuery) ||
+          prodCat.includes(searchQuery);
         return matchesCat && matchesSearch;
       });
 
@@ -1238,10 +2577,11 @@
           const isOut = p.stock <= 0;
           const grad = getCategoryGradient(p.category);
           const fallbackUrl = `https://placehold.co/600x360/13131f/7c3aed?text=${encodeURIComponent(p.name)}`;
+          const iconClass = (p.icon || 'fa-bolt').includes(' ') ? p.icon : `fa-solid ${p.icon || 'fa-bolt'}`;
           const visualBlock = p.image
             ? `<img src="${p.image}" alt="${p.name}" loading="lazy" onerror="this.onerror=null;this.src='${fallbackUrl}';" class="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-500" />`
             : `<div class="w-full h-44 bg-gradient-to-br ${grad} flex items-center justify-center group-hover:scale-105 transition-transform duration-500">
-                <i class="fa-solid ${p.icon || 'fa-bolt'} text-5xl opacity-90 drop-shadow-lg"></i>
+                <i class="${iconClass} text-5xl opacity-90 drop-shadow-lg"></i>
               </div>`;
 
           return `
@@ -2203,7 +3543,7 @@ create policy "Escrita admin settings" on public.store_settings for all to authe
     function requestRestoreDefault() {
       openConfirmModal(
         'Restaurar Catálogo Padrão',
-        'Isso substituirá todos os produtos atuais pelo catálogo inicial de 10 itens da UltraView. Deseja continuar?',
+        'Isso substituirá todos os produtos atuais pelo catálogo completo da UltraView (33 itens). Deseja continuar?',
         () => {
           products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
           saveProducts();
