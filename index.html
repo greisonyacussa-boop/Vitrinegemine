@@ -774,7 +774,7 @@
     // 0. CONFIGURAÇÃO DO SUPABASE (MODO NUVEM vs MODO LOCAL)
     // =========================================================================
     const SUPABASE_URL = 'https://qcakiyziqwdixopycqze.supabase.co';
-    const SUPABASE_ANON_KEY = 'sb_publishable_fII9eYXI0HNlDwj7K3Q3Vg_SRlx1YKE';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjYWtpeXppcXdkaXhvcHljcXplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MDI2MTEsImV4cCI6MjExMjI3ODYxMX0.swv9wcI_Syhpc6L6kSuvGak3vJ31OLltS0jk-T4uJlw';
 
     const isCloudMode =
       typeof SUPABASE_URL === 'string' &&
@@ -2128,6 +2128,17 @@ create table if not exists public.store_settings (
 -- Habilitar RLS (Leitura pública, escrita apenas para Admin autenticado)
 alter table public.products enable row level security;
 alter table public.store_settings enable row level security;
+
+grant usage on schema public to anon, authenticated;
+grant select on table public.products to anon, authenticated;
+grant insert, update, delete on table public.products to authenticated;
+grant select on table public.store_settings to anon, authenticated;
+grant insert, update, delete on table public.store_settings to authenticated;
+
+drop policy if exists "Leitura publica products" on public.products;
+drop policy if exists "Escrita admin products" on public.products;
+drop policy if exists "Leitura publica settings" on public.store_settings;
+drop policy if exists "Escrita admin settings" on public.store_settings;
 
 create policy "Leitura publica products" on public.products for select using (true);
 create policy "Escrita admin products" on public.products for all to authenticated using (true) with check (true);
