@@ -2073,6 +2073,11 @@
       }
 
       try {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        if (!sessionData?.session) {
+          throw new Error('Sessão expirada ou não autenticada. Clique em "Sair" no topo e entre com seu E-mail e Senha do Supabase.');
+        }
+
         const { error: prodErr } = await supabaseClient
           .from('products')
           .upsert(products.map(mapProductToDB), { onConflict: 'id' });
@@ -2090,8 +2095,9 @@
 
         showToast(`${products.length} produtos e configurações enviados para o Supabase!`, 'success');
       } catch (err) {
-        console.error(err);
-        showToast('Erro ao enviar catálogo. Verifique se as tabelas foram criadas no Supabase.', 'error');
+        console.error('Erro detalhado Supabase:', err);
+        const detail = err?.message || err?.details || JSON.stringify(err);
+        showToast(`Erro Supabase: ${detail}`, 'error');
       }
     }
 
