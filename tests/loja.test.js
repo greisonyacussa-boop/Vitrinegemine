@@ -58,3 +58,25 @@ test("migration reaproveita products/store_settings e protege estoque/policies",
   const grantAt = sql.indexOf("grant select on public.public_catalog to anon, authenticated");
   assert.ok(dropAt >= 0 && createAt > dropAt && grantAt > createAt);
 });
+
+test("grants mínimos nas tabelas novas (admin não depende de default privileges)", () => {
+  for (const f of [
+    "supabase/migrations/20261218000000_loja_completa.sql",
+    "supabase/migrations/20261218010000_smm_api.sql",
+  ]) {
+    const sql = read(f);
+    assert.ok(sql.includes("grant select on public.profiles to authenticated"), f);
+    assert.ok(sql.includes("grant select on public.products, public.store_settings to anon, authenticated"), f);
+    assert.ok(sql.includes("grant insert, update, delete on public.products, public.store_settings to authenticated"), f);
+    assert.ok(sql.includes("grant select, update on public.orders, public.order_items to authenticated"), f);
+    assert.ok(sql.includes("grant select, insert on public.deliveries to authenticated"), f);
+    assert.ok(sql.includes("grant select, insert, update, delete on public.delivery_stock to authenticated"), f);
+    assert.ok(sql.includes("grant execute on function public.is_admin() to anon, authenticated"), f);
+    assert.ok(sql.includes("grant execute on function public.admin_send_manual_delivery(uuid, text) to authenticated"), f);
+    // Nada público em estoque/webhook: sem grant para anon nessas tabelas.
+    assert.ok(!/grant [^;]*on public\.(delivery_stock|webhook_events)[^;]*to anon/.test(sql), f);
+    assert.ok(!/grant [^;]*on public\.webhook_events[^;]*to authenticated/.test(sql), f);
+  }
+  const js = read("assets/loja.js");
+  assert.ok(js.includes("console.error('[loja] falha ao verificar perfil admin:'"));
+});
