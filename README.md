@@ -1,7 +1,7 @@
 # UltraView Vitrine — loja completa
 
 Vitrine com pagamento online (Mercado Pago Checkout Pro), contas de cliente,
-entrega automática de códigos, entrega automática via API SMM (Ggram) e
+entrega automática por mensagem de resgate, entrega automática via API SMM (Ggram) e
 entrega manual acompanhada na plataforma.
 WhatsApp é só suporte; nenhum pedido é finalizado pelo WhatsApp.
 
@@ -11,12 +11,17 @@ Admin e o projeto Supabase que a vitrine já usava (`products` e
 `store_settings` são preservados; a migration só adiciona o que falta).
 
 ## Como funciona
-- Cada produto tem **entrega manual, automática por código ou automática
+- Cada produto tem **entrega manual, automática por mensagem ou automática
   via API SMM**, escolhida no Admin.
-- **Automática:** pagamento aprovado no Mercado Pago → o código do estoque
-  cai direto em **Minha conta → Meus pedidos**, sem repetir código para
-  dois clientes. Sem código em estoque, o produto aparece esgotado; se o
-  estoque acabar entre checkout e pagamento, o item cai para a fila manual.
+- **Automática por mensagem:** no cadastro do produto, escreva a
+  **Mensagem de entrega automática (como resgatar)** — uma única mensagem
+  entregue a cada comprador. Pagamento aprovado no Mercado Pago → a
+  mensagem cai direto em **Minha conta → Meus pedidos** e cada venda
+  consome 1 unidade do **estoque do produto** (ex.: estoque 50 = 50
+  vendas). Sem mensagem, o produto automático fica indisponível/esgotado;
+  se o estoque acabar entre checkout e pagamento, o item cai para a fila
+  manual sem perder a venda. A mensagem nunca aparece no catálogo público:
+  visitante/cliente só veem se ela está configurada e o estoque.
 - **Manual:** o pedido fica **entrega pendente** até o admin enviar o acesso
   na aba **Pedidos & Entregas** do painel; o cliente recebe na plataforma.
 - **API SMM (seguidores etc.):** no cadastro do produto, escolha
@@ -62,11 +67,17 @@ Admin e o projeto Supabase que a vitrine já usava (`products` e
    `MERCADOPAGO_WEBHOOK_SECRET`.
 5. Merge aprovado → deploy → compra de teste completa dos dois tipos:
    produto manual (fica pendente até enviar pelo Admin) e produto
-   automático (cadastrar códigos na aba Pedidos & Entregas, virar o produto
-   para automático no formulário dele, comprar e conferir em Meus pedidos).
+   automático (no formulário do produto, escolher entrega automática,
+   escrever a mensagem de resgate e manter o estoque, comprar e conferir
+   a mensagem em Meus pedidos e o estoque decrementado).
 6. Trocar o Access Token de teste pelo de produção e repetir uma compra
    real de valor baixo.
-7. **API SMM (Ggram):** rodar também
+7. **Mensagem de resgate:** rodar também
+   `supabase/migrations/20261218020000_entrega_mensagem.sql` (ou rodar de
+   novo loja → seed → SMM, já atualizadas). Depois, em cada produto
+   automático, editar e colar a mensagem de como resgatar, mantendo o
+   estoque (ex.: Spotify com estoque 50). Sem mensagem, ele fica esgotado.
+8. **API SMM (Ggram):** rodar também
    `supabase/migrations/20261218010000_smm_api.sql` no SQL Editor. No
    painel do Ggram, em **Configurações da API**, gerar a chave e cadastrar
    **só na Vercel** como `SMM_API_KEY` (e `SMM_API_URL` se um dia trocar de
@@ -86,5 +97,10 @@ Admin e o projeto Supabase que a vitrine já usava (`products` e
 - As policies antigas liberavam escrita de produtos para qualquer usuário
   autenticado; a migration troca isso por escrita só de admin, porque agora
   clientes também têm conta.
-- Códigos de entrega automática ficam numa tabela que só o admin lê; o
-  cliente só vê o código já entregue no pedido dele.
+- A mensagem de resgate fica em `products.delivery_message`, sem leitura
+  pública (select em `products` é por coluna, sem essa coluna; a view
+  pública expõe só `has_delivery_message` e o estoque). O admin lê a
+  mensagem pela RPC `admin_get_delivery_message`; o cliente só vê a
+  mensagem já entregue no pedido dele. Códigos antigos em
+  `delivery_stock` foram mantidos no banco, mas o fluxo novo não usa
+  essa tabela.
