@@ -1,4 +1,4 @@
-const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl } = require("./_lib");
+const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl, logServerError } = require("./_lib");
 const { smmConfigured, normalizeTarget, providerQuantity } = require("./_smm");
 
 // Creates an order from the cart and a Mercado Pago Checkout Pro preference.
@@ -7,7 +7,13 @@ module.exports = async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
   if (!configured()) return send(res, 503, { error: "store_not_configured" });
 
-  const user = await authUser(req);
+  let user;
+  try {
+    user = await authUser(req);
+  } catch (err) {
+    logServerError("checkout", "auth", err);
+    return send(res, 502, { error: "auth_error" });
+  }
   if (!user) return send(res, 401, { error: "login_required" });
 
   const body = await readJson(req);
@@ -25,6 +31,10 @@ module.exports = async (req, res) => {
   }
   if (!wanted.size) return send(res, 400, { error: "empty_cart" });
 
+  // Stage tracking for safe diagnostics: on failure the server log says
+  // exactly which step broke (see logServerError), while the customer only
+  // gets a generic, specific-enough error code.
+  let stage = "load_products";
   try {
     const ids = [...wanted.keys()].join(",");
     const products = await db(
@@ -72,10 +82,12 @@ module.exports = async (req, res) => {
     }
     const totalCents = products.reduce(
       (sum, p) => sum + p.price_cents * wanted.get(p.id).qty, 0);
+    stage = "create_order";
     const [order] = await db("orders", {
       method: "POST",
       body: JSON.stringify({ user_id: user.id, total_cents: totalCents }),
     });
+    stage = "create_order_items";
     await db("order_items", {
       method: "POST",
       body: JSON.stringify(products.map((p) => ({
@@ -92,6 +104,7 @@ module.exports = async (req, res) => {
       }))),
     });
 
+    stage = "mp_preference";
     const origin = baseUrl(req);
     const prefRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
       method: "POST",
@@ -119,12 +132,20 @@ module.exports = async (req, res) => {
     });
     const pref = await prefRes.json().catch(() => ({}));
     if (!prefRes.ok) {
+      logServerError("checkout", stage, {
+        status: prefRes.status,
+        data: {
+          code: (Array.isArray(pref.cause) && pref.cause[0] && pref.cause[0].code) || pref.error || null,
+          message: pref.message || "",
+        },
+      });
       await db(`orders?id=eq.${order.id}`, {
         method: "PATCH",
         body: JSON.stringify({ status: "cancelled" }),
       }).catch(() => {});
       return send(res, 502, { error: "payment_provider_error" });
     }
+    stage = "save_preference";
     await db(`orders?id=eq.${order.id}`, {
       method: "PATCH",
       body: JSON.stringify({ mp_preference_id: pref.id }),
@@ -134,6 +155,11 @@ module.exports = async (req, res) => {
       : pref.init_point;
     return send(res, 200, { orderId: order.id, checkoutUrl });
   } catch (err) {
+    logServerError("checkout", stage, err);
+    // Supabase/PostgREST failures carry an upstream status; anything else
+    // (network, unexpected) stays generic. No internal detail leaves here.
+    if (err && err.status) return send(res, 502, { error: "database_error" });
+    if (stage === "mp_preference") return send(res, 502, { error: "payment_provider_error" });
     return send(res, 500, { error: "checkout_failed" });
   }
 };

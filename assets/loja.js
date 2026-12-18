@@ -244,7 +244,15 @@
             ? `Informe o link ou usuário (sem @) para: ${data.product || 'o produto via API'}`
             : data.error === 'smm_not_configured' || data.error === 'smm_product_unconfigured'
               ? `Produto de entrega via API indisponível no momento: ${data.product || ''}`
-              : 'Não foi possível gerar o pagamento. Tente de novo.';
+            : data.error === 'login_required' || data.error === 'auth_error'
+              ? 'Sua sessão expirou. Saia, entre de novo na sua conta e tente outra vez.'
+            : data.error === 'database_error'
+              ? 'Falha temporária ao registrar o pedido. Tente de novo em instantes; se continuar, chame no suporte no WhatsApp.'
+            : data.error === 'payment_provider_error'
+              ? 'O provedor de pagamento recusou gerar a cobrança agora. Tente de novo em instantes; se continuar, chame no suporte no WhatsApp.'
+            : data.error === 'store_not_configured'
+              ? 'Pagamento online em configuração. Chame no suporte no WhatsApp.'
+              : 'Não foi possível gerar o pagamento. Tente de novo; se continuar, chame no suporte no WhatsApp.';
         showToast(msg, 'error');
         return;
       }

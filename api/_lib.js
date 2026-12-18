@@ -59,8 +59,29 @@ async function authUser(req) {
   const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    // 4xx is just an expired/invalid session; 5xx means the auth service
+    // itself failed, which is worth a server log (status only, no token).
+    if (res.status >= 500) logServerError("auth", "validate_session", { status: res.status });
+    return null;
+  }
   return res.json();
+}
+
+// Safe server-side diagnostic log: scope + stage + upstream status/code and
+// a short message. Never logs secrets, tokens, request bodies or customer
+// data (PostgREST "details"/"hint" are deliberately left out: details can
+// echo row values). Visible in Vercel > Logs > Runtime Logs.
+function logServerError(scope, stage, err) {
+  const data = err && typeof err.data === "object" && err.data !== null ? err.data : {};
+  const rawMessage = data.message || (err && err.message) || "";
+  console.error(JSON.stringify({
+    scope,
+    stage,
+    status: (err && err.status) || null,
+    code: data.code || data.error || null,
+    message: String(rawMessage).slice(0, 300),
+  }));
 }
 
 function baseUrl(req) {
@@ -72,5 +93,5 @@ function baseUrl(req) {
 
 module.exports = {
   SUPABASE_URL, SUPABASE_ANON_KEY, SERVICE_KEY, MP_TOKEN, MP_WEBHOOK_SECRET,
-  configured, send, readJson, db, authUser, baseUrl,
+  configured, send, readJson, db, authUser, baseUrl, logServerError,
 };
