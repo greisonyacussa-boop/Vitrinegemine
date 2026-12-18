@@ -1,4 +1,5 @@
 const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl } = require("./_lib");
+const { smmConfigured, normalizeTarget, providerQuantity } = require("./_smm");
 
 // Creates an order from the cart and a Mercado Pago Checkout Pro preference.
 // Prices always come from the database, never from the browser.
@@ -15,17 +16,41 @@ module.exports = async (req, res) => {
   for (const it of items) {
     const id = String((it && it.id) || "").trim();
     const qty = Math.min(10, Math.max(1, Number(it && it.quantity) || 1));
-    if (/^[A-Za-z0-9_-]{1,80}$/.test(id)) wanted.set(id, (wanted.get(id) || 0) + qty);
+    if (/^[A-Za-z0-9_-]{1,80}$/.test(id)) {
+      const prev = wanted.get(id) || { qty: 0, target: null };
+      prev.qty += qty;
+      if (it && it.target) prev.target = String(it.target);
+      wanted.set(id, prev);
+    }
   }
   if (!wanted.size) return send(res, 400, { error: "empty_cart" });
 
   try {
     const ids = [...wanted.keys()].join(",");
     const products = await db(
-      `products?id=in.(${ids})&active=eq.true&select=id,name,price,delivery_type`
+      `products?id=in.(${ids})&active=eq.true&select=id,name,price,delivery_type,smm_provider_url,smm_service_id,smm_quantity,smm_min_quantity,smm_max_quantity`
     );
     if (products.length !== wanted.size) {
       return send(res, 409, { error: "product_unavailable" });
+    }
+
+    // API (SMM) products: need the provider key, a configured service and
+    // the customer's link/username before any checkout is created.
+    for (const p of products) {
+      if (p.delivery_type !== "api") continue;
+      if (!smmConfigured()) {
+        return send(res, 409, { error: "smm_not_configured", product: p.name });
+      }
+      const totalQty = providerQuantity(p, wanted.get(p.id).qty);
+      if (!totalQty) {
+        return send(res, 409, { error: "smm_product_unconfigured", product: p.name });
+      }
+      const target = normalizeTarget(wanted.get(p.id).target);
+      if (!target) {
+        return send(res, 400, { error: "missing_target", product: p.name });
+      }
+      p.provider_quantity_total = totalQty;
+      p.delivery_target = target;
     }
 
     // Automatic-delivery products need enough codes in stock before selling.
@@ -35,7 +60,7 @@ module.exports = async (req, res) => {
         `delivery_stock?product_id=eq.${encodeURIComponent(p.id)}&status=eq.available&select=id`,
         { prefer: "count=exact" }
       );
-      if (!Array.isArray(stock) || stock.length < wanted.get(p.id)) {
+      if (!Array.isArray(stock) || stock.length < wanted.get(p.id).qty) {
         return send(res, 409, { error: "out_of_stock", product: p.name });
       }
     }
@@ -45,7 +70,7 @@ module.exports = async (req, res) => {
       return send(res, 409, { error: "product_unavailable" });
     }
     const totalCents = products.reduce(
-      (sum, p) => sum + p.price_cents * wanted.get(p.id), 0);
+      (sum, p) => sum + p.price_cents * wanted.get(p.id).qty, 0);
     const [order] = await db("orders", {
       method: "POST",
       body: JSON.stringify({ user_id: user.id, total_cents: totalCents }),
@@ -57,8 +82,12 @@ module.exports = async (req, res) => {
         product_id: p.id,
         name_snapshot: p.name,
         price_cents: p.price_cents,
-        quantity: wanted.get(p.id),
+        quantity: wanted.get(p.id).qty,
         delivery_type: p.delivery_type,
+        delivery_target: p.delivery_type === "api" ? p.delivery_target : null,
+        provider_url: p.delivery_type === "api" ? (p.smm_provider_url || null) : null,
+        provider_service_id: p.delivery_type === "api" ? Number(p.smm_service_id) : null,
+        provider_quantity: p.delivery_type === "api" ? p.provider_quantity_total : null,
       }))),
     });
 
@@ -73,7 +102,7 @@ module.exports = async (req, res) => {
         items: products.map((p) => ({
           id: String(p.id),
           title: p.name,
-          quantity: wanted.get(p.id),
+          quantity: wanted.get(p.id).qty,
           currency_id: "BRL",
           unit_price: p.price_cents / 100,
         })),

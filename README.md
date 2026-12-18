@@ -1,7 +1,8 @@
 # UltraView Vitrine — loja completa
 
 Vitrine com pagamento online (Mercado Pago Checkout Pro), contas de cliente,
-entrega automática de códigos e entrega manual acompanhada na plataforma.
+entrega automática de códigos, entrega automática via API SMM (Ggram) e
+entrega manual acompanhada na plataforma.
 WhatsApp é só suporte; nenhum pedido é finalizado pelo WhatsApp.
 
 Este repositório (`Vitrinegemine`) é o que a Vercel publica em
@@ -10,13 +11,30 @@ Admin e o projeto Supabase que a vitrine já usava (`products` e
 `store_settings` são preservados; a migration só adiciona o que falta).
 
 ## Como funciona
-- Cada produto tem **entrega automática ou manual**, escolhida no Admin.
+- Cada produto tem **entrega manual, automática por código ou automática
+  via API SMM**, escolhida no Admin.
 - **Automática:** pagamento aprovado no Mercado Pago → o código do estoque
   cai direto em **Minha conta → Meus pedidos**, sem repetir código para
   dois clientes. Sem código em estoque, o produto aparece esgotado; se o
   estoque acabar entre checkout e pagamento, o item cai para a fila manual.
 - **Manual:** o pedido fica **entrega pendente** até o admin enviar o acesso
   na aba **Pedidos & Entregas** do painel; o cliente recebe na plataforma.
+- **API SMM (seguidores etc.):** no cadastro do produto, escolha
+  **Entrega automática via API SMM** e informe URL da API (padrão
+  `https://ggram.me/api/v2`), **ID do serviço** no provedor (ex.: 1990),
+  **quantidade do pacote** e, se souber, mínimo/máximo do serviço. No
+  carrinho o cliente informa **link ou usuário (sem @)** antes de pagar;
+  sem esse dado não há checkout. Pagamento aprovado → a loja chama
+  `action=add` no provedor uma única vez (trava idempotente por item,
+  reentrega de webhook não duplica) e guarda o ID do pedido no provedor.
+  O cliente acompanha **pendente/em andamento/concluído/parcial/cancelado**
+  em Meus pedidos; o Admin vê na aba Pedidos & Entregas e pode clicar em
+  **Atualizar status SMM**. Erro definido do provedor (saldo insuficiente,
+  serviço inválido) cai para a fila manual com o motivo, sem perder a
+  venda. Timeout/resposta incerta **não** reenvia sozinho: fica como envio
+  incerto para conferir no painel do provedor antes de reenviar pelo
+  Admin. Sem `SMM_API_KEY` ou sem serviço/quantidade, produto API fica
+  indisponível e o restante da loja segue normal.
 - Admin é conta do Supabase Auth com `profiles.is_admin = true`. Não há
   senha de admin no código e nenhuma chave escrita nos arquivos: tudo vem
   das variáveis de ambiente da Vercel via `/api/config`.
@@ -48,6 +66,16 @@ Admin e o projeto Supabase que a vitrine já usava (`products` e
    para automático no formulário dele, comprar e conferir em Meus pedidos).
 6. Trocar o Access Token de teste pelo de produção e repetir uma compra
    real de valor baixo.
+7. **API SMM (Ggram):** rodar também
+   `supabase/migrations/20261218010000_smm_api.sql` no SQL Editor. No
+   painel do Ggram, em **Configurações da API**, gerar a chave e cadastrar
+   **só na Vercel** como `SMM_API_KEY` (e `SMM_API_URL` se um dia trocar de
+   provedor) — nunca no código nem no chat; se a chave vazar, gere outra.
+   Manter **saldo no Ggram**: sem saldo o provedor recusa e o pedido cai
+   para a fila manual. Configurar um produto de teste com o ID do serviço
+   e a quantidade **mínima** do pacote, comprar com seu próprio usuário e
+   conferir o andamento em Meus pedidos e no painel do Ggram antes de
+   vender para clientes.
 
 ## Segurança
 - A senha local antiga do Admin e a URL/chave do Supabase que estavam

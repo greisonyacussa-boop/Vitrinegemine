@@ -23,6 +23,13 @@
     manual_pending: 'Entrega pendente — você recebe aqui na plataforma',
     out_of_stock: 'Entrega pendente — você recebe aqui na plataforma',
     delivered: 'Entregue',
+    provider_pending: 'Pendente — enviando ao provedor',
+    provider_processing: 'Pendente — enviando ao provedor',
+    processing: 'Em andamento',
+    partial: 'Parcialmente entregue',
+    cancelled: 'Cancelado',
+    provider_error: 'Entrega pendente — você recebe aqui na plataforma',
+    provider_uncertain: 'Entrega pendente — você recebe aqui na plataforma',
   };
 
   // ---------- Modal de conta / Meus pedidos ----------
@@ -94,7 +101,29 @@
       <h4 class="text-sm font-bold text-white mb-2">Meus pedidos</h4>
       <div id="myOrders" class="space-y-3 text-sm text-gray-400">Carregando…</div>`;
     await renderMyOrders(user);
+    // Atualiza status SMM em andamento (servidor limita a frequência).
+    refreshSmmStatus(false);
   }
+
+  window.refreshSmmStatus = async function (rerender = true) {
+    if (!isCloudMode || !supabaseClient) return;
+    try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      if (!sessionData?.session) return;
+      const res = await fetch('/api/smm-status', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${sessionData.session.access_token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.updated > 0) {
+        const user = await currentUser();
+        if (user && document.getElementById('myOrders')) await renderMyOrders(user);
+        if (document.getElementById('adminOrdersList')) renderAdminOrders();
+      } else if (rerender) {
+        showToast('Status já atualizado há pouco ou nada em andamento.', 'info');
+      }
+    } catch (e) { /* status continua visível do banco */ }
+  };
 
   window.handleAccountAuth = async function (e, signUp) {
     e.preventDefault();
@@ -129,7 +158,7 @@
     const box = document.getElementById('myOrders');
     const { data: orders, error } = await supabaseClient
       .from('orders')
-      .select('id,status,total_cents,created_at,order_items(id,name_snapshot,quantity,delivery_type,delivery_status,deliveries(content,created_at))')
+      .select('id,status,total_cents,created_at,order_items(id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_status,provider_remains,provider_start_count,deliveries(content,created_at))')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(30);
@@ -145,7 +174,7 @@
         ${(o.order_items || []).map((it) => `
           <div class="mt-2 pt-2 border-t border-white/5">
             <p class="text-xs text-gray-200">${it.quantity}x ${esc(it.name_snapshot)}</p>
-            <p class="text-[11px] text-gray-500">${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}</p>
+            <p class="text-[11px] text-gray-500">${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}${it.delivery_type === 'api' && it.delivery_target ? ` • para: ${esc(it.delivery_target)}` : ''}${it.delivery_type === 'api' && it.provider_remains !== null && it.provider_remains !== undefined ? ` • faltam ${esc(it.provider_remains)}` : ''}</p>
             ${(it.deliveries || []).map((d) => `
               <div class="mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-2">
                 <p class="text-[11px] font-semibold text-emerald-300 mb-0.5">Seu acesso:</p>
@@ -173,6 +202,15 @@
       showToast('Pagamento online em configuração. Chame no WhatsApp para suporte.', 'info');
       return;
     }
+    const missingTarget = cart.find((i) => {
+      const p = products.find((prod) => prod.id === i.productId);
+      return p && p.deliveryType === 'api' && !String(i.target || '').trim();
+    });
+    if (missingTarget) {
+      showToast('Informe o link ou usuário (sem @) do produto de entrega via API no carrinho.', 'error');
+      toggleCart(true);
+      return;
+    }
     const user = await currentUser();
     if (!user) {
       showToast('Entre ou crie sua conta para finalizar a compra.', 'info');
@@ -192,14 +230,18 @@
           Authorization: `Bearer ${sessionData.session.access_token}`,
         },
         body: JSON.stringify({
-          items: cart.map((i) => ({ id: i.productId, quantity: i.qty })),
+          items: cart.map((i) => ({ id: i.productId, quantity: i.qty, target: i.target || null })),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.checkoutUrl) {
         const msg = data.error === 'out_of_stock'
           ? `Sem estoque de códigos para: ${data.product || 'um item do carrinho'}`
-          : 'Não foi possível gerar o pagamento. Tente de novo.';
+          : data.error === 'missing_target'
+            ? `Informe o link ou usuário (sem @) para: ${data.product || 'o produto via API'}`
+            : data.error === 'smm_not_configured' || data.error === 'smm_product_unconfigured'
+              ? `Produto de entrega via API indisponível no momento: ${data.product || ''}`
+              : 'Não foi possível gerar o pagamento. Tente de novo.';
         showToast(msg, 'error');
         return;
       }
@@ -246,7 +288,10 @@
         </div>
       </div>
       <div>
-        <h3 class="text-sm font-bold text-white mb-2">Pedidos recentes</h3>
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-sm font-bold text-white">Pedidos recentes</h3>
+          <button onclick="refreshSmmStatus()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Atualizar status SMM</button>
+        </div>
         <div id="adminOrdersList" class="space-y-3 text-sm text-gray-400">Carregando…</div>
       </div>`;
     productsTab.parentElement.appendChild(panel);
@@ -264,15 +309,15 @@
       return;
     }
     select.innerHTML = products
-      .map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.deliveryType === 'auto' ? 'automática' : 'manual'})</option>`)
+      .map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.deliveryType === 'api' ? 'API SMM' : p.deliveryType === 'auto' ? 'automática' : 'manual'})</option>`)
       .join('');
     select.onchange = updateStockCount;
     updateStockCount();
 
     const { data: items, error } = await supabaseClient
       .from('order_items')
-      .select('id,name_snapshot,quantity,delivery_status,orders(id,status,created_at,user_id)')
-      .in('delivery_status', ['manual_pending', 'out_of_stock'])
+      .select('id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_service_id,provider_quantity,provider_error,orders(id,status,created_at,user_id)')
+      .in('delivery_status', ['manual_pending', 'out_of_stock', 'provider_error', 'provider_uncertain'])
       .order('created_at', { ascending: true })
       .limit(50);
     if (error) {
@@ -284,6 +329,9 @@
         <div class="bg-[#0a0a0f] border border-amber-500/30 rounded-xl p-3.5">
           <p class="text-sm font-bold text-white">${it.quantity}x ${esc(it.name_snapshot)}</p>
           <p class="text-[11px] text-gray-500">${new Date(it.orders.created_at).toLocaleString('pt-BR')} • ${esc(ORDER_STATUS[it.orders.status] || it.orders.status)}</p>
+          ${it.delivery_type === 'api' ? `<p class="text-[11px] text-cyan-300 mt-1">API SMM • serviço ${esc(it.provider_service_id)} • qtd ${esc(it.provider_quantity)} • para: ${esc(it.delivery_target || '')}</p>
+          <p class="text-[11px] text-rose-300 mt-0.5">${it.delivery_status === 'provider_uncertain' ? '⚠️ Envio incerto (timeout): confira no painel do provedor se o pedido existe antes de reenviar. ' : ''}${esc(it.provider_error || '')}</p>
+          <button onclick="adminRetrySmm('${it.id}', ${it.delivery_status === 'provider_uncertain'})" class="mt-2 mr-2 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Reenviar para o provedor</button>` : ''}
           <textarea id="manualContent-${it.id}" rows="2" placeholder="Cole aqui o acesso/código para o cliente"
             class="w-full mt-2 bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"></textarea>
           <button onclick="adminSendManual('${it.id}')" class="mt-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Enviar entrega</button>
@@ -292,7 +340,7 @@
 
     const { data: orders, error: ordErr } = await supabaseClient
       .from('orders')
-      .select('id,status,total_cents,created_at,order_items(name_snapshot,quantity,delivery_status)')
+      .select('id,status,total_cents,created_at,order_items(name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_order_id,provider_status,provider_charge,provider_remains)')
       .order('created_at', { ascending: false })
       .limit(30);
     if (ordErr) { ordersBox.textContent = 'Não foi possível carregar os pedidos.'; return; }
@@ -304,7 +352,7 @@
             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">${esc(ORDER_STATUS[o.status] || o.status)}</span>
           </div>
           <p class="text-sm font-bold text-white mt-1">${formatBRL(o.total_cents / 100)}</p>
-          ${(o.order_items || []).map((it) => `<p class="text-xs text-gray-400 mt-0.5">${it.quantity}x ${esc(it.name_snapshot)} — ${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}</p>`).join('')}
+          ${(o.order_items || []).map((it) => `<p class="text-xs text-gray-400 mt-0.5">${it.quantity}x ${esc(it.name_snapshot)} — ${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}${it.delivery_type === 'api' ? ` • ${esc(it.delivery_target || '')}${it.provider_order_id ? ` • pedido provedor #${esc(it.provider_order_id)} (${esc(it.provider_status || '')}${it.provider_remains !== null && it.provider_remains !== undefined ? `, faltam ${esc(it.provider_remains)}` : ''})` : ''}` : ''}</p>`).join('')}
         </div>`).join('')
       : 'Nenhum pedido ainda.';
   };
@@ -336,6 +384,23 @@
     document.getElementById('stockCodesInput').value = '';
     showToast(`${codes.length} código(s) adicionado(s) ao estoque.`, 'success');
     updateStockCount();
+  };
+
+  window.adminRetrySmm = async function (orderItemId, uncertain) {
+    if (uncertain && !confirm('O envio anterior foi incerto (timeout). Você conferiu no painel do provedor que NÃO existe pedido para este link/serviço? Reenviar sem conferir pode duplicar a entrega e o custo.')) return;
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const res = await fetch('/api/smm-retry', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${sessionData?.session?.access_token || ''}`,
+      },
+      body: JSON.stringify({ itemId: orderItemId, confirmNotSent: Boolean(uncertain) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { showToast('Não foi possível reenviar. Confira a chave SMM e o saldo no provedor.', 'error'); return; }
+    showToast(data.ok ? 'Pedido reenviado ao provedor!' : 'Provedor recusou de novo; veja o motivo na fila.', data.ok ? 'success' : 'error');
+    renderAdminOrders();
   };
 
   window.adminSendManual = async function (orderItemId) {
