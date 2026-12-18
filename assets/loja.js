@@ -190,8 +190,9 @@
     if (!isCloudMode || !supabaseClient) return;
     const user = await currentUser();
     if (!user) return;
-    const { data } = await supabaseClient
+    const { data, error } = await supabaseClient
       .from('profiles').select('is_admin').eq('id', user.id).maybeSingle();
+    if (error) console.error('[loja] falha ao verificar perfil admin:', error.code || '', error.message || error);
     isAdminAuthenticated = Boolean(data?.is_admin);
   };
 

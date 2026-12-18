@@ -197,6 +197,23 @@ drop policy if exists deliveries_admin_write on public.deliveries;
 create policy deliveries_admin_write on public.deliveries for insert
   with check (public.is_admin());
 
+-- GRANTs mínimos das tabelas (RLS continua limitando as linhas).
+-- Sem grant, a consulta do frontend falha por permissão dependendo dos
+-- default privileges do projeto — ex.: profiles.is_admin vinha null e o
+-- admin era recusado mesmo com is_admin=true no banco. Idempotente.
+revoke all on public.profiles, public.orders, public.order_items,
+  public.deliveries, public.delivery_stock, public.webhook_events from anon;
+grant select on public.profiles to authenticated;
+grant select on public.products, public.store_settings to anon, authenticated;
+grant insert, update, delete on public.products, public.store_settings to authenticated;
+grant select, update on public.orders, public.order_items to authenticated;
+grant select, insert on public.deliveries to authenticated;
+grant select, insert, update, delete on public.delivery_stock to authenticated;
+-- webhook_events: nenhum grant para anon/authenticated (só service role).
+revoke all on public.webhook_events from authenticated;
+-- Policies públicas chamam is_admin(): anon/authenticated precisam executar.
+grant execute on function public.is_admin() to anon, authenticated;
+
 -- Catálogo público com contagem de códigos disponíveis (só a contagem).
 -- DROP + CREATE (não CREATE OR REPLACE): se a tabela products ganhar
 -- colunas depois (ex.: migration SMM), "p.*" muda de forma e o REPLACE
