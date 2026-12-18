@@ -593,7 +593,7 @@
                   <th class="py-3.5 px-4">Produto</th>
                   <th class="py-3.5 px-4">Categoria</th>
                   <th class="py-3.5 px-4">Preço Venda</th>
-                  <th class="py-3.5 px-4 text-center">Estoque Manual</th>
+                  <th class="py-3.5 px-4 text-center">Estoque</th>
                   <th class="py-3.5 px-4 text-center">Status</th>
                   <th class="py-3.5 px-4 text-right">Ações</th>
                 </tr>
@@ -800,7 +800,7 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Estoque Manual *</label>
+            <label class="block text-xs font-semibold text-gray-300 mb-1.5">Estoque (unidades disponíveis) *</label>
             <input type="number" min="0" id="prodStock" required value="10" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
           </div>
 
@@ -811,15 +811,25 @@
 
           <div>
             <label class="block text-xs font-semibold text-gray-300 mb-1.5">Status na Vitrine</label>
-            <select id="prodDeliveryType" onchange="toggleSmmFields()" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
+            <select id="prodDeliveryType" onchange="toggleDeliveryFields()" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
               <option value="manual">Entrega manual (pendente até eu enviar)</option>
-              <option value="auto">Entrega automática (código do estoque)</option>
+              <option value="auto">Entrega automática (mensagem de resgate)</option>
               <option value="api">Entrega automática via API SMM (Ggram)</option>
             </select>
             <select id="prodActive" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
               <option value="true">Ativo (Visível)</option>
               <option value="false">Oculto</option>
             </select>
+          </div>
+        </div>
+
+
+        <div id="autoFields" class="hidden p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 space-y-3">
+          <p class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Entrega automática por mensagem</p>
+          <p class="text-[11px] text-gray-400">Escreva como a pessoa resgata. Essa mensagem é entregue automaticamente a cada comprador após o pagamento aprovado, e cada venda consome 1 unidade do estoque do produto. Sem mensagem, o produto fica indisponível/esgotado.</p>
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Mensagem de entrega automática (como resgatar) *</label>
+            <textarea id="prodDeliveryMessage" rows="4" placeholder="Ex: Passo a passo para resgatar seu acesso..." class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500"></textarea>
           </div>
         </div>
 
@@ -2396,6 +2406,7 @@
         smmQuantity: row.smm_quantity ?? null,
         smmMinQuantity: row.smm_min_quantity ?? null,
         smmMaxQuantity: row.smm_max_quantity ?? null,
+        hasDeliveryMessage: row.has_delivery_message === true,
         availableStock:
           row.available_stock === undefined || row.available_stock === null
             ? null
@@ -2404,7 +2415,7 @@
     }
 
     function mapProductToDB(p) {
-      return {
+      const row = {
         id: String(p.id),
         name: p.name,
         category: p.category,
@@ -2423,6 +2434,13 @@
         smm_min_quantity: p.smmMinQuantity ? Number(p.smmMinQuantity) : null,
         smm_max_quantity: p.smmMaxQuantity ? Number(p.smmMaxQuantity) : null,
       };
+      // Só grava a mensagem quando ela veio do formulário. Na sincronização
+      // do catálogo o texto não está no navegador (nunca é público) e omitir
+      // a coluna preserva a mensagem já salva no banco.
+      if (p.deliveryMessage !== undefined) {
+        row.delivery_message = String(p.deliveryMessage || '').trim() || null;
+      }
+      return row;
     }
 
     function mapSettingsFromDB(row) {
@@ -2436,7 +2454,11 @@
 
     function effectiveStock(p) {
       if (!p) return 0;
-      if (p.deliveryType === 'auto') return Number(p.availableStock || 0);
+      if (p.deliveryType === 'auto') {
+        // Estoque do produto, só com mensagem de resgate configurada.
+        if (p.availableStock !== null && p.availableStock !== undefined) return Number(p.availableStock || 0);
+        return p.hasDeliveryMessage ? Number(p.stock || 0) : 0;
+      }
       if (p.deliveryType === 'api') {
         // Sem chave do provedor ou sem serviço/quantidade: indisponível.
         return smmConfigured && p.smmServiceId && p.smmQuantity ? 10 : 0;
@@ -2458,7 +2480,7 @@
           // Admin de verdade: perfil com is_admin (cliente logado não é admin)
           if (typeof refreshAdminFlag === 'function') await refreshAdminFlag();
 
-          // Busca produtos no Supabase (view com contagem de códigos;
+          // Busca produtos no Supabase (view com estoque/mensagem configurada;
           // se a migration da loja ainda não rodou, cai para a tabela)
           let { data: dbProducts, error: prodErr } = await supabaseClient
             .from('public_catalog')
@@ -2466,7 +2488,7 @@
           if (prodErr) {
             ({ data: dbProducts, error: prodErr } = await supabaseClient
               .from('products')
-              .select('*')
+              .select('id,name,category,description,base_price,price,stock,badge,icon,image,active,created_at,delivery_type')
               .order('created_at', { ascending: false }));
           }
 
@@ -3286,7 +3308,7 @@
     // =========================================================================
     // 9. FORMULÁRIO DE PRODUTO (CRIAR / EDITAR + CALCULADORA +100%)
     // =========================================================================
-    function openProductForm(id = null) {
+    async function openProductForm(id = null) {
       const modal = document.getElementById('productFormModal');
       const title = document.getElementById('productFormTitle');
 
@@ -3309,7 +3331,18 @@
         document.getElementById('prodSmmQuantity').value = p.smmQuantity || '';
         document.getElementById('prodSmmMin').value = p.smmMinQuantity || '';
         document.getElementById('prodSmmMax').value = p.smmMaxQuantity || '';
-        toggleSmmFields();
+        document.getElementById('prodDeliveryMessage').value = '';
+        toggleDeliveryFields();
+        // A mensagem não vem no catálogo público: admin lê via RPC.
+        if (isCloudMode && supabaseClient) {
+          const { data: msg, error: msgErr } = await supabaseClient
+            .rpc('admin_get_delivery_message', { p_product_id: p.id });
+          if (!msgErr && typeof msg === 'string') {
+            document.getElementById('prodDeliveryMessage').value = msg;
+          } else if (p.deliveryType === 'auto' && p.hasDeliveryMessage) {
+            showToast('Não foi possível carregar a mensagem de entrega. Não salve sem conferir.', 'error');
+          }
+        }
         document.getElementById('prodImage').value = p.image || '';
         document.getElementById('prodIcon').value = p.icon || 'fa-bolt';
         updateImagePreview(p.image || '');
@@ -3330,7 +3363,8 @@
         document.getElementById('prodSmmQuantity').value = '';
         document.getElementById('prodSmmMin').value = '';
         document.getElementById('prodSmmMax').value = '';
-        toggleSmmFields();
+        document.getElementById('prodDeliveryMessage').value = '';
+        toggleDeliveryFields();
         document.getElementById('prodImage').value = '';
         document.getElementById('prodIcon').value = 'fa-bolt';
         updateImagePreview('');
@@ -3339,10 +3373,14 @@
       modal.classList.remove('hidden');
     }
 
-    function toggleSmmFields() {
-      const box = document.getElementById('smmFields');
-      if (box) box.classList.toggle('hidden', document.getElementById('prodDeliveryType').value !== 'api');
+    function toggleDeliveryFields() {
+      const type = document.getElementById('prodDeliveryType').value;
+      const smmBox = document.getElementById('smmFields');
+      if (smmBox) smmBox.classList.toggle('hidden', type !== 'api');
+      const autoBox = document.getElementById('autoFields');
+      if (autoBox) autoBox.classList.toggle('hidden', type !== 'auto');
     }
+    function toggleSmmFields() { toggleDeliveryFields(); }
 
     function updateImagePreview(url) {
       const box = document.getElementById('prodImagePreviewBox');
@@ -3395,10 +3433,15 @@
         smmQuantity: parseInt(document.getElementById('prodSmmQuantity').value, 10) || null,
         smmMinQuantity: parseInt(document.getElementById('prodSmmMin').value, 10) || null,
         smmMaxQuantity: parseInt(document.getElementById('prodSmmMax').value, 10) || null,
+        deliveryMessage: document.getElementById('prodDeliveryMessage').value.trim(),
         image: document.getElementById('prodImage').value.trim(),
         icon: document.getElementById('prodIcon').value,
       };
 
+      if (data.deliveryType === 'auto' && !data.deliveryMessage) {
+        showToast('Produto automático precisa da mensagem de entrega (como resgatar). Sem ela, fica indisponível.', 'error');
+        return;
+      }
       if (data.deliveryType === 'api' && (!data.smmServiceId || !data.smmQuantity)) {
         showToast('Produto via API precisa do ID do serviço e da quantidade do pacote.', 'error');
         return;
@@ -3420,6 +3463,8 @@
         }
       }
 
+      data.hasDeliveryMessage = Boolean(data.deliveryMessage);
+      data.availableStock = data.deliveryType === 'auto' && data.deliveryMessage ? data.stock : 0;
       if (id) {
         const idx = products.findIndex((p) => p.id === id);
         if (idx !== -1) products[idx] = data;
@@ -3548,9 +3593,16 @@
           throw new Error('Sessão expirada ou não autenticada. Clique em "Sair" no topo e entre com seu E-mail e Senha do Supabase.');
         }
 
+        // Sem delivery_message no sync: a mensagem fica só no banco e
+        // sincronizar o catálogo nunca apaga a mensagem já configurada.
+        const syncRows = products.map((prod) => {
+          const row = mapProductToDB(prod);
+          delete row.delivery_message;
+          return row;
+        });
         const { error: prodErr } = await supabaseClient
           .from('products')
-          .upsert(products.map(mapProductToDB), { onConflict: 'id' });
+          .upsert(syncRows, { onConflict: 'id' });
 
         if (prodErr) throw prodErr;
 

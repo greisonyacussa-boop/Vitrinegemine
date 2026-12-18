@@ -237,7 +237,9 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.checkoutUrl) {
         const msg = data.error === 'out_of_stock'
-          ? `Sem estoque de códigos para: ${data.product || 'um item do carrinho'}`
+          ? `Sem estoque para: ${data.product || 'um item do carrinho'}`
+          : data.error === 'delivery_message_missing'
+            ? `Produto automático indisponível no momento: ${data.product || ''}`
           : data.error === 'missing_target'
             ? `Informe o link ou usuário (sem @) para: ${data.product || 'o produto via API'}`
             : data.error === 'smm_not_configured' || data.error === 'smm_product_unconfigured'
@@ -279,13 +281,10 @@
         <div id="adminPendingDeliveries" class="space-y-3 text-sm text-gray-400">Carregando…</div>
       </div>
       <div>
-        <h3 class="text-sm font-bold text-white mb-2">Estoque de códigos (entrega automática)</h3>
-        <div class="bg-[#0a0a0f] border border-white/10 rounded-xl p-3.5 space-y-2.5">
-          <select id="stockProductSelect" class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"></select>
-          <textarea id="stockCodesInput" rows="4" placeholder="Um código por linha"
-            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"></textarea>
-          <button onclick="adminAddStockCodes()" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Adicionar códigos</button>
-          <p id="stockCountInfo" class="text-[11px] text-gray-500"></p>
+        <h3 class="text-sm font-bold text-white mb-2">Entrega automática por mensagem</h3>
+        <div class="bg-[#0a0a0f] border border-white/10 rounded-xl p-3.5 space-y-2">
+          <p class="text-xs text-gray-400">Produto automático entrega a <b class="text-gray-200">mensagem de resgate</b> escrita no cadastro do produto, e cada venda consome 1 unidade do estoque dele. Para configurar, edite o produto e preencha <b class="text-gray-200">Mensagem de entrega automática (como resgatar)</b>.</p>
+          <div id="autoMessageInfo" class="text-xs text-gray-400"></div>
         </div>
       </div>
       <div>
@@ -302,18 +301,22 @@
     ensureAdminOrdersTab();
     const pendingBox = document.getElementById('adminPendingDeliveries');
     const ordersBox = document.getElementById('adminOrdersList');
-    const select = document.getElementById('stockProductSelect');
     if (!pendingBox) return;
     if (!isCloudMode || !supabaseClient) {
       pendingBox.textContent = 'Conecte o Supabase para ver pedidos e entregas.';
       ordersBox.textContent = '';
       return;
     }
-    select.innerHTML = products
-      .map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${p.deliveryType === 'api' ? 'API SMM' : p.deliveryType === 'auto' ? 'automática' : 'manual'})</option>`)
-      .join('');
-    select.onchange = updateStockCount;
-    updateStockCount();
+    const autoInfo = document.getElementById('autoMessageInfo');
+    if (autoInfo) {
+      const autoProducts = products.filter((p) => p.deliveryType === 'auto');
+      const semMensagem = autoProducts.filter((p) => !p.hasDeliveryMessage);
+      autoInfo.innerHTML = !autoProducts.length
+        ? 'Nenhum produto com entrega automática por mensagem ainda.'
+        : semMensagem.length
+          ? `<span class="text-amber-300">⚠️ Sem mensagem (indisponível/esgotado): ${semMensagem.map((p) => esc(p.name)).join(', ')}</span>`
+          : `<span class="text-emerald-300">${autoProducts.length} produto(s) automático(s) com mensagem configurada.</span>`;
+    }
 
     const { data: items, error } = await supabaseClient
       .from('order_items')
@@ -356,35 +359,6 @@
           ${(o.order_items || []).map((it) => `<p class="text-xs text-gray-400 mt-0.5">${it.quantity}x ${esc(it.name_snapshot)} — ${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}${it.delivery_type === 'api' ? ` • ${esc(it.delivery_target || '')}${it.provider_order_id ? ` • pedido provedor #${esc(it.provider_order_id)} (${esc(it.provider_status || '')}${it.provider_remains !== null && it.provider_remains !== undefined ? `, faltam ${esc(it.provider_remains)}` : ''})` : ''}` : ''}</p>`).join('')}
         </div>`).join('')
       : 'Nenhum pedido ainda.';
-  };
-
-  async function updateStockCount() {
-    const select = document.getElementById('stockProductSelect');
-    const info = document.getElementById('stockCountInfo');
-    if (!select || !info || !isCloudMode) return;
-    const { count, error } = await supabaseClient
-      .from('delivery_stock')
-      .select('id', { count: 'exact', head: true })
-      .eq('product_id', select.value)
-      .eq('status', 'available');
-    info.textContent = error ? '' : `Códigos disponíveis deste produto: ${count ?? 0}`;
-  }
-
-  window.adminAddStockCodes = async function () {
-    const productId = document.getElementById('stockProductSelect').value;
-    const codes = document.getElementById('stockCodesInput').value
-      .split('\n').map((s) => s.trim()).filter(Boolean);
-    if (!productId || !codes.length) {
-      showToast('Escolha o produto e cole pelo menos um código.', 'info');
-      return;
-    }
-    const { error } = await supabaseClient
-      .from('delivery_stock')
-      .insert(codes.map((content) => ({ product_id: productId, content })));
-    if (error) { showToast('Erro ao salvar códigos. Confira se você é admin.', 'error'); return; }
-    document.getElementById('stockCodesInput').value = '';
-    showToast(`${codes.length} código(s) adicionado(s) ao estoque.`, 'success');
-    updateStockCount();
   };
 
   window.adminRetrySmm = async function (orderItemId, uncertain) {

@@ -45,7 +45,7 @@ test("migration reaproveita products/store_settings e protege estoque/policies",
   const sql = read("supabase/migrations/20261218000000_loja_completa.sql");
   assert.ok(sql.includes("add column if not exists delivery_type"));
   assert.ok(sql.includes("delivery_stock_admin"));
-  assert.ok(sql.includes("for update skip locked"));
+  assert.ok(sql.includes("stock = stock - v_item.quantity"));
   assert.ok(sql.includes("already_fulfilled"));
   assert.ok(sql.includes("revoke all on function public.fulfill_paid_order"));
   assert.ok(sql.includes('drop policy if exists "Escrita admin products"'));
@@ -70,7 +70,8 @@ test("grants mínimos nas tabelas novas (admin não depende de default privilege
   ]) {
     const sql = read(f);
     assert.ok(sql.includes("grant select on public.profiles to authenticated"), f);
-    assert.ok(sql.includes("grant select on public.products, public.store_settings to anon, authenticated"), f);
+    assert.ok(sql.includes("revoke select on public.products from anon, authenticated"), f);
+    assert.ok(sql.includes("grant select on public.store_settings to anon, authenticated"), f);
     assert.ok(sql.includes("grant insert, update, delete on public.products, public.store_settings to authenticated"), f);
     assert.ok(sql.includes("grant select, update on public.orders, public.order_items to authenticated"), f);
     assert.ok(sql.includes("grant select, insert on public.deliveries to authenticated"), f);
@@ -83,4 +84,52 @@ test("grants mínimos nas tabelas novas (admin não depende de default privilege
   }
   const js = read("assets/loja.js");
   assert.ok(js.includes("console.error('[loja] falha ao verificar perfil admin:'"));
+});
+
+test("entrega automática por mensagem: campo, view sem vazar, fulfilment e checkout", () => {
+  const files = [
+    "supabase/migrations/20261218000000_loja_completa.sql",
+    "supabase/migrations/20261218010000_smm_api.sql",
+    "supabase/migrations/20261218020000_entrega_mensagem.sql",
+  ];
+  for (const f of files) {
+    const sql = read(f);
+    assert.ok(sql.includes("add column if not exists delivery_message"), f);
+    // View pública: só has_delivery_message + available_stock pelo estoque
+    // do produto com mensagem; nunca o texto nem contagem de códigos.
+    assert.ok(sql.includes("as has_delivery_message"), f);
+    assert.ok(sql.includes("then greatest(coalesce(p.stock, 0), 0)"), f);
+    assert.ok(!sql.includes("from public.delivery_stock s"), f);
+    assert.ok(!/select p\.\*/.test(sql), f);
+    // Select em products é por coluna, sem delivery_message.
+    const grantCols = /grant select \(([^)]+)\) on public\.products/.exec(sql);
+    assert.ok(grantCols && !grantCols[1].includes("delivery_message"), f);
+    // Fulfilment: mensagem snapshot, decremento atômico, sem mensagem ou
+    // sem estoque cai para fila manual; idempotência pelo status do pedido.
+    assert.ok(sql.includes("trim(v_product.delivery_message)"), f);
+    assert.ok(sql.includes("stock = stock - v_item.quantity"), f);
+    assert.ok(sql.includes("coalesce(v_product.stock, 0) >= v_item.quantity"), f);
+    assert.ok(sql.includes("delivery_status = 'out_of_stock'"), f);
+    assert.ok(sql.includes("already_fulfilled"), f);
+    assert.ok(sql.includes("admin_get_delivery_message"), f);
+    // Códigos antigos não são apagados.
+    assert.ok(!/drop table[^;]*delivery_stock/i.test(sql), f);
+    assert.ok(!/delete from public\.delivery_stock/i.test(sql), f);
+  }
+  const checkout = read("api/checkout.js");
+  assert.ok(checkout.includes("delivery_message_missing"));
+  assert.ok(checkout.includes("Number(p.stock || 0) < wanted.get(p.id).qty"));
+  assert.ok(!checkout.includes("delivery_stock"));
+  const html = read("index.html");
+  assert.ok(html.includes('id="prodDeliveryMessage"'));
+  assert.ok(html.includes("Mensagem de entrega automática (como resgatar)"));
+  assert.ok(html.includes("admin_get_delivery_message"));
+  assert.ok(html.includes("hasDeliveryMessage"));
+  assert.ok(!html.includes("código do estoque"));
+  const loja = read("assets/loja.js");
+  assert.ok(!loja.includes("Estoque de códigos"));
+  assert.ok(!loja.includes("adminAddStockCodes"));
+  assert.ok(!loja.includes("stockCodesInput"));
+  assert.ok(loja.includes("Entrega automática por mensagem"));
+  assert.ok(loja.includes("delivery_message_missing"));
 });

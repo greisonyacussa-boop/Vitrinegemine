@@ -1,7 +1,7 @@
 -- Loja completa sobre o Supabase que a Vitrinegemine já usa.
 -- Reaproveita public.products e public.store_settings existentes (catálogo e
--- configurações atuais são preservados) e adiciona contas, pedidos, estoque
--- de códigos e entrega automática/manual. Rode uma vez no SQL Editor.
+-- configurações atuais são preservados) e adiciona contas, pedidos e
+-- entrega automática por mensagem/manual. Rode uma vez no SQL Editor.
 -- Seguro rodar de novo: tudo é "if not exists" / "add column if not exists".
 
 create extension if not exists pgcrypto;
@@ -30,10 +30,12 @@ create table if not exists public.store_settings (
 );
 
 -- Entrega por produto: 'manual' (pendente até o admin enviar) ou
--- 'auto' (código do estoque entregue na plataforma após pagamento aprovado).
+-- 'auto' (mensagem de resgate escrita pelo admin, entregue na plataforma
+-- após pagamento aprovado; disponibilidade = estoque do produto).
 -- Todos os produtos atuais começam como manual.
 alter table public.products
-  add column if not exists delivery_type text not null default 'manual';
+  add column if not exists delivery_type text not null default 'manual',
+  add column if not exists delivery_message text;
 do $$
 begin
   if not exists (
@@ -78,8 +80,9 @@ create table if not exists public.order_items (
   created_at timestamptz not null default now()
 );
 
--- Códigos da entrega automática. Cliente nunca lê esta tabela (RLS abaixo);
--- o código só chega ao comprador copiado em public.deliveries após o pagamento.
+-- LEGADO: códigos da antiga entrega automática por estoque de códigos.
+-- O fluxo atual é por mensagem (products.delivery_message); esta tabela é
+-- mantida sem apagar dados antigos e não é mais usada na entrega.
 create table if not exists public.delivery_stock (
   id uuid primary key default gen_random_uuid(),
   product_id text not null references public.products (id) on delete cascade,
@@ -204,7 +207,11 @@ create policy deliveries_admin_write on public.deliveries for insert
 revoke all on public.profiles, public.orders, public.order_items,
   public.deliveries, public.delivery_stock, public.webhook_events from anon;
 grant select on public.profiles to authenticated;
-grant select on public.products, public.store_settings to anon, authenticated;
+-- products: select por coluna SEM delivery_message, para a mensagem de
+-- resgate nunca vazar para visitante/cliente (admin lê via RPC abaixo).
+revoke select on public.products from anon, authenticated;
+grant select (id, name, category, description, base_price, price, stock, badge, icon, image, active, created_at, delivery_type) on public.products to anon, authenticated;
+grant select on public.store_settings to anon, authenticated;
 grant insert, update, delete on public.products, public.store_settings to authenticated;
 grant select, update on public.orders, public.order_items to authenticated;
 grant select, insert on public.deliveries to authenticated;
@@ -214,23 +221,28 @@ revoke all on public.webhook_events from authenticated;
 -- Policies públicas chamam is_admin(): anon/authenticated precisam executar.
 grant execute on function public.is_admin() to anon, authenticated;
 
--- Catálogo público com contagem de códigos disponíveis (só a contagem).
+-- Catálogo público SEM delivery_message: expõe só has_delivery_message e
+-- available_stock (estoque do produto auto com mensagem; sem mensagem, 0).
 -- DROP + CREATE (não CREATE OR REPLACE): se a tabela products ganhar
 -- colunas depois (ex.: migration SMM), "p.*" muda de forma e o REPLACE
 -- falha com 42P16 ao deslocar available_stock. Recriar é seguro: nenhum
 -- objeto do banco depende da view (só o frontend lê) e o grant volta abaixo.
 drop view if exists public.public_catalog;
 create view public.public_catalog as
-select p.*,
-  (select count(*) from public.delivery_stock s
-    where s.product_id = p.id and s.status = 'available') as available_stock
+select p.id, p.name, p.category, p.description, p.base_price, p.price, p.stock, p.badge, p.icon, p.image, p.active, p.created_at, p.delivery_type,
+  (p.delivery_message is not null and length(trim(p.delivery_message)) > 0)
+    as has_delivery_message,
+  case
+    when p.delivery_type = 'auto'
+     and p.delivery_message is not null
+     and length(trim(p.delivery_message)) > 0
+    then greatest(coalesce(p.stock, 0), 0)
+    else 0
+  end as available_stock
 from public.products p
 where p.active;
--- security_invoker=false: a contagem de códigos roda como dono da view
--- (postgres), não como visitante. Com security_invoker (padrão Supabase),
--- anon/authenticated não leem delivery_stock e available_stock volta 0,
--- mostrando "Esgotado" mesmo com códigos disponíveis. A view expõe só a
--- contagem, nunca o conteúdo dos códigos.
+-- security_invoker=false mantido (regressão anterior do estoque zerado);
+-- a view nunca expõe o texto da mensagem, só se ela existe e o estoque.
 alter view public.public_catalog set (security_invoker = false);
 grant select on public.public_catalog to anon, authenticated;
 
@@ -241,8 +253,7 @@ returns text language plpgsql security definer set search_path = public as $$
 declare
   v_order public.orders%rowtype;
   v_item public.order_items%rowtype;
-  v_code public.delivery_stock%rowtype;
-  v_got integer;
+  v_product public.products%rowtype;
   v_pending integer;
 begin
   select * into v_order from public.orders where id = p_order_id for update;
@@ -261,25 +272,23 @@ begin
     if v_item.delivery_type = 'manual' then
       update public.order_items set delivery_status = 'manual_pending' where id = v_item.id;
     else
-      v_got := 0;
-      for v_code in
-        select * from public.delivery_stock
-         where product_id = v_item.product_id and status = 'available'
-         order by created_at
-         limit v_item.quantity
-         for update skip locked
-      loop
-        update public.delivery_stock
-           set status = 'delivered', order_item_id = v_item.id, delivered_at = now()
-         where id = v_code.id;
+      -- Automática por mensagem: uma única mensagem de resgate do produto,
+      -- entregue a cada comprador; disponibilidade é o estoque do produto.
+      select * into v_product from public.products
+       where id = v_item.product_id for update;
+      if found
+         and v_product.delivery_message is not null
+         and length(trim(v_product.delivery_message)) > 0
+         and coalesce(v_product.stock, 0) >= v_item.quantity then
+        update public.products
+           set stock = stock - v_item.quantity
+         where id = v_product.id;
         insert into public.deliveries (order_item_id, content)
-        values (v_item.id, v_code.content);
-        v_got := v_got + 1;
-      end loop;
-      if v_got >= v_item.quantity then
+        values (v_item.id, trim(v_product.delivery_message));
         update public.order_items set delivery_status = 'delivered' where id = v_item.id;
       else
-        -- Pagou mas o estoque acabou: cai para a fila manual, sem repetir código.
+        -- Sem mensagem ou estoque acabou: cai para a fila manual,
+        -- sem perder a venda e sem decrementar estoque.
         update public.order_items set delivery_status = 'out_of_stock' where id = v_item.id;
       end if;
     end if;
@@ -318,3 +327,15 @@ begin
 end $$;
 revoke all on function public.admin_send_manual_delivery(uuid, text) from public, anon;
 grant execute on function public.admin_send_manual_delivery(uuid, text) to authenticated;
+
+-- Admin lê a mensagem de resgate para editar o produto. Cliente/visitante
+-- não têm select na coluna delivery_message (grant por coluna acima) e a
+-- view pública expõe só has_delivery_message, nunca o texto.
+create or replace function public.admin_get_delivery_message(p_product_id text)
+returns text language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then return null; end if;
+  return (select delivery_message from public.products where id = p_product_id);
+end $$;
+revoke all on function public.admin_get_delivery_message(text) from public, anon;
+grant execute on function public.admin_get_delivery_message(text) to authenticated;

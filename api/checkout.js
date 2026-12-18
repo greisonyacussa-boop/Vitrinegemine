@@ -28,7 +28,7 @@ module.exports = async (req, res) => {
   try {
     const ids = [...wanted.keys()].join(",");
     const products = await db(
-      `products?id=in.(${ids})&active=eq.true&select=id,name,price,delivery_type,smm_provider_url,smm_service_id,smm_quantity,smm_min_quantity,smm_max_quantity`
+      `products?id=in.(${ids})&active=eq.true&select=id,name,price,stock,delivery_type,delivery_message,smm_provider_url,smm_service_id,smm_quantity,smm_min_quantity,smm_max_quantity`
     );
     if (products.length !== wanted.size) {
       return send(res, 409, { error: "product_unavailable" });
@@ -53,14 +53,15 @@ module.exports = async (req, res) => {
       p.delivery_target = target;
     }
 
-    // Automatic-delivery products need enough codes in stock before selling.
+    // Automatic delivery is one redemption message per product: it needs
+    // the message configured and enough product stock before selling.
+    // The final race is resolved atomically in fulfill_paid_order.
     for (const p of products) {
       if (p.delivery_type !== "auto") continue;
-      const stock = await db(
-        `delivery_stock?product_id=eq.${encodeURIComponent(p.id)}&status=eq.available&select=id`,
-        { prefer: "count=exact" }
-      );
-      if (!Array.isArray(stock) || stock.length < wanted.get(p.id).qty) {
+      if (!String(p.delivery_message || "").trim()) {
+        return send(res, 409, { error: "delivery_message_missing", product: p.name });
+      }
+      if (Number(p.stock || 0) < wanted.get(p.id).qty) {
         return send(res, 409, { error: "out_of_stock", product: p.name });
       }
     }
