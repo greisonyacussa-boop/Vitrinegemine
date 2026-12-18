@@ -115,6 +115,16 @@
 
         <!-- Ações do Cabeçalho -->
         <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Conta do cliente / Meus pedidos -->
+          <button
+            onclick="openAccount()"
+            class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-medium text-gray-300 hover:text-white transition"
+            title="Minha conta e meus pedidos"
+          >
+            <i class="fa-solid fa-user text-cyan-300"></i>
+            <span class="hidden sm:inline">Entrar</span>
+          </button>
+
           <!-- Botão Discreto Painel Admin -->
           <button
             onclick="openAdminAuth()"
@@ -168,7 +178,7 @@
           Acesso Premium a <span class="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-400 bg-clip-text text-transparent">Ferramentas & Licenças Digitais</span>
         </h1>
         <p id="heroSubtitle" class="mt-3.5 text-gray-300 text-sm sm:text-base leading-relaxed max-w-2xl">
-          Entrega rápida direto no seu WhatsApp, garantia total durante todo o período contratado e suporte humanizado para ativar seus acessos sem complicação.
+          Entrega direto na plataforma, garantia total durante todo o período contratado e suporte humanizado para ativar seus acessos sem complicação.
         </p>
 
         <!-- Selos de Confiança -->
@@ -376,35 +386,9 @@
 
     <!-- Rodapé do Carrinho -->
     <div class="p-5 border-t border-white/10 bg-[#0d0d16] space-y-3.5">
-      <!-- Dados opcionais do cliente e forma de pagamento -->
-      <div id="cartCustomerFields" class="space-y-2.5 pb-2 border-b border-white/10">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <input
-            type="text"
-            id="cartCustomerName"
-            placeholder="Seu nome (opcional)"
-            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-violet-500"
-          />
-          <input
-            type="text"
-            id="cartCustomerContact"
-            placeholder="WhatsApp ou E-mail p/ entrega"
-            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-violet-500"
-          />
-        </div>
-        <div>
-          <label for="cartPaymentMethod" class="block text-[11px] font-semibold text-gray-400 mb-1">Forma de Pagamento</label>
-          <select
-            id="cartPaymentMethod"
-            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"
-          >
-            <option value="Pix (Aprovação Imediata)">Pix (Aprovação Imediata)</option>
-            <option value="Cartão de Crédito">Cartão de Crédito</option>
-            <option value="Cartão de Débito">Cartão de Débito</option>
-            <option value="Transferência Bancária">Transferência Bancária</option>
-          </select>
-        </div>
-      </div>
+      <p id="storeConfigNotice" class="hidden text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
+        Pagamento online em configuração. O catálogo está visível; para suporte, chame no WhatsApp.
+      </p>
 
       <div class="space-y-1.5 text-sm">
         <div class="flex justify-between text-gray-400">
@@ -418,12 +402,20 @@
       </div>
 
       <button
-        id="checkoutWhatsAppBtn"
-        onclick="checkoutWhatsApp()"
+        id="checkoutOnlineBtn"
+        onclick="checkoutOnline()"
         class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-600/25 transition active:scale-[0.98]"
       >
-        <i class="fa-brands fa-whatsapp text-lg"></i>
-        <span>Finalizar Pedido via WhatsApp</span>
+        <i class="fa-solid fa-lock text-base"></i>
+        <span>Pagar online</span>
+      </button>
+
+      <button
+        onclick="openSupportWhatsApp()"
+        class="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 font-semibold text-xs flex items-center justify-center gap-2 transition"
+      >
+        <i class="fa-brands fa-whatsapp text-base text-emerald-400"></i>
+        <span>Suporte no WhatsApp</span>
       </button>
 
       <button
@@ -668,7 +660,7 @@
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-gray-300 mb-1.5">WhatsApp para Pedidos (com DDI + DDD)</label>
+              <label class="block text-xs font-semibold text-gray-300 mb-1.5">WhatsApp de Suporte (com DDI + DDD)</label>
               <input type="text" id="setWhatsapp" required placeholder="5521996946520" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
               <p class="text-[11px] text-gray-400 mt-1">Apenas números. Ex: 5521996946520</p>
             </div>
@@ -678,10 +670,6 @@
               <textarea id="setHeroSubtitle" rows="3" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500"></textarea>
             </div>
 
-            <div>
-              <label class="block text-xs font-semibold text-gray-300 mb-1.5">Nova Senha do Admin (Modo Local)</label>
-              <input type="password" id="setAdminPassword" placeholder="Deixe em branco para manter a atual" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
-            </div>
 
             <button type="submit" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm transition shadow-lg shadow-violet-600/25">
               Salvar Configurações
@@ -823,6 +811,10 @@
 
           <div>
             <label class="block text-xs font-semibold text-gray-300 mb-1.5">Status na Vitrine</label>
+            <select id="prodDeliveryType" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
+              <option value="manual">Entrega manual (pendente até eu enviar)</option>
+              <option value="auto">Entrega automática (código do estoque)</option>
+            </select>
             <select id="prodActive" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
               <option value="true">Ativo (Visível)</option>
               <option value="false">Oculto</option>
@@ -894,21 +886,39 @@
     // =========================================================================
     // 0. CONFIGURAÇÃO DO SUPABASE (MODO NUVEM vs MODO LOCAL)
     // =========================================================================
-    const SUPABASE_URL = 'https://qcakiyziqwdixopycqze.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjYWtpeXppcXdkaXhvcHljcXplIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY3MDI2MTEsImV4cCI6MjExMjI3ODYxMX0.swv9wcI_Syhpc6L6kSuvGak3vJ31OLltS0jk-T4uJlw';
+    // URL e anon key vêm de /api/config (variáveis da Vercel).
+    // Nenhuma chave fica escrita neste arquivo.
+    let SUPABASE_URL = '';
+    let SUPABASE_ANON_KEY = '';
+    let isCloudMode = false;
+    let supabaseClient = null;
+    let storeConfigured = false;
+    let supportWhatsapp = '5521996946520';
 
-    const isCloudMode =
-      typeof SUPABASE_URL === 'string' &&
-      SUPABASE_URL.startsWith('https://') &&
-      !SUPABASE_URL.includes('COLE_SUA_URL') &&
-      typeof SUPABASE_ANON_KEY === 'string' &&
-      SUPABASE_ANON_KEY.length > 20 &&
-      !SUPABASE_ANON_KEY.includes('COLE_SUA_ANON_KEY') &&
-      typeof window.supabase !== 'undefined';
-
-    const supabaseClient = isCloudMode
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-      : null;
+    async function initStoreConfig() {
+      try {
+        const res = await fetch('/api/config');
+        if (!res.ok) return;
+        const cfg = await res.json();
+        SUPABASE_URL = cfg.supabaseUrl || '';
+        SUPABASE_ANON_KEY = cfg.supabaseAnonKey || '';
+        storeConfigured = Boolean(cfg.configured);
+        if (cfg.supportWhatsapp) supportWhatsapp = String(cfg.supportWhatsapp).replace(/\D/g, '');
+        isCloudMode = Boolean(
+          SUPABASE_URL.startsWith('https://') &&
+          SUPABASE_ANON_KEY.length > 20 &&
+          typeof window.supabase !== 'undefined'
+        );
+        supabaseClient = isCloudMode
+          ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+          : null;
+      } catch (e) {
+        // Sem /api/config (ex.: abrindo o arquivo local), a vitrine abre
+        // em modo configuração com o catálogo padrão.
+      }
+      const notice = document.getElementById('storeConfigNotice');
+      if (notice && !storeConfigured) notice.classList.remove('hidden');
+    }
 
     // =========================================================================
     // 1. DADOS PADRÃO E CHAVES DE ARMAZENAMENTO (V2)
@@ -935,8 +945,7 @@
       brandName: 'UltraView',
       whatsapp: '5521996946520',
       heroSubtitle:
-        'Entrega rápida direto no seu WhatsApp, garantia total durante todo o período contratado e suporte humanizado para ativar seus acessos sem complicação.',
-      adminPassword: '7731',
+        'Compra online com entrega direto na plataforma, garantia total durante todo o período contratado e suporte humanizado para ativar seus acessos sem complicação.',
     };
 
     // Catálogo inicial completo da UltraView
@@ -2349,6 +2358,11 @@
         icon: row.icon || 'fa-bolt',
         image: img,
         active: row.active !== false,
+        deliveryType: row.delivery_type === 'auto' ? 'auto' : 'manual',
+        availableStock:
+          row.available_stock === undefined || row.available_stock === null
+            ? null
+            : Number(row.available_stock),
       };
     }
 
@@ -2365,6 +2379,7 @@
         icon: p.icon || 'fa-bolt',
         image: p.image || '',
         active: Boolean(p.active),
+        delivery_type: p.deliveryType === 'auto' ? 'auto' : 'manual',
       };
     }
 
@@ -2375,6 +2390,12 @@
         whatsapp: row.whatsapp || DEFAULT_SETTINGS.whatsapp,
         heroSubtitle: row.hero_subtitle || DEFAULT_SETTINGS.heroSubtitle,
       };
+    }
+
+    function effectiveStock(p) {
+      if (!p) return 0;
+      if (p.deliveryType === 'auto') return Number(p.availableStock || 0);
+      return Number(p.stock || 0);
     }
 
     async function loadState() {
@@ -2388,15 +2409,20 @@
 
       if (isCloudMode && supabaseClient) {
         try {
-          // Verifica sessão ativa do admin
-          const { data: sessionData } = await supabaseClient.auth.getSession();
-          isAdminAuthenticated = Boolean(sessionData?.session);
+          // Admin de verdade: perfil com is_admin (cliente logado não é admin)
+          if (typeof refreshAdminFlag === 'function') await refreshAdminFlag();
 
-          // Busca produtos no Supabase
-          const { data: dbProducts, error: prodErr } = await supabaseClient
-            .from('products')
-            .select('*')
-            .order('created_at', { ascending: false });
+          // Busca produtos no Supabase (view com contagem de códigos;
+          // se a migration da loja ainda não rodou, cai para a tabela)
+          let { data: dbProducts, error: prodErr } = await supabaseClient
+            .from('public_catalog')
+            .select('*');
+          if (prodErr) {
+            ({ data: dbProducts, error: prodErr } = await supabaseClient
+              .from('products')
+              .select('*')
+              .order('created_at', { ascending: false }));
+          }
 
           if (!prodErr && Array.isArray(dbProducts) && dbProducts.length > 0) {
             const mappedDb = dbProducts.map(mapProductFromDB);
@@ -2649,7 +2675,7 @@
       emptyState.classList.add('hidden');
       grid.innerHTML = filtered
         .map((p) => {
-          const isOut = p.stock <= 0;
+          const isOut = effectiveStock(p) <= 0;
           const grad = getCategoryGradient(p.category);
           const fallbackUrl = `https://placehold.co/600x360/13131f/7c3aed?text=${encodeURIComponent(p.name)}`;
           const iconClass = (p.icon || 'fa-bolt').includes(' ') ? p.icon : `fa-solid ${p.icon || 'fa-bolt'}`;
@@ -2682,7 +2708,7 @@
                   <!-- Badge de Estoque Sobreposto na Base da Foto -->
                   <div class="absolute bottom-2.5 left-2.5">
                     <div class="backdrop-blur-md rounded-lg bg-black/55">
-                      ${getStockBadgeHTML(p.stock)}
+                      ${getStockBadgeHTML(effectiveStock(p))}
                     </div>
                   </div>
                 </div>
@@ -2725,7 +2751,7 @@
     }
 
     // =========================================================================
-    // 6. CARRINHO E CHECKOUT WHATSAPP
+    // 6. CARRINHO E CHECKOUT ONLINE
     // =========================================================================
     function toggleCart(open) {
       const overlay = document.getElementById('cartOverlay');
@@ -2742,15 +2768,15 @@
 
     function addToCart(productId) {
       const product = products.find((p) => p.id === productId);
-      if (!product || product.stock <= 0) {
+      if (!product || effectiveStock(product) <= 0) {
         showToast('Este produto está esgotado.', 'error');
         return;
       }
 
       const existing = cart.find((item) => item.productId === productId);
       if (existing) {
-        if (existing.qty >= product.stock) {
-          showToast(`Limite de estoque atingido (${product.stock} un.).`, 'info');
+        if (existing.qty >= effectiveStock(product)) {
+          showToast(`Limite de estoque atingido (${effectiveStock(product)} un.).`, 'info');
           return;
         }
         existing.qty += 1;
@@ -2771,8 +2797,8 @@
       const nextQty = item.qty + delta;
       if (nextQty <= 0) {
         cart = cart.filter((i) => i.productId !== productId);
-      } else if (nextQty > product.stock) {
-        showToast(`Estoque máximo disponível: ${product.stock} unidade(s).`, 'info');
+      } else if (nextQty > effectiveStock(product)) {
+        showToast(`Estoque máximo disponível: ${effectiveStock(product)} unidade(s).`, 'info');
         return;
       } else {
         item.qty = nextQty;
@@ -2801,9 +2827,9 @@
     function updateCartBadge() {
       // Limpa itens inválidos ou sem estoque
       cart = cart.filter((item) => {
-        const p = products.find((prod) => prod.id === item.productId && prod.active && prod.stock > 0);
+        const p = products.find((prod) => prod.id === item.productId && prod.active && effectiveStock(prod) > 0);
         if (!p) return false;
-        if (item.qty > p.stock) item.qty = p.stock;
+        if (item.qty > effectiveStock(p)) item.qty = effectiveStock(p);
         return true;
       });
       saveCart();
@@ -2815,7 +2841,7 @@
 
     function renderCart() {
       const container = document.getElementById('cartItemsContainer');
-      const checkoutBtn = document.getElementById('checkoutWhatsAppBtn');
+      const checkoutBtn = document.getElementById('checkoutOnlineBtn');
       const clearBtn = document.getElementById('clearCartBtn');
 
       if (cart.length === 0) {
@@ -2825,7 +2851,7 @@
               <i class="fa-solid fa-cart-shopping text-2xl"></i>
             </div>
             <p class="text-sm font-semibold text-gray-300">Seu carrinho está vazio</p>
-            <p class="text-xs text-gray-500 mt-1">Adicione produtos da vitrine para finalizar pelo WhatsApp.</p>
+            <p class="text-xs text-gray-500 mt-1">Adicione produtos da vitrine e pague online.</p>
           </div>
         `;
         document.getElementById('cartSubtotal').textContent = formatBRL(0);
@@ -2853,7 +2879,7 @@
                 ${thumbHTML}
                 <div class="min-w-0 flex-1">
                   <h4 class="text-sm font-bold text-white truncate">${p.name}</h4>
-                  <p class="text-xs text-gray-400 mt-0.5">${formatBRL(p.price)} cada • Estoque: ${p.stock}</p>
+                  <p class="text-xs text-gray-400 mt-0.5">${formatBRL(p.price)} cada • ${p.deliveryType === 'auto' ? 'Entrega automática' : 'Entrega manual'}</p>
                   <p class="text-xs font-bold text-emerald-400 mt-0.5">${formatBRL(subtotal)}</p>
                 </div>
               </div>
@@ -2880,56 +2906,10 @@
       clearBtn.classList.remove('hidden');
     }
 
-    function checkoutWhatsApp() {
-      if (cart.length === 0) return;
-      const phone = (settings.whatsapp || '5521996946520').replace(/\D/g, '');
-      if (!phone) {
-        showToast('Número de WhatsApp não configurado no Painel Admin.', 'error');
-        return;
-      }
-
-      const customerName = (document.getElementById('cartCustomerName')?.value || '').trim();
-      const customerContact = (document.getElementById('cartCustomerContact')?.value || '').trim();
-      const paymentMethod = document.getElementById('cartPaymentMethod')?.value || 'Pix (Aprovação Imediata)';
-
-      const now = new Date();
-      const orderCode = `UV-${String(now.getTime()).slice(-5)}`;
-      const dateStr = now.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-
-      let total = 0;
-      const lines = [
-        `🛒 *NOVO PEDIDO — ${settings.brandName.toUpperCase()}*`,
-        `🧾 *Pedido:* #${orderCode} | 📅 ${dateStr}`,
-        '--------------------------------',
-      ];
-
-      if (customerName || customerContact) {
-        lines.push('👤 *Dados do Cliente:*');
-        if (customerName) lines.push(`• Nome: ${customerName}`);
-        if (customerContact) lines.push(`• Contato p/ entrega: ${customerContact}`);
-        lines.push('--------------------------------');
-      }
-
-      lines.push('📦 *Itens do Pedido:*');
-      cart.forEach((item) => {
-        const p = products.find((prod) => prod.id === item.productId);
-        if (p) {
-          const sub = p.price * item.qty;
-          total += sub;
-          lines.push(`• *${item.qty}x ${p.name}*`);
-          lines.push(`   Unitário: ${formatBRL(p.price)} | Subtotal: *${formatBRL(sub)}*`);
-        }
-      });
-
-      lines.push('--------------------------------');
-      lines.push(`💳 *Forma de Pagamento:* ${paymentMethod}`);
-      lines.push(`💰 *TOTAL DO PEDIDO: ${formatBRL(total)}*`);
-      lines.push('');
-      lines.push('Olá! Acabei de montar meu pedido na loja e aguardo as instruções para finalizar. ✅');
-
-      const url = `https://wa.me/${phone}?text=${encodeURIComponent(lines.join('\n'))}`;
-      window.open(url, '_blank');
-      showToast(`Pedido #${orderCode} enviado para o WhatsApp!`, 'success');
+    function openSupportWhatsApp() {
+      const phone = (settings.whatsapp || supportWhatsapp || '5521996946520').replace(/\D/g, '');
+      const msg = 'Olá! Preciso de suporte na loja UltraView.';
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
     // =========================================================================
@@ -2972,23 +2952,16 @@
       const emailInput = document.getElementById('adminEmailInput');
       const subtitle = document.getElementById('adminLoginSubtitle');
 
-      if (isCloudMode) {
-        emailGroup.classList.remove('hidden');
-        emailInput.required = true;
-        subtitle.textContent = 'Autenticação segura via Supabase Auth';
-      } else {
-        emailGroup.classList.add('hidden');
-        emailInput.required = false;
-        subtitle.textContent = 'Área restrita para gestão da loja';
-      }
+      emailGroup.classList.remove('hidden');
+      emailInput.required = true;
+      subtitle.textContent = isCloudMode
+        ? 'Autenticação segura via Supabase Auth'
+        : 'Loja em configuração: conecte o Supabase para acessar o Admin';
 
       document.getElementById('adminPasswordInput').value = '';
       document.getElementById('adminLoginError').classList.add('hidden');
       document.getElementById('adminLoginModal').classList.remove('hidden');
-      setTimeout(() => {
-        if (isCloudMode) emailInput.focus();
-        else document.getElementById('adminPasswordInput').focus();
-      }, 100);
+      setTimeout(() => emailInput.focus(), 100);
     }
 
     function closeAdminLogin() {
@@ -3002,40 +2975,36 @@
       const password = document.getElementById('adminPasswordInput').value;
       errEl.classList.add('hidden');
 
-      if (isCloudMode && supabaseClient) {
-        const email = document.getElementById('adminEmailInput').value.trim();
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Autenticando...';
-        try {
-          const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-          if (error) {
-            errEl.textContent = 'E-mail ou senha inválidos no Supabase.';
-            errEl.classList.remove('hidden');
-          } else {
-            isAdminAuthenticated = true;
-            closeAdminLogin();
-            openAdminPanel();
-            showToast('Conectado ao Painel Admin (Supabase)!', 'success');
-          }
-        } catch (err) {
-          errEl.textContent = 'Erro de conexão com o Supabase.';
-          errEl.classList.remove('hidden');
-        } finally {
-          submitBtn.disabled = false;
-          submitBtn.textContent = 'Entrar no Painel';
-        }
+      if (!isCloudMode || !supabaseClient) {
+        errEl.textContent = 'Loja em configuração: o Admin abre depois de conectar o Supabase.';
+        errEl.classList.remove('hidden');
         return;
       }
-
-      // Modo Local
-      if (password === settings.adminPassword) {
-        isAdminAuthenticated = true;
+      const email = document.getElementById('adminEmailInput').value.trim();
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Autenticando...';
+      try {
+        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) {
+          errEl.textContent = 'E-mail ou senha inválidos no Supabase.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        await refreshAdminFlag();
+        if (!isAdminAuthenticated) {
+          errEl.textContent = 'Esta conta não é admin. Promova o usuário no Supabase (profiles.is_admin).';
+          errEl.classList.remove('hidden');
+          return;
+        }
         closeAdminLogin();
         openAdminPanel();
-        showToast('Bem-vindo ao Painel Admin!', 'success');
-      } else {
-        errEl.textContent = 'Senha incorreta. Tente novamente.';
+        showToast('Conectado ao Painel Admin (Supabase)!', 'success');
+      } catch (err) {
+        errEl.textContent = 'Erro de conexão com o Supabase.';
         errEl.classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Entrar no Painel';
       }
     }
 
@@ -3053,6 +3022,7 @@
       document.body.style.overflow = 'hidden';
       updateCloudStatusUI();
       switchAdminTab('products');
+      if (typeof renderAdminOrders === 'function') renderAdminOrders();
       updateAdminStats();
       renderAdminProducts();
       populateSettingsForm();
@@ -3066,9 +3036,10 @@
     }
 
     function switchAdminTab(tabName) {
-      ['products', 'bulk', 'settings'].forEach((t) => {
+      ['products', 'bulk', 'settings', 'orders'].forEach((t) => {
         const panel = document.getElementById(`adminTab-${t}`);
         const btn = document.getElementById(`tabBtn-${t}`);
+        if (!panel || !btn) return;
         if (t === tabName) {
           panel.classList.remove('hidden');
           btn.className = 'admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-violet-600 text-white shadow-lg shadow-violet-600/25';
@@ -3078,6 +3049,8 @@
         }
       });
     }
+
+    // (aba Pedidos & Entregas é renderizada por assets/loja.js)
 
     function updateAdminStats() {
       const total = products.length;
@@ -3276,6 +3249,7 @@
         document.getElementById('prodStock').value = p.stock;
         document.getElementById('prodBadge').value = p.badge || '';
         document.getElementById('prodActive').value = p.active ? 'true' : 'false';
+        document.getElementById('prodDeliveryType').value = p.deliveryType === 'auto' ? 'auto' : 'manual';
         document.getElementById('prodImage').value = p.image || '';
         document.getElementById('prodIcon').value = p.icon || 'fa-bolt';
         updateImagePreview(p.image || '');
@@ -3290,6 +3264,7 @@
         document.getElementById('prodStock').value = 10;
         document.getElementById('prodBadge').value = '';
         document.getElementById('prodActive').value = 'true';
+        document.getElementById('prodDeliveryType').value = 'manual';
         document.getElementById('prodImage').value = '';
         document.getElementById('prodIcon').value = 'fa-bolt';
         updateImagePreview('');
@@ -3343,6 +3318,7 @@
         stock: Math.max(0, parseInt(document.getElementById('prodStock').value, 10) || 0),
         badge: document.getElementById('prodBadge').value.trim(),
         active: document.getElementById('prodActive').value === 'true',
+        deliveryType: document.getElementById('prodDeliveryType').value === 'auto' ? 'auto' : 'manual',
         image: document.getElementById('prodImage').value.trim(),
         icon: document.getElementById('prodIcon').value,
       };
@@ -3416,6 +3392,7 @@
           icon: 'fa-bolt',
           image: '',
           active: true,
+          deliveryType: 'manual',
         });
       });
 
@@ -3448,7 +3425,6 @@
       document.getElementById('setBrandName').value = settings.brandName;
       document.getElementById('setWhatsapp').value = settings.whatsapp;
       document.getElementById('setHeroSubtitle').value = settings.heroSubtitle;
-      document.getElementById('setAdminPassword').value = '';
     }
 
     async function saveSettings(e) {
@@ -3456,11 +3432,6 @@
       settings.brandName = document.getElementById('setBrandName').value.trim() || 'UltraView';
       settings.whatsapp = document.getElementById('setWhatsapp').value.replace(/\D/g, '');
       settings.heroSubtitle = document.getElementById('setHeroSubtitle').value.trim();
-
-      const newPass = document.getElementById('setAdminPassword').value.trim();
-      if (newPass) {
-        settings.adminPassword = newPass;
-      }
 
       if (isCloudMode && supabaseClient) {
         const { error } = await supabaseClient.from('store_settings').upsert({
@@ -3477,7 +3448,6 @@
 
       saveSettingsToStorage();
       applyBranding();
-      document.getElementById('setAdminPassword').value = '';
       showToast('Configurações salvas com sucesso!', 'success');
     }
 
@@ -3556,10 +3526,10 @@ drop policy if exists "Leitura publica settings" on public.store_settings;
 drop policy if exists "Escrita admin settings" on public.store_settings;
 
 create policy "Leitura publica products" on public.products for select using (true);
-create policy "Escrita admin products" on public.products for all to authenticated using (true) with check (true);
+-- escrita de produtos/configurações: só admin (ver migration da loja completa)
 
 create policy "Leitura publica settings" on public.store_settings for select using (true);
-create policy "Escrita admin settings" on public.store_settings for all to authenticated using (true) with check (true);`;
+-- (policies completas em supabase/migrations/20261218000000_loja_completa.sql)`;
 
       const temp = document.createElement('textarea');
       temp.value = sql;
@@ -3635,6 +3605,7 @@ create policy "Escrita admin settings" on public.store_settings for all to authe
     // 12. INICIALIZAÇÃO
     // =========================================================================
     window.addEventListener('DOMContentLoaded', async () => {
+      await initStoreConfig();
       await loadState();
       applyBranding();
       renderCategoryTabs();
@@ -3642,5 +3613,6 @@ create policy "Escrita admin settings" on public.store_settings for all to authe
       updateCartBadge();
     });
   </script>
+  <script src="assets/loja.js"></script>
 </body>
 </html>
