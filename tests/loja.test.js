@@ -67,6 +67,7 @@ test("grants mínimos nas tabelas novas (admin não depende de default privilege
   for (const f of [
     "supabase/migrations/20261218000000_loja_completa.sql",
     "supabase/migrations/20261218010000_smm_api.sql",
+    "supabase/migrations/20261218020000_entrega_mensagem.sql",
   ]) {
     const sql = read(f);
     assert.ok(sql.includes("grant select on public.profiles to authenticated"), f);
@@ -78,6 +79,22 @@ test("grants mínimos nas tabelas novas (admin não depende de default privilege
     assert.ok(sql.includes("grant select, insert, update, delete on public.delivery_stock to authenticated"), f);
     assert.ok(sql.includes("grant execute on function public.is_admin() to anon, authenticated"), f);
     assert.ok(sql.includes("grant execute on function public.admin_send_manual_delivery(uuid, text) to authenticated"), f);
+    // Regressão checkout 403/42501 em load_products: o servidor usa
+    // service_role e lê products.delivery_message; sem grant explícito a
+    // consulta depende dos default privileges e pode ser negada.
+    assert.ok(sql.includes(
+      "grant all on public.profiles, public.products, public.store_settings,\n" +
+      "  public.orders, public.order_items, public.deliveries,\n" +
+      "  public.delivery_stock, public.webhook_events to service_role;"
+    ), f);
+    assert.ok(sql.includes(
+      "grant execute on function public.fulfill_paid_order(uuid, text) to service_role;"
+    ), f);
+    // O grant amplo é só do servidor: delivery_message continua fora do
+    // select por coluna de anon/authenticated.
+    const grantCols = /grant select \(([^)]+)\) on public\.products/.exec(sql);
+    assert.ok(grantCols && !grantCols[1].includes("delivery_message"), f);
+    assert.ok(!/grant all on public\.products[^;]*to (anon|authenticated)/.test(sql), f);
     // Nada público em estoque/webhook: sem grant para anon nessas tabelas.
     assert.ok(!/grant [^;]*on public\.(delivery_stock|webhook_events)[^;]*to anon/.test(sql), f);
     assert.ok(!/grant [^;]*on public\.webhook_events[^;]*to authenticated/.test(sql), f);

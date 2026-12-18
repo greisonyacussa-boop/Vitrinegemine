@@ -33,6 +33,13 @@ grant select, insert on public.deliveries to authenticated;
 grant select, insert, update, delete on public.delivery_stock to authenticated;
 -- webhook_events: nenhum grant para anon/authenticated (só service role).
 revoke all on public.webhook_events from authenticated;
+-- Servidor (checkout/webhook/SMM) usa service_role e precisa ler inclusive
+-- products.delivery_message. Grant explícito: não depender de default
+-- privileges do projeto. Isto NÃO libera delivery_message para
+-- anon/authenticated, cujo select em products continua por coluna acima.
+grant all on public.profiles, public.products, public.store_settings,
+  public.orders, public.order_items, public.deliveries,
+  public.delivery_stock, public.webhook_events to service_role;
 -- Policies públicas chamam is_admin(): anon/authenticated precisam executar.
 grant execute on function public.is_admin() to anon, authenticated;
 
@@ -124,6 +131,7 @@ begin
   return 'fulfilled';
 end $$;
 revoke all on function public.fulfill_paid_order(uuid, text) from public, anon, authenticated;
+grant execute on function public.fulfill_paid_order(uuid, text) to service_role;
 
 -- Entrega manual do admin também fecha pedido com itens SMM concluídos.
 create or replace function public.admin_send_manual_delivery(p_order_item_id uuid, p_content text)
