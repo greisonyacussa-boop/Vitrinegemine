@@ -215,4 +215,8 @@ test("migration SMM idempotente estende produto/item e fulfilment", () => {
   const createAt = sql.indexOf("create view public.public_catalog");
   const grantAt = sql.indexOf("grant select on public.public_catalog to anon, authenticated");
   assert.ok(dropAt >= 0 && createAt > dropAt && grantAt > createAt);
+  // Regressão estoque zerado: sem security_invoker=false a contagem roda
+  // como visitante, que não lê delivery_stock, e available_stock volta 0.
+  const invokerAt = sql.indexOf("alter view public.public_catalog set (security_invoker = false)");
+  assert.ok(invokerAt > createAt && invokerAt < grantAt);
 });
