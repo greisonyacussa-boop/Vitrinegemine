@@ -226,6 +226,12 @@ select p.*,
     where s.product_id = p.id and s.status = 'available') as available_stock
 from public.products p
 where p.active;
+-- security_invoker=false: a contagem de códigos roda como dono da view
+-- (postgres), não como visitante. Com security_invoker (padrão Supabase),
+-- anon/authenticated não leem delivery_stock e available_stock volta 0,
+-- mostrando "Esgotado" mesmo com códigos disponíveis. A view expõe só a
+-- contagem, nunca o conteúdo dos códigos.
+alter view public.public_catalog set (security_invoker = false);
 grant select on public.public_catalog to anon, authenticated;
 
 -- Entrega atômica e idempotente após pagamento aprovado.

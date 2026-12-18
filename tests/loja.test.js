@@ -57,6 +57,10 @@ test("migration reaproveita products/store_settings e protege estoque/policies",
   const createAt = sql.indexOf("create view public.public_catalog");
   const grantAt = sql.indexOf("grant select on public.public_catalog to anon, authenticated");
   assert.ok(dropAt >= 0 && createAt > dropAt && grantAt > createAt);
+  // Regressão estoque zerado: sem security_invoker=false a contagem roda
+  // como visitante, que não lê delivery_stock, e available_stock volta 0.
+  const invokerAt = sql.indexOf("alter view public.public_catalog set (security_invoker = false)");
+  assert.ok(invokerAt > createAt && invokerAt < grantAt);
 });
 
 test("grants mínimos nas tabelas novas (admin não depende de default privileges)", () => {
