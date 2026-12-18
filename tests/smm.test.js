@@ -208,4 +208,11 @@ test("migration SMM idempotente estende produto/item e fulfilment", () => {
   assert.ok(sql.includes("'auto', 'manual', 'api'"));
   assert.ok(sql.includes("provider_pending"));
   assert.ok(sql.includes("provider_uncertain"));
+  // Regressão 42P16: colunas smm_* entram no "p.*" antes de available_stock,
+  // então a view precisa ser dropada e recriada, nunca CREATE OR REPLACE.
+  assert.ok(!sql.includes("create or replace view public.public_catalog"));
+  const dropAt = sql.indexOf("drop view if exists public.public_catalog");
+  const createAt = sql.indexOf("create view public.public_catalog");
+  const grantAt = sql.indexOf("grant select on public.public_catalog to anon, authenticated");
+  assert.ok(dropAt >= 0 && createAt > dropAt && grantAt > createAt);
 });

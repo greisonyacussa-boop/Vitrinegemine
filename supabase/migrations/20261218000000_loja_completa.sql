@@ -198,7 +198,12 @@ create policy deliveries_admin_write on public.deliveries for insert
   with check (public.is_admin());
 
 -- Catálogo público com contagem de códigos disponíveis (só a contagem).
-create or replace view public.public_catalog as
+-- DROP + CREATE (não CREATE OR REPLACE): se a tabela products ganhar
+-- colunas depois (ex.: migration SMM), "p.*" muda de forma e o REPLACE
+-- falha com 42P16 ao deslocar available_stock. Recriar é seguro: nenhum
+-- objeto do banco depende da view (só o frontend lê) e o grant volta abaixo.
+drop view if exists public.public_catalog;
+create view public.public_catalog as
 select p.*,
   (select count(*) from public.delivery_stock s
     where s.product_id = p.id and s.status = 'available') as available_stock

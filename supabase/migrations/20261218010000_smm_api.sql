@@ -51,7 +51,13 @@ create index if not exists order_items_provider_status_idx
 
 -- Catálogo público passa a expor os campos SMM do produto (sem segredo:
 -- a chave nunca sai do servidor).
-create or replace view public.public_catalog as
+-- DROP + CREATE (não CREATE OR REPLACE): "p.*" passa a incluir as colunas
+-- smm_* ANTES de available_stock, e o Postgres não aceita deslocar/
+-- renomear coluna existente da view via REPLACE (erro 42P16). Recriar a
+-- view é seguro: nenhum objeto do banco depende dela (só o frontend lê)
+-- e o grant é reaplicado logo abaixo.
+drop view if exists public.public_catalog;
+create view public.public_catalog as
 select p.*,
   (select count(*) from public.delivery_stock s
     where s.product_id = p.id and s.status = 'available') as available_stock
