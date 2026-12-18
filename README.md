@@ -61,10 +61,17 @@ Admin e o projeto Supabase que a vitrine já usava (`products` e
    Supabase, `PUBLIC_BASE_URL=https://vitrinegeminee.vercel.app` e
    `SUPPORT_WHATSAPP`. Segredos só lá, nunca no código nem no chat.
 4. No Mercado Pago Developers, criar a aplicação, pegar o Access Token de
-   **teste** (`TEST-...`) para `MERCADOPAGO_ACCESS_TOKEN` e configurar o
-   webhook para `https://vitrinegeminee.vercel.app/api/webhook/mercadopago`
-   (evento de pagamentos), copiando o segredo para
-   `MERCADOPAGO_WEBHOOK_SECRET`.
+   **teste** para `MERCADOPAGO_ACCESS_TOKEN` e configurar o webhook para
+   `https://vitrinegeminee.vercel.app/api/webhook/mercadopago` (evento de
+   pagamentos), copiando o segredo para `MERCADOPAGO_WEBHOOK_SECRET`.
+   Atenção: as credenciais de teste atuais também começam com `APP_USR-`,
+   igual às de produção. A loja detecta o modo de teste sozinha (consulta
+   `/users/me` procurando a conta de teste) e manda o comprador para o
+   checkout sandbox; se precisar forçar, cadastre
+   `MERCADOPAGO_TEST_MODE=true` na Vercel durante os testes e remova (ou
+   deixe `false`) ao trocar para o token de produção. Pague a compra de
+   teste em janela anônima, sem logar na conta real do Mercado Pago, com
+   o cartão de teste do painel de desenvolvedores.
 5. Merge aprovado → deploy → compra de teste completa dos dois tipos:
    produto manual (fica pendente até enviar pelo Admin) e produto
    automático (no formulário do produto, escolher entrega automática,

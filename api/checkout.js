@@ -1,4 +1,4 @@
-const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl, logServerError } = require("./_lib");
+const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl, logServerError, detectMpTestMode, chooseCheckoutUrl } = require("./_lib");
 const { smmConfigured, normalizeTarget, providerQuantity } = require("./_smm");
 
 // Creates an order from the cart and a Mercado Pago Checkout Pro preference.
@@ -150,9 +150,11 @@ module.exports = async (req, res) => {
       method: "PATCH",
       body: JSON.stringify({ mp_preference_id: pref.id }),
     });
-    const checkoutUrl = MP_TOKEN.startsWith("TEST-")
-      ? (pref.sandbox_init_point || pref.init_point)
-      : pref.init_point;
+    // Test credentials also start with APP_USR- today, so detect the mode
+    // (env override > TEST- prefix > /users/me test_user tag) instead of
+    // trusting the prefix. Failure falls back to production init_point.
+    const testMode = await detectMpTestMode();
+    const checkoutUrl = chooseCheckoutUrl(pref, testMode);
     return send(res, 200, { orderId: order.id, checkoutUrl });
   } catch (err) {
     logServerError("checkout", stage, err);
