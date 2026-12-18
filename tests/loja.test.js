@@ -50,4 +50,11 @@ test("migration reaproveita products/store_settings e protege estoque/policies",
   assert.ok(sql.includes("revoke all on function public.fulfill_paid_order"));
   assert.ok(sql.includes('drop policy if exists "Escrita admin products"'));
   assert.ok(!/for all to authenticated using \(true\)/.test(sql));
+  // Reexecutar depois da migration SMM: "p.*" muda de forma, então a view
+  // é dropada e recriada (CREATE OR REPLACE daria 42P16).
+  assert.ok(!sql.includes("create or replace view public.public_catalog"));
+  const dropAt = sql.indexOf("drop view if exists public.public_catalog");
+  const createAt = sql.indexOf("create view public.public_catalog");
+  const grantAt = sql.indexOf("grant select on public.public_catalog to anon, authenticated");
+  assert.ok(dropAt >= 0 && createAt > dropAt && grantAt > createAt);
 });
