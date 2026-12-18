@@ -1,5 +1,6 @@
 const crypto = require("crypto");
 const { MP_TOKEN, MP_WEBHOOK_SECRET, configured, send, readJson, db } = require("../_lib");
+const { processApiItems } = require("../_smm");
 
 // Mercado Pago payment webhook.
 // - Validates x-signature (HMAC-SHA256 over id/request-id/ts manifest).
@@ -43,7 +44,18 @@ module.exports = async (req, res) => {
   if (type !== "payment" || !dataId) return send(res, 200, { ignored: true });
 
   try {
-    // Idempotency record: a duplicate notification is acknowledged, not reprocessed.
+    const payRes = await fetch(`https://api.mercadopago.com/v1/payments/${dataId}`, {
+      headers: { Authorization: `Bearer ${MP_TOKEN}` },
+    });
+    if (!payRes.ok) return send(res, 502, { error: "payment_lookup_failed" });
+    const payment = await payRes.json();
+    const orderId = payment.external_reference;
+    if (!orderId) return send(res, 200, { ignored: true });
+
+    // Idempotency record. A duplicate notification still falls through to
+    // the idempotent fulfilment + API-send below, so a crash between
+    // payment approval and provider submission is recovered on retry
+    // without ever duplicating codes or provider orders.
     try {
       await db("webhook_events", {
         method: "POST",
@@ -54,17 +66,8 @@ module.exports = async (req, res) => {
         }),
       });
     } catch (err) {
-      if (err.status === 409) return send(res, 200, { duplicate: true });
-      throw err;
+      if (err.status !== 409) throw err;
     }
-
-    const payRes = await fetch(`https://api.mercadopago.com/v1/payments/${dataId}`, {
-      headers: { Authorization: `Bearer ${MP_TOKEN}` },
-    });
-    if (!payRes.ok) return send(res, 502, { error: "payment_lookup_failed" });
-    const payment = await payRes.json();
-    const orderId = payment.external_reference;
-    if (!orderId) return send(res, 200, { ignored: true });
 
     const [order] = await db(`orders?id=eq.${orderId}&select=id,status,total_cents`);
     if (!order) return send(res, 200, { ignored: true });
@@ -78,6 +81,10 @@ module.exports = async (req, res) => {
         method: "POST",
         body: JSON.stringify({ p_order_id: orderId, p_payment_id: String(dataId) }),
       });
+      // Itens de entrega via API SMM: envio ao provedor com trava
+      // idempotente por item; erro definido cai para a fila manual e
+      // timeout incerto fica para conferência no Admin, sem reenvio cego.
+      await processApiItems(orderId);
     } else if (["rejected", "cancelled", "refunded", "charged_back"].includes(payment.status)) {
       if (order.status === "awaiting_payment") {
         await db(`orders?id=eq.${orderId}`, {

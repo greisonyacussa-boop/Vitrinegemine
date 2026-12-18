@@ -811,14 +811,44 @@
 
           <div>
             <label class="block text-xs font-semibold text-gray-300 mb-1.5">Status na Vitrine</label>
-            <select id="prodDeliveryType" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
+            <select id="prodDeliveryType" onchange="toggleSmmFields()" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
               <option value="manual">Entrega manual (pendente até eu enviar)</option>
               <option value="auto">Entrega automática (código do estoque)</option>
+              <option value="api">Entrega automática via API SMM (Ggram)</option>
             </select>
             <select id="prodActive" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
               <option value="true">Ativo (Visível)</option>
               <option value="false">Oculto</option>
             </select>
+          </div>
+        </div>
+
+        <div id="smmFields" class="hidden p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/25 space-y-3">
+          <p class="text-xs font-bold text-cyan-300 uppercase tracking-wider">Entrega via API SMM (Ggram)</p>
+          <p class="text-[11px] text-gray-400">A chave da API fica só na variável <b>SMM_API_KEY</b> da Vercel, nunca aqui. Sem chave, ID do serviço ou quantidade, o produto fica indisponível para venda automática.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">URL da API do provedor</label>
+              <input type="url" id="prodSmmProviderUrl" placeholder="https://ggram.me/api/v2" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">ID do serviço no provedor *</label>
+              <input type="number" min="1" id="prodSmmServiceId" placeholder="Ex: 1990" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Quantidade do pacote *</label>
+              <input type="number" min="1" id="prodSmmQuantity" placeholder="Ex: 1000" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs text-gray-300 mb-1">Mín. do serviço</label>
+                <input type="number" min="0" id="prodSmmMin" placeholder="Ex: 10" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+              </div>
+              <div>
+                <label class="block text-xs text-gray-300 mb-1">Máx. do serviço</label>
+                <input type="number" min="0" id="prodSmmMax" placeholder="Ex: 100000" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -893,6 +923,7 @@
     let isCloudMode = false;
     let supabaseClient = null;
     let storeConfigured = false;
+    let smmConfigured = false;
     let supportWhatsapp = '5521996946520';
 
     async function initStoreConfig() {
@@ -903,6 +934,7 @@
         SUPABASE_URL = cfg.supabaseUrl || '';
         SUPABASE_ANON_KEY = cfg.supabaseAnonKey || '';
         storeConfigured = Boolean(cfg.configured);
+        smmConfigured = Boolean(cfg.smmConfigured);
         if (cfg.supportWhatsapp) supportWhatsapp = String(cfg.supportWhatsapp).replace(/\D/g, '');
         isCloudMode = Boolean(
           SUPABASE_URL.startsWith('https://') &&
@@ -2358,7 +2390,12 @@
         icon: row.icon || 'fa-bolt',
         image: img,
         active: row.active !== false,
-        deliveryType: row.delivery_type === 'auto' ? 'auto' : 'manual',
+        deliveryType: ['auto', 'api'].includes(row.delivery_type) ? row.delivery_type : 'manual',
+        smmProviderUrl: row.smm_provider_url || 'https://ggram.me/api/v2',
+        smmServiceId: row.smm_service_id ?? null,
+        smmQuantity: row.smm_quantity ?? null,
+        smmMinQuantity: row.smm_min_quantity ?? null,
+        smmMaxQuantity: row.smm_max_quantity ?? null,
         availableStock:
           row.available_stock === undefined || row.available_stock === null
             ? null
@@ -2379,7 +2416,12 @@
         icon: p.icon || 'fa-bolt',
         image: p.image || '',
         active: Boolean(p.active),
-        delivery_type: p.deliveryType === 'auto' ? 'auto' : 'manual',
+        delivery_type: ['auto', 'api'].includes(p.deliveryType) ? p.deliveryType : 'manual',
+        smm_provider_url: p.smmProviderUrl || 'https://ggram.me/api/v2',
+        smm_service_id: p.smmServiceId ? Number(p.smmServiceId) : null,
+        smm_quantity: p.smmQuantity ? Number(p.smmQuantity) : null,
+        smm_min_quantity: p.smmMinQuantity ? Number(p.smmMinQuantity) : null,
+        smm_max_quantity: p.smmMaxQuantity ? Number(p.smmMaxQuantity) : null,
       };
     }
 
@@ -2395,6 +2437,10 @@
     function effectiveStock(p) {
       if (!p) return 0;
       if (p.deliveryType === 'auto') return Number(p.availableStock || 0);
+      if (p.deliveryType === 'api') {
+        // Sem chave do provedor ou sem serviço/quantidade: indisponível.
+        return smmConfigured && p.smmServiceId && p.smmQuantity ? 10 : 0;
+      }
       return Number(p.stock || 0);
     }
 
@@ -2809,6 +2855,13 @@
       renderCart();
     }
 
+    function setCartTarget(productId, value) {
+      const item = cart.find((i) => i.productId === productId);
+      if (!item) return;
+      item.target = value;
+      saveCart();
+    }
+
     function removeFromCart(productId) {
       cart = cart.filter((i) => i.productId !== productId);
       saveCart();
@@ -2879,7 +2932,8 @@
                 ${thumbHTML}
                 <div class="min-w-0 flex-1">
                   <h4 class="text-sm font-bold text-white truncate">${p.name}</h4>
-                  <p class="text-xs text-gray-400 mt-0.5">${formatBRL(p.price)} cada • ${p.deliveryType === 'auto' ? 'Entrega automática' : 'Entrega manual'}</p>
+                  <p class="text-xs text-gray-400 mt-0.5">${formatBRL(p.price)} cada • ${p.deliveryType === 'api' ? 'Entrega automática via API' : p.deliveryType === 'auto' ? 'Entrega automática' : 'Entrega manual'}</p>
+                  ${p.deliveryType === 'api' ? `<input type="text" placeholder="Link ou usuário (sem @) *" value="${(item.target || '').replace(/"/g, '&quot;')}" oninput="setCartTarget('${p.id}', this.value)" class="w-full mt-1.5 bg-[#0a0a0f] border border-cyan-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400" />` : ''}
                   <p class="text-xs font-bold text-emerald-400 mt-0.5">${formatBRL(subtotal)}</p>
                 </div>
               </div>
@@ -3249,7 +3303,13 @@
         document.getElementById('prodStock').value = p.stock;
         document.getElementById('prodBadge').value = p.badge || '';
         document.getElementById('prodActive').value = p.active ? 'true' : 'false';
-        document.getElementById('prodDeliveryType').value = p.deliveryType === 'auto' ? 'auto' : 'manual';
+        document.getElementById('prodDeliveryType').value = ['auto', 'api'].includes(p.deliveryType) ? p.deliveryType : 'manual';
+        document.getElementById('prodSmmProviderUrl').value = p.smmProviderUrl || 'https://ggram.me/api/v2';
+        document.getElementById('prodSmmServiceId').value = p.smmServiceId || '';
+        document.getElementById('prodSmmQuantity').value = p.smmQuantity || '';
+        document.getElementById('prodSmmMin').value = p.smmMinQuantity || '';
+        document.getElementById('prodSmmMax').value = p.smmMaxQuantity || '';
+        toggleSmmFields();
         document.getElementById('prodImage').value = p.image || '';
         document.getElementById('prodIcon').value = p.icon || 'fa-bolt';
         updateImagePreview(p.image || '');
@@ -3265,12 +3325,23 @@
         document.getElementById('prodBadge').value = '';
         document.getElementById('prodActive').value = 'true';
         document.getElementById('prodDeliveryType').value = 'manual';
+        document.getElementById('prodSmmProviderUrl').value = 'https://ggram.me/api/v2';
+        document.getElementById('prodSmmServiceId').value = '';
+        document.getElementById('prodSmmQuantity').value = '';
+        document.getElementById('prodSmmMin').value = '';
+        document.getElementById('prodSmmMax').value = '';
+        toggleSmmFields();
         document.getElementById('prodImage').value = '';
         document.getElementById('prodIcon').value = 'fa-bolt';
         updateImagePreview('');
       }
 
       modal.classList.remove('hidden');
+    }
+
+    function toggleSmmFields() {
+      const box = document.getElementById('smmFields');
+      if (box) box.classList.toggle('hidden', document.getElementById('prodDeliveryType').value !== 'api');
     }
 
     function updateImagePreview(url) {
@@ -3318,10 +3389,24 @@
         stock: Math.max(0, parseInt(document.getElementById('prodStock').value, 10) || 0),
         badge: document.getElementById('prodBadge').value.trim(),
         active: document.getElementById('prodActive').value === 'true',
-        deliveryType: document.getElementById('prodDeliveryType').value === 'auto' ? 'auto' : 'manual',
+        deliveryType: ['auto', 'api'].includes(document.getElementById('prodDeliveryType').value) ? document.getElementById('prodDeliveryType').value : 'manual',
+        smmProviderUrl: document.getElementById('prodSmmProviderUrl').value.trim() || 'https://ggram.me/api/v2',
+        smmServiceId: parseInt(document.getElementById('prodSmmServiceId').value, 10) || null,
+        smmQuantity: parseInt(document.getElementById('prodSmmQuantity').value, 10) || null,
+        smmMinQuantity: parseInt(document.getElementById('prodSmmMin').value, 10) || null,
+        smmMaxQuantity: parseInt(document.getElementById('prodSmmMax').value, 10) || null,
         image: document.getElementById('prodImage').value.trim(),
         icon: document.getElementById('prodIcon').value,
       };
+
+      if (data.deliveryType === 'api' && (!data.smmServiceId || !data.smmQuantity)) {
+        showToast('Produto via API precisa do ID do serviço e da quantidade do pacote.', 'error');
+        return;
+      }
+      if (data.smmMinQuantity && data.smmMaxQuantity && data.smmMinQuantity > data.smmMaxQuantity) {
+        showToast('Quantidade mínima maior que a máxima do serviço.', 'error');
+        return;
+      }
 
       if (isCloudMode && supabaseClient) {
         const dbPayload = mapProductToDB(data);
