@@ -805,6 +805,50 @@
     productsTab.parentElement.appendChild(panel);
   }
 
+
+  window.exportOrdersCsv = async function () {
+    if (!isCloudMode || !supabaseClient) { showToast('Conecte o Supabase para exportar pedidos.', 'info'); return; }
+    const { data: orders, error } = await supabaseClient.from('orders')
+      .select('id,status,total_cents,created_at,order_items(name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_order_id)')
+      .order('created_at', { ascending: false }).limit(500);
+    if (error) { showToast('Não foi possível exportar os pedidos.', 'error'); return; }
+    const cell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const rows = [['pedido','data','status','total','produto','quantidade','entrega','status_entrega','alvo','pedido_ggram']];
+    (orders || []).forEach((o) => (o.order_items || [{}]).forEach((it) => rows.push([
+      o.id, new Date(o.created_at).toLocaleString('pt-BR'), o.status,
+      (o.total_cents / 100).toFixed(2).replace('.', ','), it.name_snapshot || '', it.quantity || '',
+      it.delivery_type || '', it.delivery_status || '', it.delivery_target || '', it.provider_order_id || ''])));
+    const blob = new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'pedidos-ultraview.csv'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    showToast((orders || []).length + ' pedido(s) exportado(s) em CSV.', 'success');
+  };
+
+  let ggramBalanceCache = undefined;
+  async function renderAdminAlerts(pendingCount) {
+    const box = document.getElementById('adminAlerts');
+    if (!box) return;
+    const semMensagem = products.filter((p) => p.deliveryType === 'auto' && !p.hasDeliveryMessage);
+    if (ggramBalanceCache === undefined && isCloudMode && supabaseClient) {
+      ggramBalanceCache = null;
+      try {
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        const res = await fetch('/api/admin-balance', { headers: { Authorization: `Bearer ${sessionData?.session?.access_token || ''}` } });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && typeof data.balance === 'number') ggramBalanceCache = data.balance;
+      } catch { /* alerta de saldo é opcional */ }
+    }
+    const alerts = [];
+    if (pendingCount > 0) alerts.push(`<button onclick="switchAdminTab('orders')" class="w-full text-left p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm">⚠️ <b>${pendingCount}</b> entrega(s) aguardando você em Pedidos & Entregas. Toque para abrir.</button>`);
+    if (semMensagem.length) alerts.push(`<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm">⚠️ <b>${semMensagem.length}</b> produto(s) automático(s) sem mensagem de entrega (indisponíveis): ${semMensagem.slice(0, 5).map((p) => esc(p.name)).join(', ')}${semMensagem.length > 5 ? '…' : ''}</div>`);
+    if (typeof ggramBalanceCache === 'number') {
+      const low = ggramBalanceCache < 10;
+      alerts.push(`<div class="p-3 rounded-xl ${low ? 'bg-rose-500/10 border-rose-500/30 text-rose-200' : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'} border text-xs sm:text-sm">${low ? '⚠️ Saldo Ggram baixo:' : 'Saldo Ggram:'} <b>${formatBRL(ggramBalanceCache)}</b>${low ? ' — recarregue para não travar entregas de seguidores.' : ''}</div>`);
+    }
+    box.innerHTML = alerts.join('');
+  }
+
   window.renderAdminOrders = async function () {
     ensureAdminOrdersTab();
     const pendingBox = document.getElementById('adminPendingDeliveries');
@@ -860,6 +904,7 @@
         </div>`).join('');
     }
 
+    renderAdminAlerts(error ? 0 : (items || []).length);
     const { data: orders, error: ordErr } = await supabaseClient
       .from('orders')
       .select('id,status,total_cents,created_at,order_items(name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_order_id,provider_status,provider_charge,provider_remains)')
