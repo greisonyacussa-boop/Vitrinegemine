@@ -474,7 +474,7 @@
                 <!-- Preenchido via JS -->
               </span>
             </div>
-            <p class="text-xs text-gray-400 mt-0.5">Gerencie produtos, preços (+100%), estoques manuais e configurações</p>
+            <p class="text-xs text-gray-400 mt-0.5">Produtos, pedidos, entregas, conversas e configurações da loja</p>
           </div>
         </div>
 
@@ -502,7 +502,7 @@
         </span>
       </div>
 
-      <div id="adminAlerts" class="mt-4 space-y-2"></div>
+      <div id="adminAlerts" class="mt-4 grid sm:grid-cols-2 gap-2.5"></div>
 
       <!-- Cards de Resumo do Admin -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 my-6">
@@ -537,7 +537,7 @@
       </div>
 
       <!-- Navegação de Abas do Admin -->
-      <div class="flex items-center gap-2 border-b border-white/10 mb-6 overflow-x-auto pb-2">
+      <div class="flex items-center gap-2 border border-white/10 bg-[#10101c] rounded-2xl p-2 mb-6 overflow-x-auto">
         <button onclick="switchAdminTab('products')" id="tabBtn-products" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i class="fa-solid fa-list-check mr-1.5"></i> Produtos & Estoque
         </button>

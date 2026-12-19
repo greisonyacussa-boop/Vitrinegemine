@@ -672,7 +672,7 @@
   }
   function chatBubble(m) {
     const mine = m.sender_role === (isAdminAuthenticated ? 'admin' : 'customer');
-    const label = m.sender_role==='system' ? 'UltraView • entrega' : m.sender_role==='admin' ? 'UltraView' : 'Você';
+    const label = m.sender_role==='system' ? 'UltraView • entrega' : m.sender_role==='admin' ? (isAdminAuthenticated ? 'Você • UltraView' : 'UltraView') : (isAdminAuthenticated ? 'Cliente' : 'Você');
     return `<div class="${mine?'text-right':''}"><div class="inline-block max-w-[85%] text-left rounded-2xl px-5 py-3.5 leading-relaxed ${m.sender_role==='system'?'bg-emerald-500/10 border border-emerald-500/30 text-emerald-100':mine?'bg-violet-600 text-white':'bg-white/5 border border-white/10 text-gray-100'}">
       <p class="text-[10px] opacity-70 font-semibold">${label} • ${new Date(m.created_at).toLocaleString('pt-BR')}</p>
       <p class="text-xs whitespace-pre-wrap break-all">${esc(m.content)}</p></div></div>`;
@@ -823,52 +823,98 @@
     panel.id = 'adminTab-orders';
     panel.className = 'hidden space-y-5';
     panel.innerHTML = `
-      <div>
-        <h3 class="text-sm font-bold text-white mb-2">Enviar comunicado</h3>
-        <div class="bg-[#0a0a0f] border border-white/10 rounded-xl p-3.5 space-y-2">
-          <select id="broadcastTarget" class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
-            <option value="">Todos os clientes</option>
-          </select>
-          <input id="broadcastTitle" maxlength="160" placeholder="Título do comunicado"
-            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-          <textarea id="broadcastBody" rows="3" maxlength="2000" placeholder="Mensagem que o cliente recebe na aba Notificações"
-            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"></textarea>
-          <button onclick="adminSendBroadcast(this)" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Enviar comunicado</button>
-        </div>
-      </div>
-      <div>
-        <h3 class="text-sm font-bold text-white mb-2">Conversas dos pedidos</h3>
-        <div id="adminConversations" class="space-y-2 text-sm text-gray-400">Carregando…</div>
-      </div>
-      <div>
-        <h3 class="text-sm font-bold text-white mb-2">Entregas manuais pendentes</h3>
-        <div id="adminPendingDeliveries" class="space-y-3 text-sm text-gray-400">Carregando…</div>
-      </div>
-      <div>
-        <h3 class="text-sm font-bold text-white mb-2">Entrega automática por mensagem</h3>
-        <div class="bg-[#0a0a0f] border border-white/10 rounded-xl p-3.5 space-y-2">
-          <p class="text-xs text-gray-400">Produto automático entrega a <b class="text-gray-200">mensagem de resgate</b> escrita no cadastro do produto, e cada venda consome 1 unidade do estoque dele. Para configurar, edite o produto e preencha <b class="text-gray-200">Mensagem de entrega automática (como resgatar)</b>.</p>
-          <div id="autoMessageInfo" class="text-xs text-gray-400"></div>
-        </div>
-      </div>
-      <div>
-        <h3 class="text-sm font-bold text-white mb-2">Entrega API Ggram (seguidores e redes sociais)</h3>
-        <div class="bg-[#0a0a0f] border border-white/10 rounded-xl p-3.5 space-y-3">
-          <p class="text-xs text-gray-400">Casa automaticamente os produtos de seguidores, curtidas e visualizações com os serviços da Ggram. Primeiro mostra o relatório; só aplica os casamentos confiantes depois da sua confirmação, e dá para desfazer.</p>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="syncGgramServices('preview')" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Sincronizar serviços Ggram</button>
-            <button id="ggramApplyBtn" onclick="syncGgramServices('apply')" class="hidden px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Aplicar casamentos confiantes</button>
-            <button id="ggramUndoBtn" onclick="undoGgramSync()" class="hidden px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">Desfazer última sincronização</button>
+      <section aria-label="Visão geral de pedidos" class="rounded-3xl border border-white/10 bg-gradient-to-br from-[#151527] to-[#0d1420] p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-extrabold text-white">Pedidos &amp; Entregas</h3>
+            <p class="text-xs text-gray-400 mt-0.5">Acompanhe vendas, entregas e conversas dos clientes em um só lugar.</p>
           </div>
-          <div id="ggramSyncReport" class="text-xs text-gray-400 space-y-1.5"></div>
+          <button onclick="renderAdminOrders()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold"><i class="fa-solid fa-rotate-right mr-1.5"></i>Atualizar</button>
         </div>
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-5">
+          ${[['adminStatPending','Entregas aguardando você','fa-box-open','text-amber-300'],['adminStatAwaiting','Aguardando pagamento','fa-clock','text-cyan-300'],['adminStatDelivered','Entregues recentes','fa-circle-check','text-emerald-300'],['adminStatUnread','Mensagens não lidas','fa-comments','text-violet-300']].map(([id,label,icon,color])=>`
+          <div class="rounded-2xl bg-black/25 border border-white/10 p-4">
+            <div class="flex items-center justify-between text-[11px] font-semibold text-gray-400"><span>${label}</span><i class="fa-solid ${icon} ${color}"></i></div>
+            <p id="${id}" class="text-3xl font-extrabold text-white mt-2">–</p>
+          </div>`).join('')}
+        </div>
+      </section>
+
+      <div class="grid xl:grid-cols-5 gap-5 items-start">
+        <section aria-label="Conversas dos pedidos" class="xl:col-span-3 rounded-3xl border border-white/10 bg-[#10101c] p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div><h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-comments text-violet-400 mr-2"></i>Conversas</h3>
+            <p class="text-xs text-gray-500 mt-0.5">Mensagens dos clientes, mais recentes primeiro. Não lidas em destaque.</p></div>
+            <input id="adminConvSearch" oninput="paintAdminConversations()" placeholder="Buscar conversa…" class="w-full sm:w-56 bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-violet-500" />
+          </div>
+          <div class="grid md:grid-cols-[300px_minmax(0,1fr)] gap-4">
+            <div id="adminConversations" class="space-y-2 text-sm text-gray-400 max-h-[560px] overflow-y-auto pr-1">Carregando…</div>
+            <div id="adminChatPane" class="rounded-2xl border border-white/10 bg-[#0a0a0f] min-h-[420px] flex flex-col overflow-hidden">
+              <div class="flex-1 flex flex-col items-center justify-center text-center p-8 text-gray-500">
+                <i class="fa-solid fa-comments text-4xl text-violet-500/50 mb-3"></i>
+                <p class="text-sm font-semibold text-gray-300">Selecione uma conversa</p>
+                <p class="text-xs mt-1">A conversa do pedido abre aqui, sem sair do Admin.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section aria-label="Enviar comunicado" class="xl:col-span-2 rounded-3xl border border-white/10 bg-[#10101c] p-5">
+          <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-bullhorn text-cyan-300 mr-2"></i>Enviar comunicado</h3>
+          <p class="text-xs text-gray-500 mt-1 mb-4">Chega na aba Notificações do cliente, com selo de novidade.</p>
+          <div class="space-y-3">
+            <label class="block text-xs font-semibold text-gray-300">Destinatário
+              <select id="broadcastTarget" class="mt-1.5 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-violet-500"><option value="">Todos os clientes</option></select></label>
+            <label class="block text-xs font-semibold text-gray-300">Título
+              <input id="broadcastTitle" maxlength="160" placeholder="Ex.: Novidade na UltraView" class="mt-1.5 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-violet-500" /></label>
+            <label class="block text-xs font-semibold text-gray-300">Mensagem
+              <textarea id="broadcastBody" rows="5" maxlength="2000" placeholder="Mensagem que o cliente recebe na aba Notificações" class="mt-1.5 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-violet-500"></textarea></label>
+            <button onclick="adminSendBroadcast(this)" class="w-full px-4 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold transition"><i class="fa-solid fa-paper-plane mr-2"></i>Enviar comunicado</button>
+          </div>
+        </section>
       </div>
-      <div>
-        <div class="flex items-center justify-between mb-2">
-          <h3 class="text-sm font-bold text-white">Pedidos recentes</h3>
-          <button onclick="refreshSmmStatus()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Atualizar status SMM</button>
+
+      <section aria-label="Pedidos recentes" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div><h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-receipt text-emerald-300 mr-2"></i>Pedidos recentes</h3>
+          <p class="text-xs text-gray-500 mt-0.5">Filtre por status ou busque pelo produto e código do pedido.</p></div>
+          <button onclick="refreshSmmStatus()" class="px-3.5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Atualizar status SMM</button>
         </div>
-        <div id="adminOrdersList" class="space-y-3 text-sm text-gray-400">Carregando…</div>
+        <div class="flex flex-col sm:flex-row gap-2.5 mb-4">
+          <input id="adminOrderSearch" oninput="paintAdminOrdersList()" placeholder="Buscar produto ou código do pedido…" class="flex-1 bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-violet-500" />
+          <select id="adminOrderStatus" onchange="paintAdminOrdersList()" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white">
+            <option value="">Todos os status</option>
+            ${Object.entries(ORDER_STATUS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
+          </select>
+          <select id="adminOrderDelivery" onchange="paintAdminOrdersList()" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white">
+            <option value="">Toda entrega</option><option value="auto">Automática (mensagem)</option><option value="manual">Manual</option><option value="api">API Ggram</option>
+          </select>
+        </div>
+        <div id="adminOrdersList" class="grid md:grid-cols-2 2xl:grid-cols-3 gap-3 text-sm text-gray-400">Carregando…</div>
+      </section>
+
+      <section aria-label="Entregas pendentes" class="rounded-3xl border border-amber-500/25 bg-[#12101a] p-5">
+        <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-box-open text-amber-300 mr-2"></i>Entregas aguardando você</h3>
+        <p class="text-xs text-gray-500 mt-1 mb-4">Pedidos pagos esperando envio manual ou reenvio ao provedor.</p>
+        <div id="adminPendingDeliveries" class="grid lg:grid-cols-2 gap-3 text-sm text-gray-400">Carregando…</div>
+      </section>
+
+      <div class="grid lg:grid-cols-2 gap-5 items-start">
+        <section aria-label="Entrega automática por mensagem" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
+          <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-bolt text-emerald-300 mr-2"></i>Entrega automática por mensagem</h3>
+          <p class="text-xs text-gray-400 mt-2 leading-relaxed">Produto automático entrega a <b class="text-gray-200">mensagem de resgate</b> escrita no cadastro do produto, e cada venda consome 1 unidade do estoque dele. Para configurar, edite o produto e preencha <b class="text-gray-200">Mensagem de entrega automática (como resgatar)</b>.</p>
+          <div id="autoMessageInfo" class="text-xs text-gray-400 mt-3 rounded-xl bg-black/25 border border-white/10 p-3.5"></div>
+        </section>
+        <section aria-label="Entrega API Ggram" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
+          <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-users text-cyan-300 mr-2"></i>Entrega API Ggram</h3>
+          <p class="text-xs text-gray-400 mt-2 leading-relaxed">Casa automaticamente os produtos de seguidores, curtidas e visualizações com os serviços da Ggram. Primeiro mostra o relatório; só aplica os casamentos confiantes depois da sua confirmação, e dá para desfazer.</p>
+          <div class="flex flex-wrap gap-2 mt-4">
+            <button onclick="syncGgramServices('preview')" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Sincronizar serviços Ggram</button>
+            <button id="ggramApplyBtn" onclick="syncGgramServices('apply')" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Aplicar casamentos confiantes</button>
+            <button id="ggramUndoBtn" onclick="undoGgramSync()" class="hidden px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer última sincronização</button>
+          </div>
+          <div id="ggramSyncReport" class="text-xs text-gray-400 space-y-1.5 mt-3"></div>
+        </section>
       </div>`;
     productsTab.parentElement.appendChild(panel);
   }
@@ -935,6 +981,128 @@
     showToast(`Comunicado enviado para ${data} cliente(s).`, 'success');
   };
 
+
+  // ---- Admin profissional: conversas, filtros e visão geral ----
+  let adminOrdersCache = [];
+  let adminConvCache = [];
+  let adminSelectedChat = null;
+  const ADMIN_STATUS_BADGE = {
+    awaiting_payment: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+    paid: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+    manual_pending: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    delivered: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    cancelled: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+    expired: 'bg-white/5 text-gray-400 border-white/10',
+  };
+  function adminChatSeenAt(orderId) {
+    try { return Number(localStorage.getItem('uv_admin_chat_seen_' + orderId) || 0); } catch (e) { return 0; }
+  }
+  function markAdminChatSeen(orderId) {
+    try { localStorage.setItem('uv_admin_chat_seen_' + orderId, String(Date.now())); } catch (e) {}
+  }
+  window.paintAdminConversations = function () {
+    const box = document.getElementById('adminConversations');
+    if (!box) return;
+    const q = (document.getElementById('adminConvSearch')?.value || '').trim().toLowerCase();
+    const list = adminConvCache.filter((c) => !q
+      || c.product.toLowerCase().includes(q) || c.orderId.toLowerCase().includes(q)
+      || c.last.content.toLowerCase().includes(q));
+    box.innerHTML = list.length ? list.map((c) => `
+      <button onclick="selectAdminConversation('${c.orderId}')" aria-current="${adminSelectedChat === c.orderId}"
+        class="w-full text-left rounded-2xl border p-3.5 transition ${adminSelectedChat === c.orderId ? 'border-violet-500/60 bg-violet-500/10' : c.unread ? 'border-violet-500/40 bg-[#141424]' : 'border-white/10 bg-[#0a0a0f] hover:border-violet-500/40'}">
+        <span class="flex items-start justify-between gap-2">
+          <b class="text-sm ${c.unread ? 'text-white' : 'text-gray-200'} leading-snug">${esc(c.product)}</b>
+          ${c.unread ? `<span class="shrink-0 text-[10px] font-bold bg-violet-600 text-white rounded-full px-2 py-0.5">${c.unread} nova(s)</span>` : ''}
+        </span>
+        <span class="block text-[11px] text-gray-500 mt-1">Pedido ${esc(c.orderId.slice(0, 8))} • ${new Date(c.last.created_at).toLocaleString('pt-BR')}</span>
+        <span class="block text-xs ${c.unread ? 'text-gray-100 font-semibold' : 'text-gray-400'} truncate mt-1.5">${c.last.sender_role === 'admin' ? 'Você: ' : c.last.sender_role === 'system' ? 'Sistema: ' : 'Cliente: '}${esc(c.last.content)}</span>
+      </button>`).join('')
+      : '<p class="text-sm text-gray-500 rounded-2xl border border-white/10 bg-[#0a0a0f] p-4">Nenhuma conversa encontrada.</p>';
+  };
+  window.selectAdminConversation = async function (orderId) {
+    adminSelectedChat = orderId;
+    markAdminChatSeen(orderId);
+    const conv = adminConvCache.find((c) => c.orderId === orderId);
+    if (conv) conv.unread = 0;
+    paintAdminConversations();
+    updateAdminOverview();
+    const pane = document.getElementById('adminChatPane');
+    if (!pane) return;
+    pane.innerHTML = `
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+        <div class="min-w-0"><p class="text-sm font-extrabold text-white truncate">${esc(conv?.product || 'Conversa do pedido')}</p>
+        <p class="text-[11px] text-gray-500">Pedido ${esc(orderId.slice(0, 8))}</p></div>
+        <button onclick="openOrderChat('${orderId}')" class="shrink-0 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-white text-[11px] font-semibold">Abrir grande</button>
+      </div>
+      <div id="adminChatMessages" class="flex-1 overflow-y-auto space-y-3 p-4 sm:p-5 max-h-[460px]">Carregando…</div>
+      <form onsubmit="sendAdminChat(event)" class="flex gap-2.5 p-4 border-t border-white/10">
+        <input id="adminChatInput" maxlength="2000" placeholder="Responder ao cliente…" class="flex-1 min-w-0 bg-[#13131f] border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-violet-500" />
+        <button class="px-5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold">Enviar</button>
+      </form>`;
+    const { data, error } = await supabaseClient.from('order_messages')
+      .select('sender_role,content,created_at').eq('order_id', orderId)
+      .order('created_at', { ascending: true }).limit(200);
+    const box = document.getElementById('adminChatMessages');
+    if (!box || adminSelectedChat !== orderId) return;
+    box.innerHTML = error
+      ? '<p class="text-amber-300 text-xs">Chat em ativação: rode o SQL do chat no Supabase.</p>'
+      : (data || []).length ? data.map(chatBubble).join('')
+      : '<p class="text-gray-500 text-sm">Nenhuma mensagem ainda. Envie a primeira para o cliente.</p>';
+    box.scrollTop = box.scrollHeight;
+  };
+  window.sendAdminChat = async function (e) {
+    e.preventDefault();
+    const input = document.getElementById('adminChatInput');
+    const content = input?.value.trim();
+    if (!content || !adminSelectedChat) return;
+    const user = await currentUser();
+    if (!user) return;
+    const { error } = await supabaseClient.from('order_messages')
+      .insert({ order_id: adminSelectedChat, sender_id: user.id, sender_role: 'admin', content });
+    if (error) { showToast('Não foi possível enviar a mensagem.', 'error'); return; }
+    input.value = '';
+    await window.selectAdminConversation(adminSelectedChat);
+    renderAdminOrders();
+  };
+  function updateAdminOverview(pendingCount) {
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    if (typeof pendingCount === 'number') set('adminStatPending', pendingCount);
+    set('adminStatAwaiting', adminOrdersCache.filter((o) => o.status === 'awaiting_payment').length);
+    set('adminStatDelivered', adminOrdersCache.filter((o) => o.status === 'delivered').length);
+    set('adminStatUnread', adminConvCache.reduce((a, c) => a + (c.unread || 0), 0));
+  }
+  window.paintAdminOrdersList = function () {
+    const box = document.getElementById('adminOrdersList');
+    if (!box) return;
+    const q = (document.getElementById('adminOrderSearch')?.value || '').trim().toLowerCase();
+    const status = document.getElementById('adminOrderStatus')?.value || '';
+    const delivery = document.getElementById('adminOrderDelivery')?.value || '';
+    const list = adminOrdersCache.filter((o) => {
+      if (status && o.status !== status) return false;
+      if (delivery && !(o.order_items || []).some((it) => it.delivery_type === delivery)) return false;
+      if (q && !o.id.toLowerCase().includes(q)
+        && !(o.order_items || []).some((it) => (it.name_snapshot || '').toLowerCase().includes(q))) return false;
+      return true;
+    });
+    box.innerHTML = list.length ? list.map((o) => `
+      <article class="rounded-2xl border border-white/10 bg-[#0a0a0f] p-4 hover:border-violet-500/40 transition">
+        <div class="flex items-start justify-between gap-2">
+          <div><p class="text-lg font-extrabold text-white">${formatBRL(o.total_cents / 100)}</p>
+          <p class="text-[11px] text-gray-500">Pedido ${esc(o.id.slice(0, 8))} • ${new Date(o.created_at).toLocaleString('pt-BR')}</p></div>
+          <span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full border ${ADMIN_STATUS_BADGE[o.status] || ADMIN_STATUS_BADGE.expired}">${esc(ORDER_STATUS[o.status] || o.status)}</span>
+        </div>
+        <div class="mt-3 space-y-1.5">
+          ${(o.order_items || []).map((it) => `<p class="text-xs text-gray-300"><b class="text-white">${it.quantity}x</b> ${esc(it.name_snapshot)}<span class="block text-[11px] text-gray-500 mt-0.5">${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}${it.delivery_type === 'api' ? ` • ${esc(it.delivery_target || '')}${it.provider_order_id ? ` • provedor #${esc(it.provider_order_id)} (${esc(it.provider_status || '')}${it.provider_remains !== null && it.provider_remains !== undefined ? `, faltam ${esc(it.provider_remains)}` : ''})` : ''}` : ''}</span></p>`).join('')}
+        </div>
+        <button onclick="selectAdminConversation('${o.id}');document.getElementById('adminChatPane')?.scrollIntoView({behavior:'smooth',block:'center'})" class="mt-4 w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold"><i class="fa-solid fa-comments mr-1.5"></i>Conversar com o cliente</button>
+        ${o.status === 'awaiting_payment' ? `<div class="flex gap-2 mt-2">
+          <button onclick="payOrderAgain('${o.id}', this)" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold">Pagar agora / trocar forma</button>
+          <button onclick="cancelMyOrder('${o.id}', this)" class="py-2.5 px-3.5 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 text-rose-300 text-xs font-semibold">Cancelar</button>
+        </div>` : ''}
+      </article>`).join('')
+      : '<p class="text-sm text-gray-500 rounded-2xl border border-white/10 bg-[#0a0a0f] p-5 md:col-span-2 2xl:col-span-3">Nenhum pedido neste filtro.</p>';
+  };
+
   window.renderAdminOrders = async function () {
     ensureAdminOrdersTab();
     const pendingBox = document.getElementById('adminPendingDeliveries');
@@ -955,14 +1123,28 @@
         targetSel.appendChild(opt);
       });
     }
+    const { data: orders, error: ordErr } = await supabaseClient
+      .from('orders')
+      .select('id,status,total_cents,created_at,order_items(name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_order_id,provider_status,provider_charge,provider_remains)')
+      .order('created_at', { ascending: false })
+      .limit(30);
+    adminOrdersCache = ordErr ? [] : (orders || []);
     const convBox = document.getElementById('adminConversations');
     if (convBox) {
-      const { data: msgs, error: msgErr } = await supabaseClient.from('order_messages').select('order_id,content,sender_role,created_at').order('created_at',{ascending:false}).limit(50);
-      if (msgErr) convBox.innerHTML = '<p class="text-amber-300 text-xs">Chat em ativação: rode o SQL do chat no Supabase.</p>';
+      const { data: msgs, error: msgErr } = await supabaseClient.from('order_messages').select('order_id,content,sender_role,created_at').order('created_at',{ascending:false}).limit(200);
+      if (msgErr) convBox.innerHTML = '<p class="text-amber-300 text-xs rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">Chat em ativação: rode o SQL do chat no Supabase.</p>';
       else {
-        const last={}; (msgs||[]).forEach((m)=>{ if(!last[m.order_id]) last[m.order_id]=m; });
-        const entries=Object.entries(last);
-        convBox.innerHTML = entries.length ? entries.map(([oid,m])=>`<button onclick="openOrderChat('${oid}')" class="w-full text-left bg-[#0a0a0f] border border-white/10 hover:border-violet-500/40 rounded-xl p-3"><span class="text-sm text-gray-500">Pedido ${esc(oid.slice(0,8))} • ${new Date(m.created_at).toLocaleString('pt-BR')}</span><span class="block text-xs text-gray-200 truncate mt-0.5">${m.sender_role==='admin'?'Você: ':''}${esc(m.content)}</span></button>`).join('') : 'Nenhuma conversa ainda.';
+        const byOrder = {};
+        (msgs || []).forEach((m) => {
+          if (!byOrder[m.order_id]) byOrder[m.order_id] = { orderId: m.order_id, last: m, unread: 0 };
+          if (m.sender_role === 'customer' && new Date(m.created_at).getTime() > adminChatSeenAt(m.order_id)) byOrder[m.order_id].unread += 1;
+        });
+        const productByOrder = {};
+        adminOrdersCache.forEach((o) => { productByOrder[o.id] = (o.order_items || [])[0]?.name_snapshot || 'Pedido'; });
+        adminConvCache = Object.values(byOrder)
+          .map((c) => ({ ...c, product: productByOrder[c.orderId] || 'Pedido ' + c.orderId.slice(0, 8) }))
+          .sort((a, b) => (b.unread - a.unread) || (new Date(b.last.created_at) - new Date(a.last.created_at)));
+        paintAdminConversations();
       }
     }
     const autoInfo = document.getElementById('autoMessageInfo');
@@ -985,10 +1167,10 @@
     if (error) {
       pendingBox.textContent = 'Não foi possível carregar as entregas pendentes.';
     } else if (!items.length) {
-      pendingBox.textContent = 'Nenhuma entrega manual pendente. 🎉';
+      pendingBox.innerHTML = '<p class="text-emerald-300 text-sm rounded-2xl border border-emerald-500/25 bg-emerald-500/10 p-4 lg:col-span-2">Nenhuma entrega aguardando você. 🎉</p>';
     } else {
       pendingBox.innerHTML = items.map((it) => `
-        <div class="bg-[#0a0a0f] border border-amber-500/30 rounded-xl p-3.5">
+        <div class="bg-[#0a0a0f] border border-amber-500/30 rounded-2xl p-4">
           <p class="text-sm font-bold text-white">${it.quantity}x ${esc(it.name_snapshot)}</p>
           <p class="text-[11px] text-gray-500">${new Date(it.orders.created_at).toLocaleString('pt-BR')} • ${esc(ORDER_STATUS[it.orders.status] || it.orders.status)}</p>
           ${it.delivery_type === 'api' ? `<p class="text-[11px] text-cyan-300 mt-1">API SMM • serviço ${esc(it.provider_service_id)} • qtd ${esc(it.provider_quantity)} • para: ${esc(it.delivery_target || '')}</p>
@@ -1001,29 +1183,9 @@
     }
 
     renderAdminAlerts(error ? 0 : (items || []).length);
-    const { data: orders, error: ordErr } = await supabaseClient
-      .from('orders')
-      .select('id,status,total_cents,created_at,order_items(name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_order_id,provider_status,provider_charge,provider_remains)')
-      .order('created_at', { ascending: false })
-      .limit(30);
-    if (ordErr) { ordersBox.textContent = 'Não foi possível carregar os pedidos.'; return; }
-    ordersBox.innerHTML = orders.length
-      ? orders.map((o) => `
-        <div class="bg-[#0a0a0f] border border-white/10 rounded-xl p-3.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs text-gray-500">${new Date(o.created_at).toLocaleString('pt-BR')}</span>
-            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">${esc(ORDER_STATUS[o.status] || o.status)}</span>
-          </div>
-          <p class="text-sm font-bold text-white mt-1">${formatBRL(o.total_cents / 100)}</p>
-          <button onclick="openOrderChat('${o.id}')" class="mt-2 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-semibold"><i class="fa-solid fa-comments"></i> Conversa</button>
-        ${o.status === 'awaiting_payment' ? `
-        <div class="flex gap-2 mt-2">
-          <button onclick="payOrderAgain('${o.id}', this)" class="flex-1 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Pagar agora / trocar forma</button>
-          <button onclick="cancelMyOrder('${o.id}', this)" class="py-2 px-3 rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/10 text-rose-300 text-xs font-semibold">Cancelar</button>
-        </div>` : ''}
-          ${(o.order_items || []).map((it) => `<p class="text-xs text-gray-400 mt-0.5">${it.quantity}x ${esc(it.name_snapshot)} — ${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}${it.delivery_type === 'api' ? ` • ${esc(it.delivery_target || '')}${it.provider_order_id ? ` • pedido provedor #${esc(it.provider_order_id)} (${esc(it.provider_status || '')}${it.provider_remains !== null && it.provider_remains !== undefined ? `, faltam ${esc(it.provider_remains)}` : ''})` : ''}` : ''}</p>`).join('')}
-        </div>`).join('')
-      : 'Nenhum pedido ainda.';
+    if (ordErr) { ordersBox.innerHTML = '<p class="text-rose-300 text-sm">Não foi possível carregar os pedidos.</p>'; }
+    else paintAdminOrdersList();
+    updateAdminOverview(error ? 0 : (items || []).length);
   };
 
   window.adminRetrySmm = async function (orderItemId, uncertain) {
