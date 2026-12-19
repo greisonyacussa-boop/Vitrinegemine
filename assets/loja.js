@@ -32,6 +32,67 @@
     provider_uncertain: 'Entrega pendente — você recebe aqui na plataforma',
   };
 
+  // Abas de Meus pedidos: status de cada aba (espelha api/_orders.js).
+  const ORDER_TABS = [
+    { id: 'todos', label: 'Todos', statuses: null, empty: 'Você ainda não fez pedidos.' },
+    { id: 'pendentes', label: 'Pendentes', statuses: ['awaiting_payment'], empty: 'Nenhum pedido aguardando pagamento. 🎉' },
+    { id: 'pagos', label: 'Pagos', statuses: ['paid', 'manual_pending'], empty: 'Nenhum pedido pago aguardando entrega.' },
+    { id: 'entregues', label: 'Entregues', statuses: ['delivered'], empty: 'Nenhum pedido entregue ainda. Suas entregas aparecem aqui.' },
+    { id: 'cancelados', label: 'Cancelados', statuses: ['cancelled', 'expired'], empty: 'Nenhum pedido cancelado.' },
+  ];
+  let myOrdersCache = [];
+  let myOrdersTab = 'todos';
+  function ordersInTab(tabId) {
+    const tab = ORDER_TABS.find((t) => t.id === tabId) || ORDER_TABS[0];
+    if (!tab.statuses) return myOrdersCache;
+    return myOrdersCache.filter((o) => tab.statuses.includes(o.status));
+  }
+  window.setMyOrdersTab = function (tabId) {
+    myOrdersTab = tabId;
+    paintMyOrders();
+  };
+  function paintMyOrders() {
+    const box = document.getElementById('myOrders');
+    if (!box) return;
+    const tabsHtml = `<div class="flex flex-wrap gap-1.5 mb-3">${ORDER_TABS.map((t) => {
+      const count = ordersInTab(t.id).length;
+      const active = t.id === myOrdersTab;
+      return `<button onclick="setMyOrdersTab('${t.id}')" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-full border ${active ? 'bg-violet-600 text-white border-violet-500' : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'}">${t.label} (${count})</button>`;
+    }).join('')}</div>`;
+    const list = ordersInTab(myOrdersTab);
+    const tab = ORDER_TABS.find((t) => t.id === myOrdersTab) || ORDER_TABS[0];
+    if (!list.length) {
+      box.innerHTML = tabsHtml + `<p class="text-sm text-gray-400 py-2">${tab.empty}</p>`;
+      return;
+    }
+    box.innerHTML = tabsHtml + list.map((o) => orderCardHtml(o)).join('');
+  }
+  function orderCardHtml(o) {
+    return `
+      <div class="bg-[#0a0a0f] border border-white/10 rounded-xl p-3.5 mb-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs text-gray-500">${new Date(o.created_at).toLocaleString('pt-BR')}</span>
+          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">${esc(ORDER_STATUS[o.status] || o.status)}</span>
+        </div>
+        <p class="text-sm font-bold text-white mt-1">${formatBRL(o.total_cents / 100)}</p>
+        ${o.status === 'awaiting_payment' ? `
+        <div class="flex gap-2 mt-2">
+          <button onclick="payOrderAgain('${o.id}', this)" class="flex-1 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Pagar agora / trocar forma</button>
+          <button onclick="cancelMyOrder('${o.id}', this)" class="py-2 px-3 rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/10 text-rose-300 text-xs font-semibold">Cancelar</button>
+        </div>` : ''}
+        ${(o.order_items || []).map((it) => `
+          <div class="mt-2 pt-2 border-t border-white/5">
+            <p class="text-xs text-gray-200">${it.quantity}x ${esc(it.name_snapshot)}</p>
+            <p class="text-[11px] text-gray-500">${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}${it.delivery_type === 'api' && it.delivery_target ? ` • para: ${esc(it.delivery_target)}` : ''}${it.delivery_type === 'api' && it.provider_remains !== null && it.provider_remains !== undefined ? ` • faltam ${esc(it.provider_remains)}` : ''}</p>
+            ${(it.deliveries || []).map((d) => `
+              <div class="mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-2">
+                <p class="text-[11px] font-semibold text-emerald-300 mb-0.5">Seu acesso:</p>
+                <p class="text-xs text-emerald-100 break-all whitespace-pre-wrap select-all">${esc(d.content)}</p>
+              </div>`).join('')}
+          </div>`).join('')}
+      </div>`;
+  }
+
   // ---------- Modal de conta / Meus pedidos ----------
   function ensureAccountModal() {
     if (document.getElementById('accountModal')) return;
@@ -170,30 +231,8 @@
       .order('created_at', { ascending: false })
       .limit(30);
     if (error) { box.textContent = 'Não foi possível carregar seus pedidos.'; return; }
-    if (!orders.length) { box.textContent = 'Você ainda não fez pedidos.'; return; }
-    box.innerHTML = orders.map((o) => `
-      <div class="bg-[#0a0a0f] border border-white/10 rounded-xl p-3.5">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-xs text-gray-500">${new Date(o.created_at).toLocaleString('pt-BR')}</span>
-          <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">${esc(ORDER_STATUS[o.status] || o.status)}</span>
-        </div>
-        <p class="text-sm font-bold text-white mt-1">${formatBRL(o.total_cents / 100)}</p>
-        ${o.status === 'awaiting_payment' ? `
-        <div class="flex gap-2 mt-2">
-          <button onclick="payOrderAgain('${o.id}', this)" class="flex-1 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Pagar agora / trocar forma</button>
-          <button onclick="cancelMyOrder('${o.id}', this)" class="py-2 px-3 rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/10 text-rose-300 text-xs font-semibold">Cancelar</button>
-        </div>` : ''}
-        ${(o.order_items || []).map((it) => `
-          <div class="mt-2 pt-2 border-t border-white/5">
-            <p class="text-xs text-gray-200">${it.quantity}x ${esc(it.name_snapshot)}</p>
-            <p class="text-[11px] text-gray-500">${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}${it.delivery_type === 'api' && it.delivery_target ? ` • para: ${esc(it.delivery_target)}` : ''}${it.delivery_type === 'api' && it.provider_remains !== null && it.provider_remains !== undefined ? ` • faltam ${esc(it.provider_remains)}` : ''}</p>
-            ${(it.deliveries || []).map((d) => `
-              <div class="mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-2">
-                <p class="text-[11px] font-semibold text-emerald-300 mb-0.5">Seu acesso:</p>
-                <p class="text-xs text-emerald-100 break-all whitespace-pre-wrap select-all">${esc(d.content)}</p>
-              </div>`).join('')}
-          </div>`).join('')}
-      </div>`).join('');
+    myOrdersCache = orders || [];
+    paintMyOrders();
   }
 
   async function orderAction(payload) {

@@ -2,7 +2,7 @@ const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl, logServerEr
 const { smmConfigured } = require("./_smm");
 const { processApiItems } = require("./_smm");
 const { buildPreference } = require("./_preference");
-const { canActOnOrder, validateRepay } = require("./_orders");
+const { canActOnOrder, validateRepay, paymentsSearchUrl, findApprovedPayment } = require("./_orders");
 
 // Customer actions on their own pending orders (Meus pedidos):
 //  - cancel: cancels an awaiting_payment order (no stock/delivery effect,
@@ -34,19 +34,25 @@ module.exports = async (req, res) => {
         `orders?user_id=eq.${user.id}&status=eq.awaiting_payment&select=id,total_cents&order=created_at.desc&limit=10`
       );
       let updated = 0;
+      let checked = 0;
+      let errors = 0;
       for (const order of pending) {
-        const search = await fetch(
-          `https://api.mercadopago.com/v1/payments/search?external_reference=${encodeURIComponent(order.id)}`,
-          { headers: { Authorization: `Bearer ${MP_TOKEN}` } }
-        );
+        checked += 1;
+        const search = await fetch(paymentsSearchUrl(order.id), {
+          headers: { Authorization: `Bearer ${MP_TOKEN}` },
+        });
+        const data = await search.json().catch(() => ({}));
         if (!search.ok) {
-          logServerError("order-action", "sync_search", { status: search.status });
+          errors += 1;
+          // Safe diagnostics: status + MP error code/message only, no token/body.
+          logServerError("order-action", "sync_search", {
+            status: search.status,
+            message: String(data.message || "").slice(0, 200),
+            data: { code: data.error || data.code || null },
+          });
           continue;
         }
-        const data = await search.json().catch(() => ({}));
-        const approved = (data.results || []).find((p) =>
-          p.status === "approved" &&
-          Math.round(Number(p.transaction_amount) * 100) === order.total_cents);
+        const approved = findApprovedPayment(data.results, order.total_cents);
         if (approved) {
           await db("rpc/fulfill_paid_order", {
             method: "POST",
@@ -56,7 +62,7 @@ module.exports = async (req, res) => {
           updated += 1;
         }
       }
-      return send(res, 200, { ok: true, updated });
+      return send(res, 200, { ok: true, updated, checked, errors });
     }
 
     if (!/^[0-9a-f-]{36}$/i.test(orderId)) return send(res, 400, { error: "invalid_order" });
