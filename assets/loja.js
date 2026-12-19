@@ -351,8 +351,18 @@
           </div>
           <input id="accEmail" type="email" required placeholder="Seu e-mail"
             class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
-          <input id="accPassword" type="password" required minlength="6" placeholder="Sua senha"
-            class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+          <div class="relative">
+            <input id="accPassword" type="password" required minlength="6" autocomplete="current-password" placeholder="Sua senha"
+              class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 pr-11 text-sm text-white focus:outline-none focus:border-violet-500" />
+            <button type="button" onclick="togglePasswordVisibility('accPassword', this)" aria-label="Mostrar senha" title="Mostrar senha"
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-gray-400 hover:text-white hover:bg-white/10"><i class="fa-solid fa-eye"></i></button>
+          </div>
+          <div id="accPasswordConfirmWrap" class="hidden relative">
+            <input id="accPasswordConfirm" type="password" minlength="6" autocomplete="new-password" placeholder="Repita a senha"
+              class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 pr-11 text-sm text-white focus:outline-none focus:border-violet-500" />
+            <button type="button" onclick="togglePasswordVisibility('accPasswordConfirm', this)" aria-label="Mostrar senha repetida" title="Mostrar senha repetida"
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-gray-400 hover:text-white hover:bg-white/10"><i class="fa-solid fa-eye"></i></button>
+          </div>
           <p id="accError" class="hidden text-xs text-rose-400"></p>
           <button id="accSubmitBtn" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Entrar</button>
           <button type="button" id="accToggleBtn" onclick="toggleAccountAuthMode()"
@@ -431,10 +441,29 @@
     } catch (e) { /* status continua visível do banco */ }
   };
 
+
+  window.togglePasswordVisibility = function (inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    if (btn) {
+      btn.innerHTML = `<i class="fa-solid fa-eye${show ? '-slash' : ''}"></i>`;
+      btn.setAttribute('aria-label', show ? 'Ocultar senha' : 'Mostrar senha');
+      btn.title = show ? 'Ocultar senha' : 'Mostrar senha';
+    }
+    input.focus();
+  };
+
   let accountAuthSignUp = false;
   window.toggleAccountAuthMode = function () {
     accountAuthSignUp = !accountAuthSignUp;
     document.getElementById('accSignupFields').classList.toggle('hidden', !accountAuthSignUp);
+    document.getElementById('accPasswordConfirmWrap')?.classList.toggle('hidden', !accountAuthSignUp);
+    const confirm = document.getElementById('accPasswordConfirm');
+    if (confirm) confirm.required = accountAuthSignUp;
+    const passwordInput = document.getElementById('accPassword');
+    if (passwordInput) passwordInput.autocomplete = accountAuthSignUp ? 'new-password' : 'current-password';
     document.getElementById('accSubmitBtn').textContent = accountAuthSignUp ? 'Criar conta' : 'Entrar';
     document.getElementById('accToggleBtn').textContent = accountAuthSignUp ? 'Já tenho conta, entrar' : 'Criar conta';
   };
@@ -463,6 +492,14 @@
         errEl.textContent = 'Para criar a conta, informe seu nome e um WhatsApp válido com DDD.';
         errEl.className = 'text-xs text-rose-400';
         errEl.classList.remove('hidden');
+        return;
+      }
+      const passwordConfirm = document.getElementById('accPasswordConfirm')?.value || '';
+      if (password !== passwordConfirm) {
+        errEl.textContent = 'As senhas não conferem. Digite a mesma senha nos dois campos.';
+        errEl.className = 'text-xs text-rose-400';
+        errEl.classList.remove('hidden');
+        document.getElementById('accPasswordConfirm')?.focus();
         return;
       }
       metadata = { full_name: name, name, phone: whatsapp, whatsapp };
