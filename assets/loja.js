@@ -440,7 +440,7 @@
     const box = document.getElementById('myOrders');
     const { data: orders, error } = await supabaseClient
       .from('orders')
-      .select('id,status,total_cents,created_at,order_items(id,product_id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_status,provider_remains,provider_start_count,deliveries(content,created_at))')
+      .select('id,user_id,status,total_cents,created_at,order_items(id,product_id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_status,provider_remains,provider_start_count,deliveries(content,created_at))')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(30);
@@ -984,6 +984,30 @@
 
   // ---- Admin profissional: conversas, filtros e visão geral ----
   let adminOrdersCache = [];
+  let adminCustomersCache = {};
+  function adminCustomerLabel(userId) {
+    const c = adminCustomersCache[userId] || {};
+    return c.name || c.email || 'Cliente';
+  }
+  function adminCustomerLine(userId) {
+    const c = adminCustomersCache[userId] || {};
+    const parts = [c.name, c.email, c.phone].filter(Boolean);
+    return parts.length ? parts.join(' • ') : 'Cliente sem nome/e-mail no cadastro';
+  }
+  async function loadAdminCustomers(userIds) {
+    const missing = [...new Set(userIds.filter(Boolean))].filter((id) => !(id in adminCustomersCache));
+    if (!missing.length || !supabaseClient) return;
+    try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      const res = await fetch('/api/admin-customers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData?.session?.access_token || ''}` },
+        body: JSON.stringify({ userIds: missing }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.customers) Object.assign(adminCustomersCache, data.customers);
+    } catch { /* dados do cliente são complemento; Admin segue sem eles */ }
+  }
   let adminConvCache = [];
   let adminSelectedChat = null;
   const ADMIN_STATUS_BADGE = {
@@ -1006,7 +1030,8 @@
     const q = (document.getElementById('adminConvSearch')?.value || '').trim().toLowerCase();
     const list = adminConvCache.filter((c) => !q
       || c.product.toLowerCase().includes(q) || c.orderId.toLowerCase().includes(q)
-      || c.last.content.toLowerCase().includes(q));
+      || c.last.content.toLowerCase().includes(q)
+      || adminCustomerLine(c.userId).toLowerCase().includes(q));
     box.innerHTML = list.length ? list.map((c) => `
       <button onclick="selectAdminConversation('${c.orderId}')" aria-current="${adminSelectedChat === c.orderId}"
         class="w-full text-left rounded-2xl border p-3.5 transition ${adminSelectedChat === c.orderId ? 'border-violet-500/60 bg-violet-500/10' : c.unread ? 'border-violet-500/40 bg-[#141424]' : 'border-white/10 bg-[#0a0a0f] hover:border-violet-500/40'}">
@@ -1014,7 +1039,8 @@
           <b class="text-sm ${c.unread ? 'text-white' : 'text-gray-200'} leading-snug">${esc(c.product)}</b>
           ${c.unread ? `<span class="shrink-0 text-[10px] font-bold bg-violet-600 text-white rounded-full px-2 py-0.5">${c.unread} nova(s)</span>` : ''}
         </span>
-        <span class="block text-[11px] text-gray-500 mt-1">Pedido ${esc(c.orderId.slice(0, 8))} • ${new Date(c.last.created_at).toLocaleString('pt-BR')}</span>
+        <span class="block text-xs text-violet-300 mt-1 truncate"><i class="fa-solid fa-user mr-1"></i>${esc(adminCustomerLine(c.userId))}</span>
+        <span class="block text-[11px] text-gray-500 mt-0.5">Pedido ${esc(c.orderId.slice(0, 8))} • ${new Date(c.last.created_at).toLocaleString('pt-BR')}</span>
         <span class="block text-xs ${c.unread ? 'text-gray-100 font-semibold' : 'text-gray-400'} truncate mt-1.5">${c.last.sender_role === 'admin' ? 'Você: ' : c.last.sender_role === 'system' ? 'Sistema: ' : 'Cliente: '}${esc(c.last.content)}</span>
       </button>`).join('')
       : '<p class="text-sm text-gray-500 rounded-2xl border border-white/10 bg-[#0a0a0f] p-4">Nenhuma conversa encontrada.</p>';
@@ -1031,6 +1057,7 @@
     pane.innerHTML = `
       <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
         <div class="min-w-0"><p class="text-sm font-extrabold text-white truncate">${esc(conv?.product || 'Conversa do pedido')}</p>
+        <p class="text-[11px] text-violet-300 truncate">${esc(adminCustomerLine(conv?.userId))}</p>
         <p class="text-[11px] text-gray-500">Pedido ${esc(orderId.slice(0, 8))}</p></div>
         <button onclick="openOrderChat('${orderId}')" class="shrink-0 px-3 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-white text-[11px] font-semibold">Abrir grande</button>
       </div>
@@ -1081,6 +1108,7 @@
       if (status && o.status !== status) return false;
       if (delivery && !(o.order_items || []).some((it) => it.delivery_type === delivery)) return false;
       if (q && !o.id.toLowerCase().includes(q)
+        && !adminCustomerLine(o.user_id).toLowerCase().includes(q)
         && !(o.order_items || []).some((it) => (it.name_snapshot || '').toLowerCase().includes(q))) return false;
       return true;
     });
@@ -1091,7 +1119,8 @@
           <p class="text-[11px] text-gray-500">Pedido ${esc(o.id.slice(0, 8))} • ${new Date(o.created_at).toLocaleString('pt-BR')}</p></div>
           <span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full border ${ADMIN_STATUS_BADGE[o.status] || ADMIN_STATUS_BADGE.expired}">${esc(ORDER_STATUS[o.status] || o.status)}</span>
         </div>
-        <div class="mt-3 space-y-1.5">
+        <p class="mt-3 text-xs text-violet-300 truncate"><i class="fa-solid fa-user mr-1.5"></i><b>${esc(adminCustomerLabel(o.user_id))}</b>${adminCustomersCache[o.user_id]?.email && adminCustomersCache[o.user_id]?.name ? ` • ${esc(adminCustomersCache[o.user_id].email)}` : ''}${adminCustomersCache[o.user_id]?.phone ? ` • ${esc(adminCustomersCache[o.user_id].phone)}` : ''}</p>
+        <div class="mt-2 space-y-1.5">
           ${(o.order_items || []).map((it) => `<p class="text-xs text-gray-300"><b class="text-white">${it.quantity}x</b> ${esc(it.name_snapshot)}<span class="block text-[11px] text-gray-500 mt-0.5">${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}${it.delivery_type === 'api' ? ` • ${esc(it.delivery_target || '')}${it.provider_order_id ? ` • provedor #${esc(it.provider_order_id)} (${esc(it.provider_status || '')}${it.provider_remains !== null && it.provider_remains !== undefined ? `, faltam ${esc(it.provider_remains)}` : ''})` : ''}` : ''}</span></p>`).join('')}
         </div>
         <button onclick="selectAdminConversation('${o.id}');document.getElementById('adminChatPane')?.scrollIntoView({behavior:'smooth',block:'center'})" class="mt-4 w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold"><i class="fa-solid fa-comments mr-1.5"></i>Conversar com o cliente</button>
@@ -1129,6 +1158,7 @@
       .order('created_at', { ascending: false })
       .limit(30);
     adminOrdersCache = ordErr ? [] : (orders || []);
+    await loadAdminCustomers(adminOrdersCache.map((o) => o.user_id));
     const convBox = document.getElementById('adminConversations');
     if (convBox) {
       const { data: msgs, error: msgErr } = await supabaseClient.from('order_messages').select('order_id,content,sender_role,created_at').order('created_at',{ascending:false}).limit(200);
@@ -1140,9 +1170,10 @@
           if (m.sender_role === 'customer' && new Date(m.created_at).getTime() > adminChatSeenAt(m.order_id)) byOrder[m.order_id].unread += 1;
         });
         const productByOrder = {};
-        adminOrdersCache.forEach((o) => { productByOrder[o.id] = (o.order_items || [])[0]?.name_snapshot || 'Pedido'; });
+        const userByOrder = {};
+        adminOrdersCache.forEach((o) => { productByOrder[o.id] = (o.order_items || [])[0]?.name_snapshot || 'Pedido'; userByOrder[o.id] = o.user_id; });
         adminConvCache = Object.values(byOrder)
-          .map((c) => ({ ...c, product: productByOrder[c.orderId] || 'Pedido ' + c.orderId.slice(0, 8) }))
+          .map((c) => ({ ...c, userId: userByOrder[c.orderId], product: productByOrder[c.orderId] || 'Pedido ' + c.orderId.slice(0, 8) }))
           .sort((a, b) => (b.unread - a.unread) || (new Date(b.last.created_at) - new Date(a.last.created_at)));
         paintAdminConversations();
       }
@@ -1164,6 +1195,7 @@
       .in('delivery_status', ['manual_pending', 'out_of_stock', 'provider_error', 'provider_uncertain'])
       .order('created_at', { ascending: true })
       .limit(50);
+    if (!error && items?.length) await loadAdminCustomers(items.map((it) => it.orders?.user_id));
     if (error) {
       pendingBox.textContent = 'Não foi possível carregar as entregas pendentes.';
     } else if (!items.length) {
@@ -1172,6 +1204,7 @@
       pendingBox.innerHTML = items.map((it) => `
         <div class="bg-[#0a0a0f] border border-amber-500/30 rounded-2xl p-4">
           <p class="text-sm font-bold text-white">${it.quantity}x ${esc(it.name_snapshot)}</p>
+          <p class="text-xs text-violet-300 mt-0.5 truncate"><i class="fa-solid fa-user mr-1"></i>${esc(adminCustomerLine(it.orders.user_id))}</p>
           <p class="text-[11px] text-gray-500">${new Date(it.orders.created_at).toLocaleString('pt-BR')} • ${esc(ORDER_STATUS[it.orders.status] || it.orders.status)}</p>
           ${it.delivery_type === 'api' ? `<p class="text-[11px] text-cyan-300 mt-1">API SMM • serviço ${esc(it.provider_service_id)} • qtd ${esc(it.provider_quantity)} • para: ${esc(it.delivery_target || '')}</p>
           <p class="text-[11px] text-rose-300 mt-0.5">${it.delivery_status === 'provider_uncertain' ? '⚠️ Envio incerto (timeout): confira no painel do provedor se o pedido existe antes de reenviar. ' : ''}${esc(it.provider_error || '')}</p>
