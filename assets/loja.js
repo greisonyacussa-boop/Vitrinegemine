@@ -439,6 +439,16 @@
     document.getElementById('accToggleBtn').textContent = accountAuthSignUp ? 'Já tenho conta, entrar' : 'Criar conta';
   };
 
+  // Link de confirmação volta para a loja pública (nunca localhost),
+  // mesmo se o cadastro for testado em ambiente local.
+  function emailConfirmationRedirect() {
+    const host = window.location.hostname;
+    const origin = (host === 'localhost' || host === '127.0.0.1')
+      ? 'https://vitrinegeminee.vercel.app'
+      : window.location.origin;
+    return `${origin}/?email=confirmado`;
+  }
+
   window.handleAccountAuth = async function (e, signUpArg) {
     e.preventDefault();
     const signUp = typeof signUpArg === 'boolean' ? signUpArg : accountAuthSignUp;
@@ -458,7 +468,7 @@
       metadata = { full_name: name, name, phone: whatsapp, whatsapp };
     }
     const { data, error } = signUp
-      ? await supabaseClient.auth.signUp({ email, password, options: { data: metadata } })
+      ? await supabaseClient.auth.signUp({ email, password, options: { data: metadata, emailRedirectTo: emailConfirmationRedirect() } })
       : await supabaseClient.auth.signInWithPassword({ email, password });
     if (error) {
       errEl.textContent = signUp ? 'Não foi possível criar a conta. Tente entrar.' : 'E-mail ou senha inválidos.';
@@ -1380,7 +1390,19 @@
     renderMarketplaceSections();
     setTimeout(renderMarketplaceSections, 1500);
     const params = new URLSearchParams(window.location.search);
-    if (params.get('checkout') === 'success') {
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    if (hashParams.get('error') || params.get('error')) {
+      // Link de confirmação expirado/inválido: abre o login com aviso.
+      history.replaceState(null, '', window.location.pathname);
+      showToast('O link de confirmação expirou ou já foi usado. Entre com seu e-mail e senha.', 'error');
+      setTimeout(() => openAccount(), 600);
+    } else if (params.get('email') === 'confirmado' || hashParams.get('type') === 'signup') {
+      // Voltou do link do e-mail: sessão é criada pelo Supabase e a
+      // Área do cliente abre direto com o aviso de confirmação.
+      history.replaceState(null, '', window.location.pathname);
+      showToast('E-mail confirmado! Bem-vindo à UltraView.', 'success');
+      setTimeout(() => openAccount(), 600);
+    } else if (params.get('checkout') === 'success') {
       showToast('Pagamento recebido! Sua entrega aparece em Minha conta.', 'success');
       setTimeout(() => openAccount(), 600);
     } else if (params.get('checkout') === 'pending') {

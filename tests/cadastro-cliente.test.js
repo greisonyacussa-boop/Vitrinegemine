@@ -27,7 +27,7 @@ test('cadastro pede nome, WhatsApp, e-mail e senha e salva metadados', () => {
   assert.ok(loja.includes('id="accWhatsapp"'));
   assert.ok(loja.includes('id="accEmail"'));
   assert.ok(loja.includes('id="accPassword"'));
-  assert.ok(loja.includes('options: { data: metadata }'));
+  assert.ok(loja.includes('options: { data: metadata, emailRedirectTo: emailConfirmationRedirect() }'));
   assert.ok(loja.includes('full_name: name'));
   assert.ok(loja.includes('whatsapp }'));
   assert.ok(loja.includes('signInWithPassword({ email, password })'));
