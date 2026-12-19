@@ -89,7 +89,7 @@
       const prod = products.find((x) => x.name === first.name_snapshot);
       const img = prod && prod.image ? `<img src="${esc(prod.image)}" alt="" class="w-16 h-16 rounded-xl object-cover border border-white/10" onerror="this.style.display='none'" />` : `<span class="w-16 h-16 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300"><i class="fa-solid fa-bolt"></i></span>`;
       return `<tr class="border-t border-white/5 align-top">
-        <td class="py-5 pr-4"><div class="flex gap-4">${img}<div><p class="text-base font-semibold text-white">${esc(first.name_snapshot || 'Pedido')}${(o.order_items||[]).length > 1 ? ` +${o.order_items.length - 1} item(ns)` : ''}</p><p class="text-sm text-gray-500 mt-1">Pedido ${esc(String(o.id).slice(0, 8))}</p>
+        <td class="py-5 pr-4"><div class="flex gap-4"><button onclick="openOrderProduct('${o.id}')" class="shrink-0" title="Ver produto">${img}</button><div><button onclick="openOrderProduct('${o.id}')" class="text-left text-base font-semibold text-white hover:text-violet-300">${esc(first.name_snapshot || 'Pedido')}${(o.order_items||[]).length > 1 ? ` +${o.order_items.length - 1} item(ns)` : ''}</button><p class="text-sm text-gray-500 mt-1">Pedido ${esc(String(o.id).slice(0, 8))}</p>
         ${(o.order_items||[]).flatMap((it)=>(it.deliveries||[]).map((d)=>`<div class="mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3 mt-3"><p class="text-sm font-semibold text-emerald-300">Seu acesso:</p><p class="text-base text-emerald-100 break-all whitespace-pre-wrap select-all">${esc(d.content)}</p></div>`)).join('')}
         </div></div></td>
         <td class="py-5 pr-4 text-base text-gray-400 whitespace-nowrap">${new Date(o.created_at).toLocaleDateString('pt-BR')}</td>
@@ -98,6 +98,7 @@
         <td class="py-5"><div class="flex flex-wrap gap-2">
           <button onclick="openOrderChat('${o.id}')" class="px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold"><i class="fa-solid fa-comments"></i> Chat</button>
           ${o.status === 'awaiting_payment' ? `<button onclick="payOrderAgain('${o.id}', this)" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">Pagar</button><button onclick="cancelMyOrder('${o.id}', this)" class="px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-rose-300 text-sm font-semibold">Cancelar</button>` : ''}
+          ${['delivered','cancelled','expired'].includes(o.status) ? `<button onclick="buyAgain('${o.id}')" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"><i class="fa-solid fa-cart-shopping"></i> Comprar novamente</button>` : ''}
         </div></td></tr>`;
     }).join('');
     return `
@@ -142,15 +143,102 @@
       </div>`;
   }
 
+  // ---- Comprar novamente + detalhe do produto a partir da compra ----
+  function findOrderProduct(item) {
+    if (!item) return null;
+    return products.find((p) => p.id === item.product_id)
+      || products.find((p) => p.name === item.name_snapshot)
+      || null;
+  }
+  window.buyAgain = function (orderId) {
+    const order = myOrdersCache.find((o) => o.id === orderId);
+    if (!order) return;
+    let added = 0;
+    const missing = [];
+    (order.order_items || []).forEach((it) => {
+      const prod = findOrderProduct(it);
+      if (!prod || !prod.active) { missing.push(it.name_snapshot); return; }
+      for (let i = 0; i < (it.quantity || 1); i += 1) {
+        const before = (cart.find((c) => c.productId === prod.id) || {}).qty || 0;
+        addToCart(prod.id);
+        const after = (cart.find((c) => c.productId === prod.id) || {}).qty || 0;
+        if (after > before) added += 1;
+      }
+    });
+    if (added) {
+      closeAccount();
+      toggleCart(true);
+    }
+    if (missing.length) {
+      showToast(`Não está mais à venda: ${missing.join(', ')}`, 'info');
+    } else if (!added) {
+      showToast('Produto esgotado no momento.', 'error');
+    }
+  };
+  function ensureProductModal() {
+    if (document.getElementById('productDetailModal')) return;
+    const div = document.createElement('div');
+    div.id = 'productDetailModal';
+    div.className = 'fixed inset-0 z-[75] hidden items-stretch justify-center p-0 bg-[#13131f]';
+    div.innerHTML = `<div class="w-full max-w-5xl mx-auto h-full overflow-y-auto p-5 sm:p-8">
+      <div class="flex items-center justify-between mb-5">
+        <h3 class="text-2xl font-extrabold text-white">Produto</h3>
+        <button onclick="closeProductDetail()" class="w-9 h-9 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="productDetailBody"></div>
+    </div>`;
+    document.body.appendChild(div);
+  }
+  window.closeProductDetail = function () {
+    const m = document.getElementById('productDetailModal');
+    if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+  };
+  window.openOrderProduct = function (orderId) {
+    const order = myOrdersCache.find((o) => o.id === orderId);
+    const first = order && (order.order_items || [])[0];
+    const prod = findOrderProduct(first);
+    ensureProductModal();
+    const modal = document.getElementById('productDetailModal');
+    const body = document.getElementById('productDetailBody');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    if (!prod) {
+      body.innerHTML = `<div class="bg-[#0a0a0f] border border-white/10 rounded-3xl p-8 text-center">
+        <p class="text-lg font-bold text-white">${esc(first ? first.name_snapshot : 'Produto')}</p>
+        <p class="text-sm text-gray-400 mt-2">Este produto não está mais à venda na loja. Sua entrega continua guardada em Compras.</p>
+        <button onclick="closeProductDetail()" class="mt-5 px-6 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold">Voltar</button>
+      </div>`;
+      return;
+    }
+    const out = typeof effectiveStock === 'function' && effectiveStock(prod) <= 0;
+    const img = prod.image
+      ? `<img src="${esc(prod.image)}" alt="${esc(prod.name)}" class="w-full h-72 sm:h-96 object-cover rounded-3xl border border-white/10" onerror="this.style.display='none'" />`
+      : `<div class="w-full h-72 sm:h-96 rounded-3xl bg-gradient-to-br from-violet-600/30 to-cyan-600/20 border border-white/10 flex items-center justify-center text-violet-300 text-6xl"><i class="fa-solid fa-bolt"></i></div>`;
+    body.innerHTML = `<div class="grid md:grid-cols-2 gap-8">
+      <div>${img}</div>
+      <div>
+        <p class="text-sm text-cyan-300 font-semibold">${esc(prod.category || '')}</p>
+        <h4 class="text-3xl font-extrabold text-white leading-tight mt-1">${esc(prod.name)}</h4>
+        <p class="text-sm text-gray-500 mt-2">UltraView • entrega na plataforma</p>
+        <p class="text-4xl font-extrabold text-white mt-5">${formatBRL(prod.price)}</p>
+        <p class="text-base text-gray-300 whitespace-pre-wrap leading-relaxed mt-5">${esc(prod.description || 'Produto digital com entrega aqui na plataforma após a confirmação do pagamento.')}</p>
+        <button onclick="addToCart('${prod.id}'); closeProductDetail(); closeAccount(); toggleCart(true);" ${out ? 'disabled' : ''}
+          class="mt-7 w-full py-4 rounded-2xl text-base font-bold ${out ? 'bg-white/5 text-gray-500' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
+          ${out ? 'Esgotado no momento' : '<i class="fa-solid fa-cart-shopping"></i> Comprar agora'}</button>
+        <button onclick="closeProductDetail()" class="mt-3 w-full py-3.5 rounded-2xl bg-white/5 border border-white/10 text-white text-sm font-semibold">Voltar às compras</button>
+      </div>
+    </div>`;
+  };
+
   // ---------- Modal de conta / Meus pedidos ----------
   function ensureAccountModal() {
     if (document.getElementById('accountModal')) return;
     const div = document.createElement('div');
     div.id = 'accountModal';
     div.className =
-      'fixed inset-0 z-[70] hidden items-stretch justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-sm';
+      'fixed inset-0 z-[70] hidden items-stretch justify-center p-0 bg-[#13131f]';
     div.innerHTML = `
-      <div class="w-full max-w-[1440px] h-full sm:h-auto sm:max-h-[96vh] overflow-y-auto bg-[#13131f] border border-white/10 sm:rounded-3xl p-5 sm:p-8">
+      <div class="w-full h-full overflow-y-auto bg-[#13131f] p-5 sm:p-8"><div class="w-full max-w-[1440px] mx-auto">
         <div class="flex items-center justify-between mb-4">
           <h3 class="text-2xl font-extrabold text-white">Minha conta</h3>
           <button onclick="closeAccount()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center">
@@ -158,7 +246,7 @@
           </button>
         </div>
         <div id="accountBody"></div>
-      </div>`;
+      </div></div>`;
     document.body.appendChild(div);
   }
 
@@ -180,6 +268,15 @@
     const { data } = await supabaseClient.auth.getSession();
     return data?.session?.user || null;
   }
+
+
+  // Topo da loja: logado mostra "Área do cliente", deslogado "Entrar".
+  window.refreshAccountTopLabel = async function () {
+    const label = document.getElementById('accountTopLabel');
+    if (!label) return;
+    const user = await currentUser();
+    label.textContent = user ? 'Área do cliente' : 'Entrar';
+  };
 
   async function renderAccount() {
     const body = document.getElementById('accountBody');
@@ -277,12 +374,14 @@
     }
     showToast(signUp ? 'Conta criada!' : 'Bem-vindo!', 'success');
     await refreshAdminFlag();
+    await window.refreshAccountTopLabel();
     await renderAccount();
   };
 
   window.handleAccountLogout = async function () {
     await supabaseClient.auth.signOut();
     isAdminAuthenticated = false;
+    await window.refreshAccountTopLabel();
     await renderAccount();
   };
 
@@ -290,7 +389,7 @@
     const box = document.getElementById('myOrders');
     const { data: orders, error } = await supabaseClient
       .from('orders')
-      .select('id,status,total_cents,created_at,order_items(id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_status,provider_remains,provider_start_count,deliveries(content,created_at))')
+      .select('id,status,total_cents,created_at,order_items(id,product_id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_status,provider_remains,provider_start_count,deliveries(content,created_at))')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(30);
@@ -403,8 +502,8 @@
   function ensureChatModal() {
     if (document.getElementById('chatModal')) return;
     const div=document.createElement('div'); div.id='chatModal';
-    div.className='fixed inset-0 z-[80] hidden items-stretch sm:items-center justify-center p-0 sm:p-6 bg-black/85 backdrop-blur-sm';
-    div.innerHTML=`<div class="w-full max-w-4xl h-full sm:h-[92vh] bg-[#13131f] border border-white/10 sm:rounded-3xl p-5 sm:p-8 flex flex-col">
+    div.className='fixed inset-0 z-[80] hidden items-stretch justify-center p-0 bg-[#13131f]';
+    div.innerHTML=`<div class="w-full max-w-4xl mx-auto h-full bg-[#13131f] p-5 sm:p-8 flex flex-col">
       <div class="flex items-center justify-between mb-3"><h3 class="text-2xl font-extrabold text-white">Conversa do pedido</h3>
       <button onclick="closeOrderChat()" class="w-8 h-8 rounded-lg bg-white/5 text-gray-400"><i class="fa-solid fa-xmark"></i></button></div>
       <div id="chatMessages" class="flex-1 overflow-y-auto space-y-3 pr-2 text-base bg-[#0a0a0f]/60 border border-white/5 rounded-2xl p-4 sm:p-6">Carregando…</div>
@@ -724,6 +823,8 @@
   // Retorno do Mercado Pago: abre Meus pedidos para o cliente ver a entrega.
   document.addEventListener('DOMContentLoaded', () => {
     ensureAdminOrdersTab();
+    window.refreshAccountTopLabel();
+    if (isCloudMode && supabaseClient) supabaseClient.auth.onAuthStateChange(() => window.refreshAccountTopLabel());
     renderMarketplaceSections();
     setTimeout(renderMarketplaceSections, 1500);
     const params = new URLSearchParams(window.location.search);
