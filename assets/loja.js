@@ -1092,6 +1092,9 @@
           <div class="flex flex-wrap gap-2 mt-4">
             <button onclick="syncGgramServices('preview')" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Sincronizar serviços Ggram</button>
             <button id="ggramApplyBtn" onclick="syncGgramServices('apply')" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Aplicar casamentos confiantes</button>
+            <button onclick="importGgramAll('preview')" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold">Importar todos os serviços (+200%)</button>
+            <button id="ggramImportApplyBtn" onclick="importGgramAll('apply')" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar importação</button>
+            <button id="ggramImportUndoBtn" onclick="undoGgramImport()" class="hidden px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer importação</button>
             <button id="ggramUndoBtn" onclick="undoGgramSync()" class="hidden px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer última sincronização</button>
           </div>
           <div id="ggramSyncReport" class="text-xs text-gray-400 space-y-1.5 mt-3"></div>
@@ -1477,6 +1480,38 @@
     document.getElementById('ggramUndoBtn')?.classList.add('hidden');
     showToast('Sincronização desfeita, produtos voltaram ao estado anterior.', 'success');
     renderAdminOrders();
+  };
+
+  let ggramCreatedIds = null;
+  window.importGgramAll = async function (mode) {
+    const box = document.getElementById('ggramSyncReport');
+    if (box) box.textContent = mode === 'apply' ? 'Importando todos os serviços…' : 'Buscando todos os serviços da Ggram…';
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const res = await fetch('/api/smm-import', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData?.session?.access_token || ''}` }, body: JSON.stringify({ mode }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { if (box) box.innerHTML = `<span class="text-red-300">Não foi possível importar (${esc(data.error || 'erro')}).</span>`; return; }
+    if (mode === 'apply') {
+      ggramCreatedIds = data.createdIds || [];
+      document.getElementById('ggramImportUndoBtn')?.classList.toggle('hidden', !ggramCreatedIds.length);
+      document.getElementById('ggramImportApplyBtn')?.classList.add('hidden');
+      showToast(`${data.created} produto(s) importados da Ggram!`, 'success');
+      if (box) box.textContent = `${data.created} produtos criados com entrega API e preço custo + 200%.`;
+      return;
+    }
+    document.getElementById('ggramImportApplyBtn')?.classList.toggle('hidden', !data.total);
+    const cats = Object.entries(data.byCategory || {}).map(([c, n]) => `${esc(c)}: ${n}`).join(' • ');
+    if (box) box.innerHTML = `<p><b class="text-gray-200">${data.total} produtos</b> serão criados (preço = custo + 200%, mínimo R$ 4,90). ${cats}</p>` +
+      (data.examples || []).map((e) => `<p>${esc(e.name)} — custo R$ ${Number(e.cost).toFixed(2)} → venda R$ ${Number(e.price).toFixed(2)}</p>`).join('') +
+      `<p>Ignorados: ${data.skippedExcluded || 0} internos/excluídos, ${data.skippedDuplicate || 0} já existentes.</p>`;
+  };
+  window.undoGgramImport = async function () {
+    if (!ggramCreatedIds?.length) return;
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const res = await fetch('/api/smm-import', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData?.session?.access_token || ''}` }, body: JSON.stringify({ mode: 'undo', createdIds: ggramCreatedIds }) });
+    if (!res.ok) { showToast('Não foi possível desfazer a importação.', 'error'); return; }
+    ggramCreatedIds = null;
+    document.getElementById('ggramImportUndoBtn')?.classList.add('hidden');
+    showToast('Importação desfeita, produtos criados removidos.', 'success');
   };
 
   window.adminSendManual = async function (orderItemId) {
