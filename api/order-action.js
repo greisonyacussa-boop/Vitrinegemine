@@ -54,11 +54,23 @@ module.exports = async (req, res) => {
         }
         const approved = findApprovedPayment(data.results, order.total_cents);
         if (approved) {
-          await db("rpc/fulfill_paid_order", {
-            method: "POST",
-            body: JSON.stringify({ p_order_id: order.id, p_payment_id: String(approved.id) }),
-          });
-          await processApiItems(order.id);
+          try {
+            await db("rpc/fulfill_paid_order", {
+              method: "POST",
+              body: JSON.stringify({ p_order_id: order.id, p_payment_id: String(approved.id) }),
+            });
+          } catch (err) {
+            errors += 1;
+            logServerError("order-action", "sync_fulfill", err);
+            continue;
+          }
+          // Provider/chat side effects never undo a paid, delivered order.
+          try {
+            await db("rpc/notify_order_delivered", { method: "POST", body: JSON.stringify({ p_order_id: order.id }) });
+          } catch (err) { logServerError("order-action", "sync_notify", err); }
+          try { await processApiItems(order.id); } catch (err) {
+            logServerError("order-action", "sync_provider", err);
+          }
           updated += 1;
         }
       }
@@ -118,7 +130,7 @@ module.exports = async (req, res) => {
     const testMode = await detectMpTestMode();
     return send(res, 200, { ok: true, checkoutUrl: chooseCheckoutUrl(pref, testMode) });
   } catch (err) {
-    logServerError("order-action", action, err);
+    logServerError("order-action", action === "sync" ? "sync_load" : action, err);
     if (err && err.status) return send(res, 502, { error: "database_error" });
     return send(res, 500, { error: "order_action_failed" });
   }

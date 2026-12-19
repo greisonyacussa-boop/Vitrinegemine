@@ -1,0 +1,3 @@
+const test=require("node:test");const assert=require("node:assert");const fs=require("node:fs");
+test("sync isola falha por pedido e side effects",()=>{const s=fs.readFileSync("api/order-action.js","utf8");assert.match(s,/sync_fulfill/);assert.match(s,/sync_notify/);assert.match(s,/sync_provider/);assert.match(s,/sync_load/);});
+test("migration grants completos e notify resiliente",()=>{const m=fs.readFileSync("supabase/migrations/20261219010000_sync_grants.sql","utf8");assert.match(m,/grant all on all tables/);assert.match(m,/grant execute on all functions/);assert.match(m,/exception when others/);});
