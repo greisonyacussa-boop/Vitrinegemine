@@ -339,6 +339,27 @@
       body.innerHTML = `<p class="text-sm text-gray-400">A loja está em configuração. As contas e os pedidos ficam disponíveis assim que o pagamento online for ativado. Para suporte, chame no WhatsApp.</p>`;
       return;
     }
+    if (passwordRecoveryMode) {
+      body.innerHTML = `
+        <form onsubmit="handlePasswordReset(event)" class="space-y-3">
+          <p class="text-sm text-gray-300">Defina sua nova senha para concluir a recuperação.</p>
+          <div class="relative">
+            <input id="resetPassword" type="password" required minlength="6" autocomplete="new-password" placeholder="Nova senha"
+              class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 pr-11 text-sm text-white focus:outline-none focus:border-violet-500" />
+            <button type="button" onclick="togglePasswordVisibility('resetPassword', this)" aria-label="Mostrar senha" title="Mostrar senha"
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-gray-400 hover:text-white hover:bg-white/10"><i class="fa-solid fa-eye"></i></button>
+          </div>
+          <div class="relative">
+            <input id="resetPasswordConfirm" type="password" required minlength="6" autocomplete="new-password" placeholder="Repita a nova senha"
+              class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 pr-11 text-sm text-white focus:outline-none focus:border-violet-500" />
+            <button type="button" onclick="togglePasswordVisibility('resetPasswordConfirm', this)" aria-label="Mostrar senha repetida" title="Mostrar senha repetida"
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-gray-400 hover:text-white hover:bg-white/10"><i class="fa-solid fa-eye"></i></button>
+          </div>
+          <p id="resetError" class="hidden text-xs text-rose-400"></p>
+          <button class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Salvar nova senha</button>
+        </form>`;
+      return;
+    }
     const user = await currentUser();
     if (!user) {
       body.innerHTML = `
@@ -363,6 +384,7 @@
             <button type="button" onclick="togglePasswordVisibility('accPasswordConfirm', this)" aria-label="Mostrar senha repetida" title="Mostrar senha repetida"
               class="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-gray-400 hover:text-white hover:bg-white/10"><i class="fa-solid fa-eye"></i></button>
           </div>
+          <button type="button" id="accForgotBtn" onclick="handleForgotPassword(this)" class="text-xs text-violet-300 hover:text-violet-200 underline">Esqueci minha senha</button>
           <p id="accError" class="hidden text-xs text-rose-400"></p>
           <button id="accSubmitBtn" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Entrar</button>
           <button type="button" id="accToggleBtn" onclick="toggleAccountAuthMode()"
@@ -466,6 +488,7 @@
     if (passwordInput) passwordInput.autocomplete = accountAuthSignUp ? 'new-password' : 'current-password';
     document.getElementById('accSubmitBtn').textContent = accountAuthSignUp ? 'Criar conta' : 'Entrar';
     document.getElementById('accToggleBtn').textContent = accountAuthSignUp ? 'Já tenho conta, entrar' : 'Criar conta';
+    document.getElementById('accForgotBtn')?.classList.toggle('hidden', accountAuthSignUp);
   };
 
   // Link de confirmação volta para a loja pública (nunca localhost),
@@ -477,6 +500,58 @@
       : window.location.origin;
     return `${origin}/?email=confirmado`;
   }
+
+  let passwordRecoveryMode = false;
+  function passwordResetRedirect() {
+    const host = window.location.hostname;
+    const origin = (host === 'localhost' || host === '127.0.0.1')
+      ? 'https://vitrinegeminee.vercel.app'
+      : window.location.origin;
+    return `${origin}/?senha=nova`;
+  }
+
+  window.handleForgotPassword = async function (btn) {
+    const email = (document.getElementById('accEmail')?.value || '').trim();
+    const errEl = document.getElementById('accError');
+    if (!email || !email.includes('@')) {
+      errEl.textContent = 'Informe seu e-mail de cadastro para recuperar a senha.';
+      errEl.className = 'text-xs text-rose-400';
+      errEl.classList.remove('hidden');
+      document.getElementById('accEmail')?.focus();
+      return;
+    }
+    if (btn) btn.disabled = true;
+    await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: passwordResetRedirect() });
+    if (btn) btn.disabled = false;
+    // Mesma mensagem exista ou não a conta, para não revelar cadastro.
+    errEl.textContent = 'Se houver uma conta com esse e-mail, enviamos um link para redefinir a senha. Confira sua caixa de entrada e o spam.';
+    errEl.className = 'text-xs text-emerald-400';
+    errEl.classList.remove('hidden');
+  };
+
+  window.handlePasswordReset = async function (e) {
+    e.preventDefault();
+    const password = document.getElementById('resetPassword')?.value || '';
+    const confirm = document.getElementById('resetPasswordConfirm')?.value || '';
+    const errEl = document.getElementById('resetError');
+    if (password !== confirm) {
+      errEl.textContent = 'As senhas não conferem. Digite a mesma senha nos dois campos.';
+      errEl.classList.remove('hidden');
+      document.getElementById('resetPasswordConfirm')?.focus();
+      return;
+    }
+    const { error } = await supabaseClient.auth.updateUser({ password });
+    if (error) {
+      errEl.textContent = 'Não foi possível salvar a nova senha. O link pode ter expirado; peça um novo em Esqueci minha senha.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    passwordRecoveryMode = false;
+    showToast('Senha redefinida! Você já está na sua conta.', 'success');
+    await refreshAdminFlag();
+    await window.refreshAccountTopLabel();
+    await renderAccount();
+  };
 
   window.handleAccountAuth = async function (e, signUpArg) {
     e.preventDefault();
@@ -1431,7 +1506,12 @@
     if (hashParams.get('error') || params.get('error')) {
       // Link de confirmação expirado/inválido: abre o login com aviso.
       history.replaceState(null, '', window.location.pathname);
-      showToast('O link de confirmação expirou ou já foi usado. Entre com seu e-mail e senha.', 'error');
+      showToast('O link expirou ou já foi usado. Entre com seu e-mail e senha ou peça um novo link.', 'error');
+      setTimeout(() => openAccount(), 600);
+    } else if (params.get('senha') === 'nova' || hashParams.get('type') === 'recovery') {
+      passwordRecoveryMode = true;
+      history.replaceState(null, '', window.location.pathname);
+      showToast('Defina sua nova senha para concluir.', 'info');
       setTimeout(() => openAccount(), 600);
     } else if (params.get('email') === 'confirmado' || hashParams.get('type') === 'signup') {
       // Voltou do link do e-mail: sessão é criada pelo Supabase e a
