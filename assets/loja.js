@@ -1094,6 +1094,9 @@
             <button id="ggramApplyBtn" onclick="syncGgramServices('apply')" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Aplicar casamentos confiantes</button>
             <button onclick="importGgramAll('preview')" class="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold">Importar todos os serviços (+200%)</button>
             <button id="ggramImportApplyBtn" onclick="importGgramAll('apply')" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar importação</button>
+            <button onclick="repriceGgramImported('reprice_preview')" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">Reajustar importados (tabela antiga)</button>
+            <button id="ggramRepriceApplyBtn" onclick="repriceGgramImported('reprice_apply')" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar reajuste</button>
+            <button id="ggramRepriceUndoBtn" onclick="undoGgramReprice()" class="hidden px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer reajuste</button>
             <button id="ggramImportUndoBtn" onclick="undoGgramImport()" class="hidden px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer importação</button>
             <button id="ggramUndoBtn" onclick="undoGgramSync()" class="hidden px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer última sincronização</button>
           </div>
@@ -1512,6 +1515,36 @@
     ggramCreatedIds = null;
     document.getElementById('ggramImportUndoBtn')?.classList.add('hidden');
     showToast('Importação desfeita, produtos criados removidos.', 'success');
+  };
+
+  let ggramRepricePrevious = null;
+  window.repriceGgramImported = async function (mode) {
+    const box = document.getElementById('ggramSyncReport');
+    if (box) box.textContent = mode === 'reprice_apply' ? 'Reajustando preços…' : 'Calculando reajuste pela tabela antiga…';
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const res = await fetch('/api/smm-import', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData?.session?.access_token || ''}` }, body: JSON.stringify({ mode }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { if (box) box.innerHTML = `<span class="text-red-300">Não foi possível reajustar (${esc(data.error || 'erro')}${data.stage ? ' • ' + esc(data.stage) : ''}).</span>`; return; }
+    if (mode === 'reprice_apply') {
+      ggramRepricePrevious = data.previous || [];
+      document.getElementById('ggramRepriceUndoBtn')?.classList.toggle('hidden', !ggramRepricePrevious.length);
+      document.getElementById('ggramRepriceApplyBtn')?.classList.add('hidden');
+      showToast(`${data.updated} produto(s) reajustados!`, 'success');
+      if (box) box.textContent = `${data.updated} produtos importados reajustados para a tabela antiga (nunca abaixo de custo + 200%).`;
+      return;
+    }
+    document.getElementById('ggramRepriceApplyBtn')?.classList.toggle('hidden', !data.total);
+    if (box) box.innerHTML = `<p><b class="text-gray-200">${data.total} produtos</b> serão reajustados (100 → R$ 10, 250 → R$ 20, 500 → R$ 35, 1000 → R$ 60, nunca abaixo de custo + 200%). ${data.unchanged || 0} já estão no preço.</p>` +
+      (data.examples || []).map((e) => `<p>${esc(e.name)} — R$ ${Number(e.from).toFixed(2)} → R$ ${Number(e.to).toFixed(2)}</p>`).join('');
+  };
+  window.undoGgramReprice = async function () {
+    if (!ggramRepricePrevious?.length) return;
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const res = await fetch('/api/smm-import', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData?.session?.access_token || ''}` }, body: JSON.stringify({ mode: 'reprice_undo', previous: ggramRepricePrevious }) });
+    if (!res.ok) { showToast('Não foi possível desfazer o reajuste.', 'error'); return; }
+    ggramRepricePrevious = null;
+    document.getElementById('ggramRepriceUndoBtn')?.classList.add('hidden');
+    showToast('Reajuste desfeito, preços anteriores restaurados.', 'success');
   };
 
   window.adminSendManual = async function (orderItemId) {

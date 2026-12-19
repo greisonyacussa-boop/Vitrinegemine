@@ -1,6 +1,6 @@
 const { configured, send, db, authUser, readJson, logServerError } = require("./_lib");
 const { smmConfigured, createSmmClient } = require("./_smm");
-const { planImport } = require("./_ggram-import");
+const { planImport, planReprice } = require("./_ggram-import");
 
 // Importação completa dos serviços Ggram como produtos (custo + 200%).
 // Admin-only. preview mostra contagem/exemplos; apply cria; undo apaga os criados.
@@ -14,7 +14,7 @@ module.exports = async (req, res) => {
     const [profile] = await db(`profiles?id=eq.${user.id}&select=is_admin`);
     if (!profile || !profile.is_admin) return send(res, 403, { error: "admin_only" });
     const body = await readJson(req);
-    const mode = ["apply", "undo"].includes(body.mode) ? body.mode : "preview";
+    const mode = ["apply", "undo", "reprice_preview", "reprice_apply", "reprice_undo"].includes(body.mode) ? body.mode : "preview";
 
     if (mode === "undo") {
       const ids = (Array.isArray(body.createdIds) ? body.createdIds : []).slice(0, 2000);
@@ -27,11 +27,50 @@ module.exports = async (req, res) => {
       return send(res, 200, { ok: true, removed });
     }
 
+    if (mode === "reprice_undo") {
+      const previous = (Array.isArray(body.previous) ? body.previous : []).slice(0, 2000)
+        .filter((x) => x && String(x.id||"").startsWith("ggram_") && Number(x.price) > 0);
+      const groups = {};
+      for (const x of previous) (groups[Number(x.price)] ||= []).push(x.id);
+      let restored = 0;
+      for (const [price, ids] of Object.entries(groups)) {
+        for (let i = 0; i < ids.length; i += 100) {
+          const chunk = ids.slice(i, i + 100).map(encodeURIComponent).join(",");
+          await db(`products?id=in.(${chunk})`, { method: "PATCH", body: JSON.stringify({ price: Number(price), base_price: Number(price) }), prefer: "return=minimal" });
+          restored += Math.min(100, ids.length - i);
+        }
+      }
+      return send(res, 200, { ok: true, restored });
+    }
+
     stage = "provider_services";
     const servicesResult = await createSmmClient().listServices();
     if (!servicesResult.ok || !Array.isArray(servicesResult.data)) {
       return send(res, 502, { error: "provider_services_failed" });
     }
+    if (mode === "reprice_preview" || mode === "reprice_apply") {
+      stage = "load_imported";
+      const imported = await db("products?id=like.ggram_*&select=id,name,price,smm_service_id,smm_quantity&limit=2000");
+      const { changes, unchanged, skipped } = planReprice(imported, servicesResult.data);
+      const examples = changes.slice(0, 8);
+      if (mode === "reprice_preview") {
+        return send(res, 200, { ok: true, mode, total: changes.length, unchanged, skipped, examples });
+      }
+      stage = "update_prices";
+      const previous = changes.map((c) => ({ id: c.id, price: c.from }));
+      const groups = {};
+      for (const c of changes) (groups[c.to] ||= []).push(c.id);
+      let updated = 0;
+      for (const [price, ids] of Object.entries(groups)) {
+        for (let i = 0; i < ids.length; i += 100) {
+          const chunk = ids.slice(i, i + 100).map(encodeURIComponent).join(",");
+          await db(`products?id=in.(${chunk})`, { method: "PATCH", body: JSON.stringify({ price: Number(price), base_price: Number(price) }), prefer: "return=minimal" });
+          updated += Math.min(100, ids.length - i);
+        }
+      }
+      return send(res, 200, { ok: true, mode, updated, unchanged, skipped, previous, examples });
+    }
+
     stage = "load_existing";
     const existing = await db("products?select=smm_service_id,smm_quantity&limit=2000");
     const { plan, skippedExcluded, skippedDuplicate } = planImport(servicesResult.data, existing);
