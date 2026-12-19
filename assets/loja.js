@@ -324,6 +324,15 @@
     if (typeof refreshNotificationsBadge === 'function') refreshNotificationsBadge();
   };
 
+  // WhatsApp brasileiro: aceita com/sem +55, exige DDD + celular de 9 dígitos.
+  function normalizeWhatsappBR(value) {
+    let digits = String(value || '').replace(/\D/g, '');
+    if (digits.startsWith('55') && digits.length > 11) digits = digits.slice(2);
+    if (!/^[1-9][0-9]9[0-9]{8}$/.test(digits)) return null;
+    return '55' + digits;
+  }
+  window.normalizeWhatsappBR = normalizeWhatsappBR;
+
   async function renderAccount() {
     const body = document.getElementById('accountBody');
     if (!isCloudMode || !supabaseClient) {
@@ -334,13 +343,19 @@
     if (!user) {
       body.innerHTML = `
         <form onsubmit="handleAccountAuth(event)" class="space-y-3">
+          <div id="accSignupFields" class="hidden space-y-3">
+            <input id="accName" type="text" autocomplete="name" placeholder="Seu nome completo"
+              class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+            <input id="accWhatsapp" type="tel" autocomplete="tel" inputmode="tel" placeholder="Seu WhatsApp com DDD (ex.: 21 99999-9999)"
+              class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+          </div>
           <input id="accEmail" type="email" required placeholder="Seu e-mail"
             class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
           <input id="accPassword" type="password" required minlength="6" placeholder="Sua senha"
             class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
           <p id="accError" class="hidden text-xs text-rose-400"></p>
-          <button class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Entrar</button>
-          <button type="button" onclick="handleAccountAuth(event, true)"
+          <button id="accSubmitBtn" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Entrar</button>
+          <button type="button" id="accToggleBtn" onclick="toggleAccountAuthMode()"
             class="w-full py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold text-sm">Criar conta</button>
           <p class="text-[11px] text-gray-500">Sua conta guarda seus pedidos e entregas aqui na plataforma.</p>
         </form>`;
@@ -349,7 +364,8 @@
     body.innerHTML = `
       <div class="flex flex-col lg:flex-row gap-6 lg:gap-10">
         <aside class="lg:w-72 shrink-0 lg:border-r lg:border-white/10 lg:pr-8">
-          <p class="text-base font-semibold text-white truncate">${esc(user.email)}</p>
+          <p class="text-base font-semibold text-white truncate">${esc(user.user_metadata?.full_name || user.user_metadata?.name || user.email)}</p>
+          <p class="text-xs text-gray-500 truncate">${esc(user.email)}</p>
           <p class="text-sm text-gray-500 mb-5">Área do cliente UltraView</p>
           <nav class="flex lg:flex-col gap-2 text-base overflow-x-auto pb-1 lg:pb-0">
             <button onclick="setAccountSection('resumo')" class="account-nav text-left whitespace-nowrap px-4 py-3 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-house w-5"></i> Resumo</button>
@@ -361,6 +377,16 @@
           </nav>
         </aside>
         <section class="flex-1 min-w-0">
+          ${(!user.user_metadata?.full_name && !user.user_metadata?.name) || !(user.user_metadata?.whatsapp || user.user_metadata?.phone) ? `
+          <div class="mb-5 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
+            <p class="text-sm font-bold text-amber-200">Complete seu cadastro</p>
+            <p class="text-xs text-gray-400 mt-1">Informe nome e WhatsApp para a UltraView identificar seus pedidos e falar com você.</p>
+            <div class="grid sm:grid-cols-2 gap-2.5 mt-3">
+              <input id="profileName" type="text" autocomplete="name" placeholder="Seu nome completo" value="${esc(user.user_metadata?.full_name || user.user_metadata?.name || '')}" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+              <input id="profileWhatsapp" type="tel" autocomplete="tel" inputmode="tel" placeholder="WhatsApp com DDD" value="${esc(user.user_metadata?.whatsapp || user.user_metadata?.phone || '')}" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <button onclick="saveCustomerProfile(this)" class="mt-3 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Salvar cadastro</button>
+          </div>` : ''}
           <div id="accountResumo" class="hidden"></div>
           <div id="accountNotificacoes" class="hidden"></div>
           <div id="accountConversas" class="hidden"></div>
@@ -405,13 +431,34 @@
     } catch (e) { /* status continua visível do banco */ }
   };
 
-  window.handleAccountAuth = async function (e, signUp) {
+  let accountAuthSignUp = false;
+  window.toggleAccountAuthMode = function () {
+    accountAuthSignUp = !accountAuthSignUp;
+    document.getElementById('accSignupFields').classList.toggle('hidden', !accountAuthSignUp);
+    document.getElementById('accSubmitBtn').textContent = accountAuthSignUp ? 'Criar conta' : 'Entrar';
+    document.getElementById('accToggleBtn').textContent = accountAuthSignUp ? 'Já tenho conta, entrar' : 'Criar conta';
+  };
+
+  window.handleAccountAuth = async function (e, signUpArg) {
     e.preventDefault();
+    const signUp = typeof signUpArg === 'boolean' ? signUpArg : accountAuthSignUp;
     const email = document.getElementById('accEmail').value.trim();
     const password = document.getElementById('accPassword').value;
     const errEl = document.getElementById('accError');
+    let metadata = null;
+    if (signUp) {
+      const name = (document.getElementById('accName')?.value || '').trim();
+      const whatsapp = normalizeWhatsappBR(document.getElementById('accWhatsapp')?.value || '');
+      if (name.length < 2 || !whatsapp) {
+        errEl.textContent = 'Para criar a conta, informe seu nome e um WhatsApp válido com DDD.';
+        errEl.className = 'text-xs text-rose-400';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      metadata = { full_name: name, name, phone: whatsapp, whatsapp };
+    }
     const { data, error } = signUp
-      ? await supabaseClient.auth.signUp({ email, password })
+      ? await supabaseClient.auth.signUp({ email, password, options: { data: metadata } })
       : await supabaseClient.auth.signInWithPassword({ email, password });
     if (error) {
       errEl.textContent = signUp ? 'Não foi possível criar a conta. Tente entrar.' : 'E-mail ou senha inválidos.';
@@ -426,6 +473,18 @@
     showToast(signUp ? 'Conta criada!' : 'Bem-vindo!', 'success');
     await refreshAdminFlag();
     await window.refreshAccountTopLabel();
+    await renderAccount();
+  };
+
+  window.saveCustomerProfile = async function (btn) {
+    const name = (document.getElementById('profileName')?.value || '').trim();
+    const whatsapp = normalizeWhatsappBR(document.getElementById('profileWhatsapp')?.value || '');
+    if (name.length < 2 || !whatsapp) { showToast('Informe seu nome e um WhatsApp válido com DDD.', 'error'); return; }
+    if (btn) btn.disabled = true;
+    const { error } = await supabaseClient.auth.updateUser({ data: { full_name: name, name, phone: whatsapp, whatsapp } });
+    if (btn) btn.disabled = false;
+    if (error) { showToast('Não foi possível salvar. Tente de novo.', 'error'); return; }
+    showToast('Cadastro atualizado!', 'success');
     await renderAccount();
   };
 
@@ -832,16 +891,16 @@
           <button onclick="renderAdminOrders()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold"><i class="fa-solid fa-rotate-right mr-1.5"></i>Atualizar</button>
         </div>
         <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-5">
-          ${[['adminStatPending','Entregas aguardando você','fa-box-open','text-amber-300'],['adminStatAwaiting','Aguardando pagamento','fa-clock','text-cyan-300'],['adminStatDelivered','Entregues recentes','fa-circle-check','text-emerald-300'],['adminStatUnread','Mensagens não lidas','fa-comments','text-violet-300']].map(([id,label,icon,color])=>`
-          <div class="rounded-2xl bg-black/25 border border-white/10 p-4">
-            <div class="flex items-center justify-between text-[11px] font-semibold text-gray-400"><span>${label}</span><i class="fa-solid ${icon} ${color}"></i></div>
-            <p id="${id}" class="text-3xl font-extrabold text-white mt-2">–</p>
-          </div>`).join('')}
+          ${[['adminStatPending','Entregas aguardando você','fa-box-open','text-amber-300','pending'],['adminStatAwaiting','Aguardando pagamento','fa-clock','text-cyan-300','awaiting'],['adminStatDelivered','Entregues recentes','fa-circle-check','text-emerald-300','delivered'],['adminStatUnread','Mensagens não lidas','fa-comments','text-violet-300','unread']].map(([id,label,icon,color,go])=>`
+          <button type="button" onclick="adminStatGo('${go}')" aria-label="Ver ${label}" class="text-left rounded-2xl bg-black/25 border border-white/10 p-4 cursor-pointer hover:border-violet-500/50 hover:bg-black/40 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">
+            <span class="flex items-center justify-between text-[11px] font-semibold text-gray-400"><span>${label}</span><i class="fa-solid ${icon} ${color}"></i></span>
+            <span id="${id}" class="block text-3xl font-extrabold text-white mt-2">–</span>
+          </button>`).join('')}
         </div>
       </section>
 
       <div class="grid xl:grid-cols-5 gap-5 items-start">
-        <section aria-label="Conversas dos pedidos" class="xl:col-span-3 rounded-3xl border border-white/10 bg-[#10101c] p-5">
+        <section id="adminConversationsSection" aria-label="Conversas dos pedidos" class="xl:col-span-3 rounded-3xl border border-white/10 bg-[#10101c] p-5">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div><h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-comments text-violet-400 mr-2"></i>Conversas</h3>
             <p class="text-xs text-gray-500 mt-0.5">Mensagens dos clientes, mais recentes primeiro. Não lidas em destaque.</p></div>
@@ -874,7 +933,7 @@
         </section>
       </div>
 
-      <section aria-label="Pedidos recentes" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
+      <section id="adminOrdersSection" aria-label="Pedidos recentes" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div><h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-receipt text-emerald-300 mr-2"></i>Pedidos recentes</h3>
           <p class="text-xs text-gray-500 mt-0.5">Filtre por status ou busque pelo produto e código do pedido.</p></div>
@@ -893,7 +952,7 @@
         <div id="adminOrdersList" class="grid md:grid-cols-2 2xl:grid-cols-3 gap-3 text-sm text-gray-400">Carregando…</div>
       </section>
 
-      <section aria-label="Entregas pendentes" class="rounded-3xl border border-amber-500/25 bg-[#12101a] p-5">
+      <section id="adminPendingSection" aria-label="Entregas pendentes" class="rounded-3xl border border-amber-500/25 bg-[#12101a] p-5">
         <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-box-open text-amber-300 mr-2"></i>Entregas aguardando você</h3>
         <p class="text-xs text-gray-500 mt-1 mb-4">Pedidos pagos esperando envio manual ou reenvio ao provedor.</p>
         <div id="adminPendingDeliveries" class="grid lg:grid-cols-2 gap-3 text-sm text-gray-400">Carregando…</div>
@@ -919,6 +978,18 @@
     productsTab.parentElement.appendChild(panel);
   }
 
+
+  window.adminStatGo = function (go) {
+    const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (go === 'pending') { scrollTo('adminPendingSection'); return; }
+    if (go === 'unread') { scrollTo('adminConversationsSection'); return; }
+    const statusEl = document.getElementById('adminOrderStatus');
+    if (statusEl) {
+      statusEl.value = go === 'awaiting' ? 'awaiting_payment' : go === 'delivered' ? 'delivered' : '';
+      if (typeof paintAdminOrdersList === 'function') paintAdminOrdersList();
+    }
+    scrollTo('adminOrdersSection');
+  };
 
   window.exportOrdersCsv = async function () {
     if (!isCloudMode || !supabaseClient) { showToast('Conecte o Supabase para exportar pedidos.', 'info'); return; }
