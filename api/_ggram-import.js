@@ -65,4 +65,36 @@ function planImport(services, existingProducts) {
   }
   return { plan, skippedExcluded, skippedDuplicate };
 }
-module.exports = { planImport, packagesFor, priceFor, networkOf, MIN_PRICE, MARKUP };
+// Tabela antiga dele por quantidade do pacote.
+const TABLE = [[100,10],[250,20],[500,35],[1000,60]];
+function tablePrice(quantity) {
+  const q = Number(quantity) || 0;
+  if (q <= 100) return Math.max(4.9, Math.round(q * 0.1 * 100) / 100);
+  for (let i = 1; i < TABLE.length; i++) {
+    if (q <= TABLE[i][0]) {
+      const [q0,p0]=TABLE[i-1], [q1,p1]=TABLE[i];
+      return Math.round((p0 + (p1-p0)*(q-q0)/(q1-q0)) * 100) / 100;
+    }
+  }
+  return Math.round((60 + (q-1000)*0.05) * 100) / 100;
+}
+function repriceFor(service, quantity) {
+  const { cost, price: floor } = priceFor(service, quantity); // custo+200%, mínimo
+  const table = tablePrice(quantity);
+  return { cost, floor, table, price: Math.max(floor, table) };
+}
+function planReprice(products, services) {
+  const byId = new Map((services||[]).map(s=>[String(s.service), s]));
+  const changes=[]; let unchanged=0, skipped=0;
+  for (const prod of products||[]) {
+    if (!String(prod.id||"").startsWith("ggram_")) { skipped+=1; continue; }
+    const service = byId.get(String(prod.smm_service_id));
+    if (!service) { skipped+=1; continue; }
+    const quantity = Number(prod.smm_quantity) || 0;
+    const { cost, price } = repriceFor(service, quantity);
+    if (Math.abs(Number(prod.price)-price) < 0.005) { unchanged+=1; continue; }
+    changes.push({ id: prod.id, name: prod.name, quantity, cost, from: Number(prod.price), to: price });
+  }
+  return { changes, unchanged, skipped };
+}
+module.exports = { planImport, packagesFor, priceFor, networkOf, MIN_PRICE, MARKUP, tablePrice, repriceFor, planReprice };

@@ -47,3 +47,28 @@ test("produto importado tem id determinístico (products.id é texto sem default
   assert.equal(plan[0].id, "ggram_1990_100");
   assert.ok(plan.every((p) => typeof p.id === "string" && p.id.length > 0));
 });
+
+const { tablePrice, repriceFor, planReprice } = require("../api/_ggram-import");
+test("tabela antiga por quantidade", () => {
+  assert.equal(tablePrice(100), 10);
+  assert.equal(tablePrice(250), 20);
+  assert.equal(tablePrice(500), 35);
+  assert.equal(tablePrice(1000), 60);
+  assert.ok(tablePrice(5000) > 60);
+});
+test("reajuste nunca abaixo de custo+200%", () => {
+  const cheap = { service: 1, name: "Instagram Seguidores Mundial", rate: 2.7 };
+  assert.equal(repriceFor(cheap, 100).price, 10);
+  const expensive = { service: 2, name: "Instagram Seguidores Brasileiros", rate: 200 };
+  assert.ok(repriceFor(expensive, 100).price >= 60);
+});
+test("reajuste só importados ggram_", () => {
+  const services = [{ service: 1990, name: "Instagram Seguidores Mundial", rate: 2.7 }];
+  const products = [
+    { id: "ggram_1990_100", name: "100 Seguidores", price: 4.9, smm_service_id: 1990, smm_quantity: 100 },
+    { id: "seguidores-antigo", name: "100 Seguidores Internacionais", price: 10, smm_service_id: 1990, smm_quantity: 100 },
+  ];
+  const { changes } = planReprice(products, services);
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].to, 10);
+});
