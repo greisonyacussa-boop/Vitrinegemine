@@ -501,6 +501,8 @@
         </span>
       </div>
 
+      <div id="adminAlerts" class="mt-4 space-y-2"></div>
+
       <!-- Cards de Resumo do Admin -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 my-6">
         <div class="bg-[#13131f] border border-white/10 rounded-2xl p-4">
@@ -559,10 +561,33 @@
               class="w-full bg-[#13131f] border border-white/10 rounded-xl pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500"
             />
           </div>
-          <p class="text-xs text-gray-400">
-            <i class="fa-solid fa-circle-info text-cyan-400 mr-1"></i>
-            Altere o estoque diretamente nos botões <strong>- / +</strong> ou digitando o número.
-          </p>
+          <div class="flex flex-wrap gap-2 items-center">
+            <select id="adminFilterCategory" onchange="renderAdminProducts()" class="bg-[#13131f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white"><option value="">Todas as categorias</option></select>
+            <select id="adminFilterDelivery" onchange="renderAdminProducts()" class="bg-[#13131f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white">
+              <option value="">Toda entrega</option><option value="manual">Manual</option><option value="auto">Automática (mensagem)</option><option value="api">API Ggram</option>
+            </select>
+            <label class="inline-flex items-center gap-2 text-xs text-amber-200 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2.5 cursor-pointer"><input type="checkbox" id="adminFilterNoMessage" onchange="renderAdminProducts()" class="accent-amber-500" /> Automático sem mensagem</label>
+            <button onclick="exportProductsCsv()" class="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-semibold">Exportar produtos CSV</button>
+            <button onclick="exportOrdersCsv()" class="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-semibold">Exportar pedidos CSV</button>
+          </div>
+        </div>
+
+        <div id="adminBulkBar" class="hidden bg-violet-500/10 border border-violet-500/30 rounded-2xl p-4 space-y-3">
+          <p class="text-sm font-bold text-white"><span id="adminBulkCount">0</span> produto(s) selecionado(s) — preencha só o que quer mudar</p>
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+            <input id="bulkPrice" type="number" step="0.01" min="0" placeholder="Preço R$" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" />
+            <input id="bulkPercent" type="number" step="0.1" placeholder="Ajuste % (+10 / -5)" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" />
+            <input id="bulkStock" type="number" step="1" min="0" placeholder="Estoque" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" />
+            <select id="bulkCategory" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white"><option value="">Categoria: manter</option></select>
+            <select id="bulkDelivery" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white"><option value="">Entrega: manter</option><option value="manual">Manual</option><option value="auto">Automática</option><option value="api">API Ggram</option></select>
+            <select id="bulkActive" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white"><option value="">Status: manter</option><option value="true">Ativar</option><option value="false">Desativar</option></select>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="applyBulkEdit()" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Aplicar nos selecionados</button>
+            <button onclick="clearAdminSelection()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">Limpar seleção</button>
+            <button onclick="deleteSelectedProducts()" class="px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold">Excluir selecionados</button>
+          </div>
+          <div id="adminBulkReport" class="text-xs text-gray-300 space-y-1"></div>
         </div>
 
         <div class="bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden">
@@ -570,6 +595,7 @@
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="bg-white/5 text-gray-400 text-xs uppercase tracking-wider border-b border-white/10">
+                  <th class="py-3.5 px-4 w-10"><input type="checkbox" id="adminSelectAll" onchange="toggleSelectAllAdmin(this.checked)" class="accent-violet-600" title="Selecionar visíveis" /></th>
                   <th class="py-3.5 px-4">Produto</th>
                   <th class="py-3.5 px-4">Categoria</th>
                   <th class="py-3.5 px-4">Preço Venda</th>
@@ -3157,16 +3183,51 @@
     // =========================================================================
     // 8. GESTÃO DE PRODUTOS E ESTOQUE MANUAL NO ADMIN
     // =========================================================================
+    const adminSelected = new Set();
+    let adminVisibleIds = [];
+
+    function fillAdminCategoryOptions() {
+      const cats = [...new Set(products.map((p) => p.category).filter(Boolean))].sort();
+      const filter = document.getElementById('adminFilterCategory');
+      if (filter && filter.options.length <= 1) cats.forEach((c) => filter.add(new Option(c, c)));
+      const bulk = document.getElementById('bulkCategory');
+      if (bulk && bulk.options.length <= 1) cats.forEach((c) => bulk.add(new Option(c, c)));
+    }
+    function updateBulkBar() {
+      const bar = document.getElementById('adminBulkBar');
+      if (!bar) return;
+      bar.classList.toggle('hidden', adminSelected.size === 0);
+      document.getElementById('adminBulkCount').textContent = adminSelected.size;
+    }
+    function toggleAdminSelect(id, checked) {
+      checked ? adminSelected.add(id) : adminSelected.delete(id);
+      updateBulkBar();
+    }
+    function toggleSelectAllAdmin(checked) {
+      adminVisibleIds.forEach((id) => checked ? adminSelected.add(id) : adminSelected.delete(id));
+      renderAdminProducts();
+    }
+    function clearAdminSelection() { adminSelected.clear(); renderAdminProducts(); }
+
     function renderAdminProducts() {
+      fillAdminCategoryOptions();
       const tbody = document.getElementById('adminProductsTableBody');
       const query = (document.getElementById('adminSearchInput')?.value || '').trim().toLowerCase();
+      const fCat = document.getElementById('adminFilterCategory')?.value || '';
+      const fDel = document.getElementById('adminFilterDelivery')?.value || '';
+      const fNoMsg = document.getElementById('adminFilterNoMessage')?.checked;
 
-      const list = products.filter(
-        (p) => !query || p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query)
+      const list = products.filter((p) =>
+        (!query || p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query)) &&
+        (!fCat || p.category === fCat) &&
+        (!fDel || (p.deliveryType || 'manual') === fDel) &&
+        (!fNoMsg || (p.deliveryType === 'auto' && !p.hasDeliveryMessage))
       );
+      adminVisibleIds = list.map((p) => p.id);
+      updateBulkBar();
 
       if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-gray-400">Nenhum produto encontrado.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-gray-400">Nenhum produto encontrado.</td></tr>`;
         return;
       }
 
@@ -3181,6 +3242,7 @@
 
           return `
             <tr class="hover:bg-white/[0.02] transition">
+              <td class="py-3.5 px-4"><input type="checkbox" ${adminSelected.has(p.id) ? 'checked' : ''} onchange="toggleAdminSelect('${p.id}', this.checked)" class="accent-violet-600" /></td>
               <td class="py-3.5 px-4">
                 <div class="flex items-center gap-3">
                   ${adminThumb}
@@ -3225,6 +3287,9 @@
                 <div class="inline-flex items-center gap-1.5">
                   <button onclick="openProductForm('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/30 text-violet-300 text-xs font-semibold transition" title="Editar produto">
                     <i class="fa-solid fa-pen"></i>
+                  </button>
+                  <button onclick="duplicateProduct('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-300 text-xs font-semibold transition" title="Duplicar produto">
+                    <i class="fa-solid fa-copy"></i>
                   </button>
                   <button onclick="requestDeleteProduct('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 text-xs font-semibold transition" title="Excluir produto">
                     <i class="fa-solid fa-trash"></i>
@@ -3317,6 +3382,112 @@
           showToast('Produto excluído com sucesso.', 'info');
         }
       );
+    }
+
+
+    async function duplicateProduct(id) {
+      const p = products.find((item) => item.id === id);
+      if (!p) return;
+      const copy = { ...p, id: 'p_' + Date.now(), name: p.name + ' (cópia)', active: false, hasDeliveryMessage: false };
+      delete copy.deliveryMessage;
+      if (isCloudMode && supabaseClient) {
+        const { error } = await supabaseClient.from('products').insert([mapProductToDB(copy)]);
+        if (error) { showToast('Erro ao duplicar no Supabase.', 'error'); return; }
+      }
+      products.unshift(copy);
+      saveProducts(); updateAdminStats(); renderAdminProducts(); renderStoreProducts();
+      showToast(p.deliveryType === 'auto'
+        ? 'Produto duplicado como oculto. A mensagem de entrega não é copiada: edite a cópia e escreva a mensagem.'
+        : 'Produto duplicado como oculto. Edite e ative quando estiver pronto.', 'success');
+    }
+
+    function csvCell(v) { return '"' + String(v ?? '').replace(/"/g, '""') + '"'; }
+    function downloadCsv(filename, rows) {
+      const blob = new Blob(['\ufeff' + rows.map((r) => r.map(csvCell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+    function exportProductsCsv() {
+      const rows = [['id','nome','categoria','preco','estoque','ativo','entrega','servico_ggram','quantidade_pacote','tem_mensagem']];
+      products.forEach((p) => rows.push([p.id,p.name,p.category,Number(p.price||0).toFixed(2).replace('.',','),p.stock,p.active?'sim':'não',p.deliveryType||'manual',p.smmServiceId||'',p.smmQuantity||'',p.hasDeliveryMessage?'sim':'não']));
+      downloadCsv('produtos-ultraview.csv', rows);
+      showToast(rows.length - 1 + ' produto(s) exportado(s) em CSV.', 'success');
+    }
+
+    async function applyBulkEdit() {
+      const selected = products.filter((p) => adminSelected.has(p.id));
+      if (!selected.length) return;
+      const priceRaw = document.getElementById('bulkPrice').value;
+      const percentRaw = document.getElementById('bulkPercent').value;
+      const stockRaw = document.getElementById('bulkStock').value;
+      const category = document.getElementById('bulkCategory').value;
+      const delivery = document.getElementById('bulkDelivery').value;
+      const activeRaw = document.getElementById('bulkActive').value;
+      const changes = [];
+      if (priceRaw !== '') changes.push('preço para ' + formatBRL(Number(priceRaw)));
+      if (percentRaw !== '') changes.push('preço ' + (Number(percentRaw) >= 0 ? '+' : '') + percentRaw + '%');
+      if (stockRaw !== '') changes.push('estoque para ' + stockRaw);
+      if (category) changes.push('categoria para ' + category);
+      if (delivery) changes.push('entrega para ' + delivery);
+      if (activeRaw !== '') changes.push(activeRaw === 'true' ? 'ativar' : 'desativar');
+      if (!changes.length) { showToast('Preencha pelo menos um campo para aplicar em massa.', 'info'); return; }
+
+      openConfirmModal('Aplicar em massa',
+        'Aplicar em ' + selected.length + ' produto(s): ' + changes.join(', ') + '?',
+        async () => {
+          const report = [];
+          let okCount = 0;
+          for (const p of selected) {
+            if (delivery === 'auto' && !p.hasDeliveryMessage) { report.push('⚠️ ' + p.name + ': sem mensagem de entrega, entrega não alterada.'); }
+            if (delivery === 'api' && (!p.smmServiceId || !p.smmQuantity)) { report.push('⚠️ ' + p.name + ': sem serviço/quantidade Ggram, entrega não alterada.'); }
+            const patch = {};
+            if (priceRaw !== '') patch.price = Math.max(0, Number(priceRaw));
+            if (percentRaw !== '') patch.price = Math.max(0.01, Math.round(Number(p.price || 0) * (1 + Number(percentRaw) / 100) * 100) / 100);
+            if (stockRaw !== '') patch.stock = Math.max(0, parseInt(stockRaw, 10) || 0);
+            if (category) patch.category = category;
+            if (delivery && !(delivery === 'auto' && !p.hasDeliveryMessage) && !(delivery === 'api' && (!p.smmServiceId || !p.smmQuantity))) patch.delivery_type = delivery;
+            if (activeRaw !== '') patch.active = activeRaw === 'true';
+            if (!Object.keys(patch).length) continue;
+            if (isCloudMode && supabaseClient) {
+              const { error } = await supabaseClient.from('products').update(patch).eq('id', p.id);
+              if (error) { report.push('❌ ' + p.name + ': erro ao salvar.'); continue; }
+            }
+            if (patch.price !== undefined) p.price = patch.price;
+            if (patch.stock !== undefined) p.stock = patch.stock;
+            if (patch.category) p.category = patch.category;
+            if (patch.delivery_type) p.deliveryType = patch.delivery_type;
+            if (patch.active !== undefined) p.active = patch.active;
+            okCount++;
+            report.push('✅ ' + p.name + ' — ' + formatBRL(p.price) + ', estoque ' + p.stock + ', ' + p.category + ', ' + (p.deliveryType || 'manual') + ', ' + (p.active ? 'ativo' : 'oculto'));
+          }
+          saveProducts(); updateAdminStats(); renderAdminProducts(); renderStoreProducts();
+          const box = document.getElementById('adminBulkReport');
+          if (box) box.innerHTML = report.map((r) => '<p>' + r.replace(/</g, '&lt;') + '</p>').join('');
+          showToast(okCount + ' produto(s) atualizado(s) em massa.', okCount ? 'success' : 'error');
+        });
+    }
+
+    function deleteSelectedProducts() {
+      const selected = products.filter((p) => adminSelected.has(p.id));
+      if (!selected.length) return;
+      const typed = prompt('Excluir ' + selected.length + ' produto(s) para sempre? Digite EXCLUIR para confirmar.');
+      if (typed !== 'EXCLUIR') { showToast('Exclusão em massa cancelada.', 'info'); return; }
+      openConfirmModal('Excluir selecionados',
+        'Confirma excluir ' + selected.length + ' produto(s)? Não dá para desfazer.',
+        async () => {
+          let removed = 0;
+          for (const p of selected) {
+            if (isCloudMode && supabaseClient) {
+              const { error } = await supabaseClient.from('products').delete().eq('id', p.id);
+              if (error) continue;
+            }
+            products = products.filter((item) => item.id !== p.id);
+            adminSelected.delete(p.id); removed++;
+          }
+          saveProducts(); updateAdminStats(); renderAdminProducts(); renderStoreProducts();
+          showToast(removed + ' produto(s) excluído(s).', 'info');
+        });
     }
 
     // =========================================================================
