@@ -751,6 +751,18 @@
         </div>
       </div>
       <div>
+        <h3 class="text-sm font-bold text-white mb-2">Entrega API Ggram (seguidores e redes sociais)</h3>
+        <div class="bg-[#0a0a0f] border border-white/10 rounded-xl p-3.5 space-y-3">
+          <p class="text-xs text-gray-400">Casa automaticamente os produtos de seguidores, curtidas e visualizações com os serviços da Ggram. Primeiro mostra o relatório; só aplica os casamentos confiantes depois da sua confirmação, e dá para desfazer.</p>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="syncGgramServices('preview')" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Sincronizar serviços Ggram</button>
+            <button id="ggramApplyBtn" onclick="syncGgramServices('apply')" class="hidden px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Aplicar casamentos confiantes</button>
+            <button id="ggramUndoBtn" onclick="undoGgramSync()" class="hidden px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">Desfazer última sincronização</button>
+          </div>
+          <div id="ggramSyncReport" class="text-xs text-gray-400 space-y-1.5"></div>
+        </div>
+      </div>
+      <div>
         <div class="flex items-center justify-between mb-2">
           <h3 class="text-sm font-bold text-white">Pedidos recentes</h3>
           <button onclick="refreshSmmStatus()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Atualizar status SMM</button>
@@ -854,6 +866,54 @@
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { showToast('Não foi possível reenviar. Confira a chave SMM e o saldo no provedor.', 'error'); return; }
     showToast(data.ok ? 'Pedido reenviado ao provedor!' : 'Provedor recusou de novo; veja o motivo na fila.', data.ok ? 'success' : 'error');
+    renderAdminOrders();
+  };
+
+  let ggramPrevious = null;
+  async function ggramSyncCall(payload) {
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const res = await fetch('/api/smm-sync', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${sessionData?.session?.access_token || ''}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return { ok: res.ok, data: await res.json().catch(() => ({})) };
+  }
+
+  window.syncGgramServices = async function (mode) {
+    const box = document.getElementById('ggramSyncReport');
+    if (box) box.textContent = mode === 'apply' ? 'Aplicando…' : 'Buscando serviços na Ggram e casando produtos…';
+    const { ok, data } = await ggramSyncCall({ mode });
+    if (!ok) {
+      if (box) box.innerHTML = `<span class="text-red-300">Não foi possível sincronizar (${esc(data.error || 'erro')}). Confira a chave SMM na Vercel.</span>`;
+      return;
+    }
+    if (mode === 'apply') {
+      ggramPrevious = data.previous || [];
+      document.getElementById('ggramUndoBtn')?.classList.toggle('hidden', !ggramPrevious.length);
+      document.getElementById('ggramApplyBtn')?.classList.add('hidden');
+      showToast(`${data.applied} produto(s) agora com entrega API Ggram!`, 'success');
+    }
+    const labels = { matched: '✅ Casado', ambiguous: '⚠️ Ambíguo', unmatched: '❌ Sem correspondência' };
+    const matched = (data.report || []).filter((r) => r.status === 'matched').length;
+    document.getElementById('ggramApplyBtn')?.classList.toggle('hidden', mode !== 'preview' || !matched);
+    if (box) {
+      box.innerHTML = (data.report || []).length
+        ? data.report.map((r) => `<p>${labels[r.status] || r.status} <b class="text-gray-200">${esc(r.productName)}</b>${r.service ? ` → serviço #${esc(r.service.id)} ${esc(r.service.name)} • pacote ${esc(r.quantity)}` : ''}${r.reason ? ` • ${esc(r.reason)}` : ''}${r.estimatedCost !== null && r.estimatedCost !== undefined ? ` • custo estimado R$ ${Number(r.estimatedCost).toFixed(2)}` : ''}${r.costAbovePrice ? ' <span class="text-amber-300">⚠️ custo acima do preço de venda</span>' : ''}</p>`).join('')
+        : 'Nenhum produto de redes sociais encontrado no catálogo.';
+    }
+  };
+
+  window.undoGgramSync = async function () {
+    if (!ggramPrevious?.length) return;
+    const { ok } = await ggramSyncCall({ mode: 'undo', previous: ggramPrevious });
+    if (!ok) { showToast('Não foi possível desfazer.', 'error'); return; }
+    ggramPrevious = null;
+    document.getElementById('ggramUndoBtn')?.classList.add('hidden');
+    showToast('Sincronização desfeita, produtos voltaram ao estado anterior.', 'success');
     renderAdminOrders();
   };
 
