@@ -36,12 +36,26 @@ function normalize(text) {
     .toLowerCase();
 }
 
+// Detecção estrita: palavra inteira, e vale a que aparece primeiro no texto.
+// "Instagram Curtidas Brasileiras" é curtidas, mesmo numa categoria de
+// seguidores — por isso o tipo do serviço vem só do nome, nunca da categoria.
 function findKey(text, table) {
-  const t = ` ${normalize(text)} `;
+  const t = normalize(text);
+  let best = null;
   for (const [key, words] of table) {
-    if (words.some((w) => t.includes(` ${w}`) || t.includes(`${w} `) || t.includes(w))) return key;
+    for (const w of words) {
+      const m = new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z0-9]|$)`).exec(t);
+      if (m && (!best || m.index < best.index)) best = { key, index: m.index };
+    }
   }
-  return null;
+  return best ? best.key : null;
+}
+
+function isBrazilian(norm) {
+  return /brasil|brazil|brasileir|(^|[^a-z])br([^a-z]|$)/.test(norm);
+}
+function isInternational(norm) {
+  return /internaciona|mundia|worldwide|global|estrangeir/.test(norm);
 }
 
 // Extrai a quantidade do pacote do nome/descrição: "1.000 seguidores",
@@ -56,22 +70,31 @@ function extractQuantity(text) {
 }
 
 function productProfile(product) {
-  const text = `${product.name || ""} ${product.category || ""} ${product.description || ""}`;
+  const name = product.name || "";
+  const text = `${name} ${product.category || ""} ${product.description || ""}`;
   const norm = normalize(text);
   if (EXCLUDED.some((w) => norm.includes(w))) return null;
-  const network = findKey(text, NETWORKS);
-  const type = findKey(text, TYPES);
+  // Tipo vem do nome do produto; rede do nome, depois categoria/descrição.
+  const type = findKey(name, TYPES) || findKey(product.description || "", TYPES);
+  const network = findKey(name, NETWORKS) || findKey(product.category || "", NETWORKS)
+    || findKey(product.description || "", NETWORKS);
   if (!network || !type) return null;
-  return { network, type, quantity: extractQuantity(text), brazilian: /brasil|brasileir|\bbr\b/.test(norm) };
+  return {
+    network, type, quantity: extractQuantity(text),
+    brazilian: isBrazilian(normalize(name)),
+    international: isInternational(normalize(name)),
+  };
 }
 
 function serviceProfile(service) {
-  const text = `${service.name || ""} ${service.category || ""}`;
-  const norm = normalize(text);
+  const name = service.name || "";
+  const norm = normalize(name);
   return {
-    network: findKey(text, NETWORKS),
-    type: findKey(text, TYPES),
-    brazilian: /brasil|brazil|brasileir|\bbr\b/.test(norm),
+    // Rede pode vir da categoria; tipo SÓ do nome do serviço.
+    network: findKey(name, NETWORKS) || findKey(service.category || "", NETWORKS),
+    type: findKey(name, TYPES),
+    brazilian: isBrazilian(norm),
+    international: isInternational(norm),
     min: Number(service.min) || null,
     max: Number(service.max) || null,
     rate: Number(service.rate) || null,
@@ -89,18 +112,21 @@ function matchProducts(products, services) {
       return { product, status: "unmatched", reason: "quantidade não encontrada no nome/descrição", profile };
     }
     const scored = svc
+      // Estrito: mesma rede, mesmo tipo. Seguidores nunca casa com curtidas.
       .filter((s) => s.network === profile.network && s.type === profile.type)
+      // Brasileiro/internacional indicados no produto são obrigatórios.
+      .filter((s) => !profile.brazilian || s.brazilian)
+      .filter((s) => !profile.international || !s.brazilian)
       .filter((s) => (!s.min || profile.quantity >= s.min) && (!s.max || profile.quantity <= s.max))
       .map((s) => {
         let score = 10;
-        if (profile.brazilian && s.brazilian) score += 5;
-        if (profile.brazilian && !s.brazilian) score -= 3;
-        if (!profile.brazilian && s.brazilian) score += 1;
+        if (s.brazilian) score += 2;
+        if (profile.international && s.international) score += 5;
         return { ...s, score };
       })
       .sort((a, b) => b.score - a.score || (a.rate || 1e9) - (b.rate || 1e9));
     if (!scored.length) {
-      return { product, status: "unmatched", reason: "nenhum serviço compatível na Ggram", profile };
+      return { product, status: "unmatched", reason: "nenhum serviço do mesmo tipo e rede na Ggram", profile };
     }
     const [top, second] = scored;
     const cost = top.rate ? (top.rate / 1000) * profile.quantity : null;
