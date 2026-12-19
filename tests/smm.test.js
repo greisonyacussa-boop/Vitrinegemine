@@ -220,3 +220,62 @@ test("migration SMM idempotente estende produto/item e fulfilment", () => {
   const invokerAt = sql.indexOf("alter view public.public_catalog set (security_invoker = false)");
   assert.ok(invokerAt > createAt && invokerAt < grantAt);
 });
+
+test("conclusão SMM avisa no chat uma única vez por transição", async () => {
+  const item = {
+    ...baseItem(), delivery_status: "processing", provider_order_id: "777",
+    provider_status: "In progress", name_snapshot: "100 Seguidores Internacionais",
+    provider_status_checked_at: new Date(1000).toISOString(),
+  };
+  const messages = [];
+  const { dbImpl: base } = fakeDb([item]);
+  const dbImpl = async (pathStr, options = {}) => {
+    if (pathStr === "order_messages" && options.method === "POST") {
+      messages.push(JSON.parse(options.body));
+      return [{}];
+    }
+    return base(pathStr, options);
+  };
+  const client = smm.createSmmClient({
+    apiKey: "k",
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ status: "Completed", remains: 0 }) }),
+  });
+  await smm.refreshProviderStatuses([item], { dbImpl, client, now: 1000 + 61000 });
+  assert.equal(item.delivery_status, "delivered");
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].sender_role, "system");
+  assert.ok(messages[0].content.includes("concluído"));
+  // Polling repetido: item já final, trava impede segundo aviso.
+  item.provider_status_checked_at = new Date(1000).toISOString();
+  await smm.refreshProviderStatuses([item], { dbImpl, client, now: 1000 + 122000 });
+  assert.equal(messages.length, 1);
+});
+
+test("parcial e cancelado têm mensagens próprias; em andamento não avisa", async () => {
+  assert.ok(smm.terminalMessage("partial", { name_snapshot: "X" }, { remains: 20 }).includes("parcialmente"));
+  assert.ok(smm.terminalMessage("cancelled", { name_snapshot: "X" }, {}).includes("cancelado"));
+  const item = {
+    ...baseItem(), delivery_status: "processing", provider_order_id: "778",
+    provider_status_checked_at: new Date(1000).toISOString(),
+  };
+  const messages = [];
+  const { dbImpl: base } = fakeDb([item]);
+  const dbImpl = async (pathStr, options = {}) => {
+    if (pathStr === "order_messages") { messages.push(1); return [{}]; }
+    return base(pathStr, options);
+  };
+  const client = smm.createSmmClient({
+    apiKey: "k",
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ status: "In progress", remains: 50 }) }),
+  });
+  await smm.refreshProviderStatuses([item], { dbImpl, client, now: 1000 + 61000 });
+  assert.equal(messages.length, 0);
+});
+
+test("selo de novidade em Conversas até abrir o chat", () => {
+  const loja = read("assets/loja.js");
+  assert.ok(loja.includes("unreadByOrder"));
+  assert.ok(loja.includes("chatBadge"));
+  assert.ok(loja.includes("markChatSeen(orderId)"));
+  assert.ok(loja.includes("nova(s)"));
+});

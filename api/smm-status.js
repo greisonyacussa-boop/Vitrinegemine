@@ -20,7 +20,7 @@ module.exports = async (req, res) => {
       items = await db(
         "order_items?delivery_type=eq.api&delivery_status=eq.processing" +
           "&provider_order_id=not.is.null" +
-          "&select=id,order_id,provider_order_id,provider_status,provider_status_checked_at" +
+          "&select=id,order_id,name_snapshot,provider_order_id,provider_status,provider_status_checked_at" +
           "&order=provider_status_checked_at.asc.nullsfirst&limit=50"
       );
     } else {
@@ -30,7 +30,7 @@ module.exports = async (req, res) => {
       items = await db(
         `order_items?order_id=in.(${ids})&delivery_type=eq.api&delivery_status=eq.processing` +
           "&provider_order_id=not.is.null" +
-          "&select=id,order_id,provider_order_id,provider_status,provider_status_checked_at&limit=50"
+          "&select=id,order_id,name_snapshot,provider_order_id,provider_status,provider_status_checked_at&limit=50"
       );
     }
     const updated = await refreshProviderStatuses(Array.isArray(items) ? items : []);
