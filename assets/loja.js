@@ -87,34 +87,34 @@
     const rows = list.map((o) => {
       const first = (o.order_items || [])[0] || {};
       const prod = products.find((x) => x.name === first.name_snapshot);
-      const img = prod && prod.image ? `<img src="${esc(prod.image)}" alt="" class="w-11 h-11 rounded-lg object-cover border border-white/10" onerror="this.style.display='none'" />` : `<span class="w-11 h-11 rounded-lg bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300"><i class="fa-solid fa-bolt"></i></span>`;
+      const img = prod && prod.image ? `<img src="${esc(prod.image)}" alt="" class="w-16 h-16 rounded-xl object-cover border border-white/10" onerror="this.style.display='none'" />` : `<span class="w-16 h-16 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300"><i class="fa-solid fa-bolt"></i></span>`;
       return `<tr class="border-t border-white/5 align-top">
-        <td class="py-3 pr-3"><div class="flex gap-3">${img}<div><p class="text-xs font-semibold text-white">${esc(first.name_snapshot || 'Pedido')}${(o.order_items||[]).length > 1 ? ` +${o.order_items.length - 1} item(ns)` : ''}</p><p class="text-[10px] text-gray-500">Pedido ${esc(String(o.id).slice(0, 8))}</p>
-        ${(o.order_items||[]).flatMap((it)=>(it.deliveries||[]).map((d)=>`<div class="mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-2.5 py-1.5"><p class="text-[10px] font-semibold text-emerald-300">Seu acesso:</p><p class="text-[11px] text-emerald-100 break-all whitespace-pre-wrap select-all">${esc(d.content)}</p></div>`)).join('')}
+        <td class="py-5 pr-4"><div class="flex gap-4">${img}<div><p class="text-base font-semibold text-white">${esc(first.name_snapshot || 'Pedido')}${(o.order_items||[]).length > 1 ? ` +${o.order_items.length - 1} item(ns)` : ''}</p><p class="text-sm text-gray-500 mt-1">Pedido ${esc(String(o.id).slice(0, 8))}</p>
+        ${(o.order_items||[]).flatMap((it)=>(it.deliveries||[]).map((d)=>`<div class="mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3 mt-3"><p class="text-sm font-semibold text-emerald-300">Seu acesso:</p><p class="text-base text-emerald-100 break-all whitespace-pre-wrap select-all">${esc(d.content)}</p></div>`)).join('')}
         </div></div></td>
-        <td class="py-3 pr-3 text-xs text-gray-400 whitespace-nowrap">${new Date(o.created_at).toLocaleDateString('pt-BR')}</td>
-        <td class="py-3 pr-3 text-xs font-bold text-white whitespace-nowrap">${formatBRL(o.total_cents / 100)}</td>
-        <td class="py-3 pr-3"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_BADGE[o.status] || ''}">${esc(ORDER_STATUS[o.status] || o.status)}</span></td>
-        <td class="py-3"><div class="flex flex-wrap gap-1.5">
-          <button onclick="openOrderChat('${o.id}')" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-semibold"><i class="fa-solid fa-comments"></i> Chat</button>
-          ${o.status === 'awaiting_payment' ? `<button onclick="payOrderAgain('${o.id}', this)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold">Pagar</button><button onclick="cancelMyOrder('${o.id}', this)" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-rose-300 text-[11px] font-semibold">Cancelar</button>` : ''}
+        <td class="py-5 pr-4 text-base text-gray-400 whitespace-nowrap">${new Date(o.created_at).toLocaleDateString('pt-BR')}</td>
+        <td class="py-5 pr-4 text-lg font-bold text-white whitespace-nowrap">${formatBRL(o.total_cents / 100)}</td>
+        <td class="py-5 pr-4"><span class="text-sm font-bold px-3 py-1.5 whitespace-nowrap rounded-full border ${STATUS_BADGE[o.status] || ''}">${esc(ORDER_STATUS[o.status] || o.status)}</span></td>
+        <td class="py-5"><div class="flex flex-wrap gap-2">
+          <button onclick="openOrderChat('${o.id}')" class="px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold"><i class="fa-solid fa-comments"></i> Chat</button>
+          ${o.status === 'awaiting_payment' ? `<button onclick="payOrderAgain('${o.id}', this)" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">Pagar</button><button onclick="cancelMyOrder('${o.id}', this)" class="px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-rose-300 text-sm font-semibold">Cancelar</button>` : ''}
         </div></td></tr>`;
     }).join('');
     return `
-      <div class="flex flex-col sm:flex-row gap-2 mb-3">
-        <input id="purchaseSearch" value="${esc(purchaseFilters.query)}" oninput="setPurchaseFilter('query', this.value)" placeholder="Buscar por produto ou código do pedido" class="flex-1 bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
-        <select onchange="setPurchaseFilter('periodDays', this.value)" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-gray-200">
+      <div class="flex flex-col xl:flex-row gap-3 mb-5">
+        <input id="purchaseSearch" value="${esc(purchaseFilters.query)}" oninput="setPurchaseFilter('query', this.value)" placeholder="Buscar por produto ou código do pedido" class="flex-1 bg-[#0a0a0f] border border-white/10 rounded-xl px-5 py-4 text-base text-white focus:outline-none focus:border-violet-500" />
+        <select onchange="setPurchaseFilter('periodDays', this.value)" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-4 text-base text-gray-200">
           <option value="0" ${purchaseFilters.periodDays===0?'selected':''}>Período: tudo</option>
           <option value="7" ${purchaseFilters.periodDays===7?'selected':''}>Últimos 7 dias</option>
           <option value="30" ${purchaseFilters.periodDays===30?'selected':''}>Últimos 30 dias</option>
           <option value="90" ${purchaseFilters.periodDays===90?'selected':''}>Últimos 90 dias</option>
         </select>
-        <select onchange="setPurchaseFilter('status', this.value)" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-gray-200">
+        <select onchange="setPurchaseFilter('status', this.value)" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-4 text-base text-gray-200">
           <option value="todos">Status: todos</option>
           ${Object.entries(ORDER_STATUS).map(([k,v])=>`<option value="${k}" ${purchaseFilters.status===k?'selected':''}>${v}</option>`).join('')}
         </select>
       </div>
-      ${list.length ? `<div class="overflow-x-auto"><table class="w-full min-w-[560px] text-left"><thead><tr class="text-[10px] uppercase tracking-wide text-gray-500"><th class="pb-2 pr-3">Produto</th><th class="pb-2 pr-3">Data</th><th class="pb-2 pr-3">Valor</th><th class="pb-2 pr-3">Status</th><th class="pb-2">Ações</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="text-sm text-gray-400 py-4">Nenhuma compra encontrada com esses filtros.</p>'}`;
+      ${list.length ? `<div class="overflow-x-auto"><table class="w-full min-w-[820px] text-left"><thead><tr class="text-sm uppercase tracking-wide text-gray-500"><th class="pb-3 pr-4">Produto</th><th class="pb-3 pr-4">Data</th><th class="pb-3 pr-4">Valor</th><th class="pb-3 pr-4">Status</th><th class="pb-2">Ações</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="text-base text-gray-400 py-8">Nenhuma compra encontrada com esses filtros.</p>'}`;
   }
   function orderCardHtml(o) {
     return `
@@ -148,11 +148,11 @@
     const div = document.createElement('div');
     div.id = 'accountModal';
     div.className =
-      'fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto';
+      'fixed inset-0 z-[70] hidden items-stretch justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-sm';
     div.innerHTML = `
-      <div class="w-full max-w-5xl bg-[#13131f] border border-white/10 rounded-2xl p-5 my-8">
+      <div class="w-full max-w-[1440px] h-full sm:h-auto sm:max-h-[96vh] overflow-y-auto bg-[#13131f] border border-white/10 sm:rounded-3xl p-5 sm:p-8">
         <div class="flex items-center justify-between mb-4">
-          <h3 class="text-lg font-bold text-white">Minha conta</h3>
+          <h3 class="text-2xl font-extrabold text-white">Minha conta</h3>
           <button onclick="closeAccount()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center">
             <i class="fa-solid fa-xmark"></i>
           </button>
@@ -204,16 +204,16 @@
       return;
     }
     body.innerHTML = `
-      <div class="flex flex-col md:flex-row gap-5">
-        <aside class="md:w-52 shrink-0">
-          <p class="text-sm font-semibold text-white truncate">${esc(user.email)}</p>
-          <p class="text-[11px] text-gray-500 mb-4">Área do cliente UltraView</p>
-          <nav class="flex md:flex-col gap-1.5 text-sm">
-            <button onclick="setAccountSection('resumo')" class="account-nav text-left px-3 py-2 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-house w-5"></i> Resumo</button>
-            <button onclick="setAccountSection('conversas')" class="account-nav text-left px-3 py-2 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-comments w-5"></i> Conversas <span id="chatBadge" class="hidden ml-1 text-[10px] font-bold bg-violet-600 text-white rounded-full px-1.5 py-0.5"></span></button>
-            <button onclick="setAccountSection('compras')" class="account-nav text-left px-3 py-2 rounded-xl bg-violet-600 text-white font-semibold"><i class="fa-solid fa-bag-shopping w-5"></i> Compras</button>
-            ${isAdminAuthenticated ? `<button onclick="closeAccount(); openAdminAuth();" class="text-left px-3 py-2 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-store w-5"></i> Minha loja</button>` : ''}
-            <button onclick="handleAccountLogout()" class="text-left px-3 py-2 rounded-xl text-rose-300 hover:bg-rose-500/10"><i class="fa-solid fa-right-from-bracket w-5"></i> Sair</button>
+      <div class="flex flex-col lg:flex-row gap-6 lg:gap-10">
+        <aside class="lg:w-72 shrink-0 lg:border-r lg:border-white/10 lg:pr-8">
+          <p class="text-base font-semibold text-white truncate">${esc(user.email)}</p>
+          <p class="text-sm text-gray-500 mb-5">Área do cliente UltraView</p>
+          <nav class="flex lg:flex-col gap-2 text-base overflow-x-auto pb-1 lg:pb-0">
+            <button onclick="setAccountSection('resumo')" class="account-nav text-left whitespace-nowrap px-4 py-3 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-house w-5"></i> Resumo</button>
+            <button onclick="setAccountSection('conversas')" class="account-nav text-left whitespace-nowrap px-4 py-3 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-comments w-5"></i> Conversas <span id="chatBadge" class="hidden ml-1 text-[10px] font-bold bg-violet-600 text-white rounded-full px-1.5 py-0.5"></span></button>
+            <button onclick="setAccountSection('compras')" class="account-nav text-left whitespace-nowrap px-4 py-3 rounded-xl bg-violet-600 text-white font-semibold"><i class="fa-solid fa-bag-shopping w-5"></i> Compras</button>
+            ${isAdminAuthenticated ? `<button onclick="closeAccount(); openAdminAuth();" class="text-left whitespace-nowrap px-4 py-3 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-store w-5"></i> Minha loja</button>` : ''}
+            <button onclick="handleAccountLogout()" class="text-left whitespace-nowrap px-4 py-3 rounded-xl text-rose-300 hover:bg-rose-500/10"><i class="fa-solid fa-right-from-bracket w-5"></i> Sair</button>
           </nav>
         </aside>
         <section class="flex-1 min-w-0">
@@ -221,8 +221,8 @@
           <div id="accountConversas" class="hidden"></div>
           <div id="accountCompras">
             <div class="flex items-center justify-between mb-3">
-              <h4 class="text-base font-bold text-white">Minhas compras</h4>
-              <button onclick="syncMyOrders(this)" class="text-xs text-violet-300 hover:text-violet-200 border border-violet-500/40 rounded-lg px-2.5 py-1">Atualizar pedidos</button>
+              <h4 class="text-2xl font-extrabold text-white">Minhas compras</h4>
+              <button onclick="syncMyOrders(this)" class="text-sm text-violet-300 hover:text-violet-200 border border-violet-500/40 rounded-xl px-4 py-2">Atualizar pedidos</button>
             </div>
             <div id="myOrders" class="text-sm text-gray-400">Carregando…</div>
           </div>
@@ -381,36 +381,36 @@
     const el = document.getElementById('accountResumo'); if (!el) return;
     const delivered = myOrdersCache.filter((o)=>o.status==='delivered').length;
     const pending = myOrdersCache.filter((o)=>o.status==='awaiting_payment').length;
-    el.innerHTML = `<h4 class="text-base font-bold text-white mb-3">Resumo</h4><div class="grid grid-cols-3 gap-3">
-      ${[['Compras',myOrdersCache.length],['Entregues',delivered],['Aguardando pagamento',pending]].map(([l,v])=>`<div class="bg-[#0a0a0f] border border-white/10 rounded-2xl p-4"><p class="text-2xl font-extrabold text-white">${v}</p><p class="text-[11px] text-gray-400">${l}</p></div>`).join('')}</div>
-      <p class="text-xs text-gray-400 mt-4">Suas entregas e conversas ficam aqui na plataforma, em Compras e Conversas.</p>`;
+    el.innerHTML = `<h4 class="text-2xl font-extrabold text-white mb-5">Resumo</h4><div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      ${[['Compras',myOrdersCache.length],['Entregues',delivered],['Aguardando pagamento',pending]].map(([l,v])=>`<div class="bg-[#0a0a0f] border border-white/10 rounded-2xl p-6"><p class="text-4xl font-extrabold text-white">${v}</p><p class="text-sm text-gray-400 mt-1">${l}</p></div>`).join('')}</div>
+      <p class="text-base text-gray-400 mt-6">Suas entregas e conversas ficam aqui na plataforma, em Compras e Conversas.</p>`;
   }
   async function paintConversas() {
     const el = document.getElementById('accountConversas'); if (!el) return;
-    el.innerHTML = '<h4 class="text-base font-bold text-white mb-3">Conversas</h4><p class="text-sm text-gray-400">Carregando…</p>';
+    el.innerHTML = '<h4 class="text-2xl font-extrabold text-white mb-5">Conversas</h4><p class="text-sm text-gray-400">Carregando…</p>';
     const { data, error } = await supabaseClient.from('order_messages').select('order_id,content,sender_role,created_at').order('created_at',{ascending:false}).limit(100);
     const last = {};
     (data||[]).forEach((m)=>{ if(!last[m.order_id]) last[m.order_id]=m; });
-    el.innerHTML = `<h4 class="text-base font-bold text-white mb-3">Conversas</h4>` + (error
+    el.innerHTML = `<h4 class="text-2xl font-extrabold text-white mb-5">Conversas</h4>` + (error
       ? '<p class="text-sm text-amber-300">Chat em ativação: rode o SQL do chat no Supabase para liberar as conversas.</p>'
       : myOrdersCache.length ? myOrdersCache.map((o)=>{ const m=last[o.id]; const first=(o.order_items||[])[0]||{};
-          return `<button onclick="openOrderChat('${o.id}')" class="w-full text-left bg-[#0a0a0f] border border-white/10 hover:border-violet-500/40 rounded-2xl p-3.5 mb-2">
-            <span class="flex justify-between gap-2"><b class="text-xs text-white">${esc(first.name_snapshot||'Pedido')}</b><span class="text-[10px] text-gray-500">Pedido ${esc(String(o.id).slice(0,8))}</span></span>
-            <span class="block text-[11px] text-gray-400 mt-1 truncate">${m ? esc(m.content) : 'Nenhuma mensagem ainda. Toque para falar com a UltraView.'}</span></button>`;}).join('')
+          return `<button onclick="openOrderChat('${o.id}')" class="w-full text-left bg-[#0a0a0f] border border-white/10 hover:border-violet-500/40 rounded-2xl p-5 mb-3">
+            <span class="flex justify-between gap-2"><b class="text-base text-white">${esc(first.name_snapshot||'Pedido')}</b><span class="text-sm text-gray-500">Pedido ${esc(String(o.id).slice(0,8))}</span></span>
+            <span class="block text-sm text-gray-400 mt-2 truncate">${m ? esc(m.content) : 'Nenhuma mensagem ainda. Toque para falar com a UltraView.'}</span></button>`;}).join('')
       : '<p class="text-sm text-gray-400">Nenhuma compra ainda. Suas conversas aparecem aqui.</p>');
   }
   let chatOrderId = null, chatTimer = null;
   function ensureChatModal() {
     if (document.getElementById('chatModal')) return;
     const div=document.createElement('div'); div.id='chatModal';
-    div.className='fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm';
-    div.innerHTML=`<div class="w-full max-w-lg bg-[#13131f] border border-white/10 rounded-2xl p-5 flex flex-col max-h-[85vh]">
-      <div class="flex items-center justify-between mb-3"><h3 class="text-base font-bold text-white">Conversa do pedido</h3>
+    div.className='fixed inset-0 z-[80] hidden items-stretch sm:items-center justify-center p-0 sm:p-6 bg-black/85 backdrop-blur-sm';
+    div.innerHTML=`<div class="w-full max-w-4xl h-full sm:h-[92vh] bg-[#13131f] border border-white/10 sm:rounded-3xl p-5 sm:p-8 flex flex-col">
+      <div class="flex items-center justify-between mb-3"><h3 class="text-2xl font-extrabold text-white">Conversa do pedido</h3>
       <button onclick="closeOrderChat()" class="w-8 h-8 rounded-lg bg-white/5 text-gray-400"><i class="fa-solid fa-xmark"></i></button></div>
-      <div id="chatMessages" class="flex-1 overflow-y-auto space-y-2 pr-1 text-sm">Carregando…</div>
-      <form onsubmit="sendOrderChat(event)" class="flex gap-2 mt-3">
-        <input id="chatInput" maxlength="2000" placeholder="Escreva sua mensagem…" class="flex-1 bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
-        <button class="px-4 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold">Enviar</button>
+      <div id="chatMessages" class="flex-1 overflow-y-auto space-y-3 pr-2 text-base bg-[#0a0a0f]/60 border border-white/5 rounded-2xl p-4 sm:p-6">Carregando…</div>
+      <form onsubmit="sendOrderChat(event)" class="flex gap-3 mt-4">
+        <input id="chatInput" maxlength="2000" placeholder="Escreva sua mensagem…" class="flex-1 bg-[#0a0a0f] border border-white/10 rounded-2xl px-5 py-4 text-base text-white focus:outline-none focus:border-violet-500" />
+        <button class="px-7 rounded-2xl bg-violet-600 hover:bg-violet-500 text-white text-base font-semibold">Enviar</button>
       </form></div>`;
     document.body.appendChild(div);
   }
@@ -434,7 +434,7 @@
   function chatBubble(m) {
     const mine = m.sender_role === (isAdminAuthenticated ? 'admin' : 'customer');
     const label = m.sender_role==='system' ? 'UltraView • entrega' : m.sender_role==='admin' ? 'UltraView' : 'Você';
-    return `<div class="${mine?'text-right':''}"><div class="inline-block max-w-[85%] text-left rounded-2xl px-3.5 py-2 ${m.sender_role==='system'?'bg-emerald-500/10 border border-emerald-500/30 text-emerald-100':mine?'bg-violet-600 text-white':'bg-white/5 border border-white/10 text-gray-100'}">
+    return `<div class="${mine?'text-right':''}"><div class="inline-block max-w-[85%] text-left rounded-2xl px-5 py-3.5 leading-relaxed ${m.sender_role==='system'?'bg-emerald-500/10 border border-emerald-500/30 text-emerald-100':mine?'bg-violet-600 text-white':'bg-white/5 border border-white/10 text-gray-100'}">
       <p class="text-[10px] opacity-70 font-semibold">${label} • ${new Date(m.created_at).toLocaleString('pt-BR')}</p>
       <p class="text-xs whitespace-pre-wrap break-all">${esc(m.content)}</p></div></div>`;
   }
@@ -626,7 +626,7 @@
       else {
         const last={}; (msgs||[]).forEach((m)=>{ if(!last[m.order_id]) last[m.order_id]=m; });
         const entries=Object.entries(last);
-        convBox.innerHTML = entries.length ? entries.map(([oid,m])=>`<button onclick="openOrderChat('${oid}')" class="w-full text-left bg-[#0a0a0f] border border-white/10 hover:border-violet-500/40 rounded-xl p-3"><span class="text-[10px] text-gray-500">Pedido ${esc(oid.slice(0,8))} • ${new Date(m.created_at).toLocaleString('pt-BR')}</span><span class="block text-xs text-gray-200 truncate mt-0.5">${m.sender_role==='admin'?'Você: ':''}${esc(m.content)}</span></button>`).join('') : 'Nenhuma conversa ainda.';
+        convBox.innerHTML = entries.length ? entries.map(([oid,m])=>`<button onclick="openOrderChat('${oid}')" class="w-full text-left bg-[#0a0a0f] border border-white/10 hover:border-violet-500/40 rounded-xl p-3"><span class="text-sm text-gray-500">Pedido ${esc(oid.slice(0,8))} • ${new Date(m.created_at).toLocaleString('pt-BR')}</span><span class="block text-xs text-gray-200 truncate mt-0.5">${m.sender_role==='admin'?'Você: ':''}${esc(m.content)}</span></button>`).join('') : 'Nenhuma conversa ainda.';
       }
     }
     const autoInfo = document.getElementById('autoMessageInfo');
