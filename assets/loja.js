@@ -54,18 +54,67 @@
   function paintMyOrders() {
     const box = document.getElementById('myOrders');
     if (!box) return;
-    const tabsHtml = `<div class="flex flex-wrap gap-1.5 mb-3">${ORDER_TABS.map((t) => {
-      const count = ordersInTab(t.id).length;
-      const active = t.id === myOrdersTab;
-      return `<button onclick="setMyOrdersTab('${t.id}')" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-full border ${active ? 'bg-violet-600 text-white border-violet-500' : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'}">${t.label} (${count})</button>`;
-    }).join('')}</div>`;
-    const list = ordersInTab(myOrdersTab);
-    const tab = ORDER_TABS.find((t) => t.id === myOrdersTab) || ORDER_TABS[0];
-    if (!list.length) {
-      box.innerHTML = tabsHtml + `<p class="text-sm text-gray-400 py-2">${tab.empty}</p>`;
-      return;
-    }
-    box.innerHTML = tabsHtml + list.map((o) => orderCardHtml(o)).join('');
+    box.innerHTML = purchasesHtml();
+  }
+  // ---- Área do cliente: compras em tabela + filtros + chat ----
+  let purchaseFilters = { query: '', periodDays: 0, status: 'todos' };
+  const STATUS_BADGE = {
+    awaiting_payment: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    paid: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+    manual_pending: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+    delivered: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+    cancelled: 'bg-gray-500/15 text-gray-400 border-gray-500/30',
+    expired: 'bg-gray-500/15 text-gray-400 border-gray-500/30',
+  };
+  function filteredPurchases() {
+    const q = purchaseFilters.query.trim().toLowerCase();
+    return myOrdersCache.filter((o) => {
+      if (purchaseFilters.status !== 'todos' && o.status !== purchaseFilters.status) return false;
+      if (purchaseFilters.periodDays > 0 && Date.now() - new Date(o.created_at).getTime() > purchaseFilters.periodDays * 86400000) return false;
+      if (!q) return true;
+      const items = (o.order_items || []).map((i) => i.name_snapshot).join(' ');
+      return `${o.id} ${items}`.toLowerCase().includes(q);
+    });
+  }
+  window.setPurchaseFilter = function (key, value) {
+    purchaseFilters[key] = key === 'periodDays' ? Number(value) : value;
+    paintMyOrders();
+    const input = document.getElementById('purchaseSearch');
+    if (input && key === 'query') { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+  };
+  function purchasesHtml() {
+    const list = filteredPurchases();
+    const rows = list.map((o) => {
+      const first = (o.order_items || [])[0] || {};
+      const prod = products.find((x) => x.name === first.name_snapshot);
+      const img = prod && prod.image ? `<img src="${esc(prod.image)}" alt="" class="w-11 h-11 rounded-lg object-cover border border-white/10" onerror="this.style.display='none'" />` : `<span class="w-11 h-11 rounded-lg bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300"><i class="fa-solid fa-bolt"></i></span>`;
+      return `<tr class="border-t border-white/5 align-top">
+        <td class="py-3 pr-3"><div class="flex gap-3">${img}<div><p class="text-xs font-semibold text-white">${esc(first.name_snapshot || 'Pedido')}${(o.order_items||[]).length > 1 ? ` +${o.order_items.length - 1} item(ns)` : ''}</p><p class="text-[10px] text-gray-500">Pedido ${esc(String(o.id).slice(0, 8))}</p>
+        ${(o.order_items||[]).flatMap((it)=>(it.deliveries||[]).map((d)=>`<div class="mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-2.5 py-1.5"><p class="text-[10px] font-semibold text-emerald-300">Seu acesso:</p><p class="text-[11px] text-emerald-100 break-all whitespace-pre-wrap select-all">${esc(d.content)}</p></div>`)).join('')}
+        </div></div></td>
+        <td class="py-3 pr-3 text-xs text-gray-400 whitespace-nowrap">${new Date(o.created_at).toLocaleDateString('pt-BR')}</td>
+        <td class="py-3 pr-3 text-xs font-bold text-white whitespace-nowrap">${formatBRL(o.total_cents / 100)}</td>
+        <td class="py-3 pr-3"><span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${STATUS_BADGE[o.status] || ''}">${esc(ORDER_STATUS[o.status] || o.status)}</span></td>
+        <td class="py-3"><div class="flex flex-wrap gap-1.5">
+          <button onclick="openOrderChat('${o.id}')" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-semibold"><i class="fa-solid fa-comments"></i> Chat</button>
+          ${o.status === 'awaiting_payment' ? `<button onclick="payOrderAgain('${o.id}', this)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold">Pagar</button><button onclick="cancelMyOrder('${o.id}', this)" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-rose-300 text-[11px] font-semibold">Cancelar</button>` : ''}
+        </div></td></tr>`;
+    }).join('');
+    return `
+      <div class="flex flex-col sm:flex-row gap-2 mb-3">
+        <input id="purchaseSearch" value="${esc(purchaseFilters.query)}" oninput="setPurchaseFilter('query', this.value)" placeholder="Buscar por produto ou código do pedido" class="flex-1 bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+        <select onchange="setPurchaseFilter('periodDays', this.value)" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-gray-200">
+          <option value="0" ${purchaseFilters.periodDays===0?'selected':''}>Período: tudo</option>
+          <option value="7" ${purchaseFilters.periodDays===7?'selected':''}>Últimos 7 dias</option>
+          <option value="30" ${purchaseFilters.periodDays===30?'selected':''}>Últimos 30 dias</option>
+          <option value="90" ${purchaseFilters.periodDays===90?'selected':''}>Últimos 90 dias</option>
+        </select>
+        <select onchange="setPurchaseFilter('status', this.value)" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-gray-200">
+          <option value="todos">Status: todos</option>
+          ${Object.entries(ORDER_STATUS).map(([k,v])=>`<option value="${k}" ${purchaseFilters.status===k?'selected':''}>${v}</option>`).join('')}
+        </select>
+      </div>
+      ${list.length ? `<div class="overflow-x-auto"><table class="w-full min-w-[560px] text-left"><thead><tr class="text-[10px] uppercase tracking-wide text-gray-500"><th class="pb-2 pr-3">Produto</th><th class="pb-2 pr-3">Data</th><th class="pb-2 pr-3">Valor</th><th class="pb-2 pr-3">Status</th><th class="pb-2">Ações</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="text-sm text-gray-400 py-4">Nenhuma compra encontrada com esses filtros.</p>'}`;
   }
   function orderCardHtml(o) {
     return `
@@ -101,7 +150,7 @@
     div.className =
       'fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto';
     div.innerHTML = `
-      <div class="w-full max-w-lg bg-[#13131f] border border-white/10 rounded-2xl p-5 my-8">
+      <div class="w-full max-w-5xl bg-[#13131f] border border-white/10 rounded-2xl p-5 my-8">
         <div class="flex items-center justify-between mb-4">
           <h3 class="text-lg font-bold text-white">Minha conta</h3>
           <button onclick="closeAccount()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white flex items-center justify-center">
@@ -155,15 +204,30 @@
       return;
     }
     body.innerHTML = `
-      <div class="flex items-center justify-between mb-4">
-        <p class="text-sm text-gray-300 truncate">${esc(user.email)}</p>
-        <button onclick="handleAccountLogout()" class="text-xs text-rose-400 hover:text-rose-300 shrink-0 ml-3">Sair</button>
-      </div>
-      <div class="flex items-center justify-between mb-2">
-        <h4 class="text-sm font-bold text-white">Meus pedidos</h4>
-        <button onclick="syncMyOrders(this)" class="text-xs text-violet-300 hover:text-violet-200 border border-violet-500/40 rounded-lg px-2.5 py-1">Atualizar pedidos</button>
-      </div>
-      <div id="myOrders" class="space-y-3 text-sm text-gray-400">Carregando…</div>`;
+      <div class="flex flex-col md:flex-row gap-5">
+        <aside class="md:w-52 shrink-0">
+          <p class="text-sm font-semibold text-white truncate">${esc(user.email)}</p>
+          <p class="text-[11px] text-gray-500 mb-4">Área do cliente UltraView</p>
+          <nav class="flex md:flex-col gap-1.5 text-sm">
+            <button onclick="setAccountSection('resumo')" class="account-nav text-left px-3 py-2 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-house w-5"></i> Resumo</button>
+            <button onclick="setAccountSection('conversas')" class="account-nav text-left px-3 py-2 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-comments w-5"></i> Conversas <span id="chatBadge" class="hidden ml-1 text-[10px] font-bold bg-violet-600 text-white rounded-full px-1.5 py-0.5"></span></button>
+            <button onclick="setAccountSection('compras')" class="account-nav text-left px-3 py-2 rounded-xl bg-violet-600 text-white font-semibold"><i class="fa-solid fa-bag-shopping w-5"></i> Compras</button>
+            ${isAdminAuthenticated ? `<button onclick="closeAccount(); openAdminAuth();" class="text-left px-3 py-2 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-store w-5"></i> Minha loja</button>` : ''}
+            <button onclick="handleAccountLogout()" class="text-left px-3 py-2 rounded-xl text-rose-300 hover:bg-rose-500/10"><i class="fa-solid fa-right-from-bracket w-5"></i> Sair</button>
+          </nav>
+        </aside>
+        <section class="flex-1 min-w-0">
+          <div id="accountResumo" class="hidden"></div>
+          <div id="accountConversas" class="hidden"></div>
+          <div id="accountCompras">
+            <div class="flex items-center justify-between mb-3">
+              <h4 class="text-base font-bold text-white">Minhas compras</h4>
+              <button onclick="syncMyOrders(this)" class="text-xs text-violet-300 hover:text-violet-200 border border-violet-500/40 rounded-lg px-2.5 py-1">Atualizar pedidos</button>
+            </div>
+            <div id="myOrders" class="text-sm text-gray-400">Carregando…</div>
+          </div>
+        </section>
+      </div>`;
     await renderMyOrders(user);
     // Confirma pagamentos pendentes direto no Mercado Pago e segue
     // conferindo por ~1 min (entrega aparece sem recarregar).
@@ -303,6 +367,123 @@
     }, 15000);
   }
 
+
+  // ---- Conversas / chat por pedido ----
+  window.setAccountSection = function (section) {
+    ['resumo','conversas','compras'].forEach((id) => {
+      const el = document.getElementById('account' + id[0].toUpperCase() + id.slice(1));
+      if (el) el.classList.toggle('hidden', id !== section);
+    });
+    if (section === 'resumo') paintResumo();
+    if (section === 'conversas') paintConversas();
+  };
+  function paintResumo() {
+    const el = document.getElementById('accountResumo'); if (!el) return;
+    const delivered = myOrdersCache.filter((o)=>o.status==='delivered').length;
+    const pending = myOrdersCache.filter((o)=>o.status==='awaiting_payment').length;
+    el.innerHTML = `<h4 class="text-base font-bold text-white mb-3">Resumo</h4><div class="grid grid-cols-3 gap-3">
+      ${[['Compras',myOrdersCache.length],['Entregues',delivered],['Aguardando pagamento',pending]].map(([l,v])=>`<div class="bg-[#0a0a0f] border border-white/10 rounded-2xl p-4"><p class="text-2xl font-extrabold text-white">${v}</p><p class="text-[11px] text-gray-400">${l}</p></div>`).join('')}</div>
+      <p class="text-xs text-gray-400 mt-4">Suas entregas e conversas ficam aqui na plataforma, em Compras e Conversas.</p>`;
+  }
+  async function paintConversas() {
+    const el = document.getElementById('accountConversas'); if (!el) return;
+    el.innerHTML = '<h4 class="text-base font-bold text-white mb-3">Conversas</h4><p class="text-sm text-gray-400">Carregando…</p>';
+    const { data, error } = await supabaseClient.from('order_messages').select('order_id,content,sender_role,created_at').order('created_at',{ascending:false}).limit(100);
+    const last = {};
+    (data||[]).forEach((m)=>{ if(!last[m.order_id]) last[m.order_id]=m; });
+    el.innerHTML = `<h4 class="text-base font-bold text-white mb-3">Conversas</h4>` + (error
+      ? '<p class="text-sm text-amber-300">Chat em ativação: rode o SQL do chat no Supabase para liberar as conversas.</p>'
+      : myOrdersCache.length ? myOrdersCache.map((o)=>{ const m=last[o.id]; const first=(o.order_items||[])[0]||{};
+          return `<button onclick="openOrderChat('${o.id}')" class="w-full text-left bg-[#0a0a0f] border border-white/10 hover:border-violet-500/40 rounded-2xl p-3.5 mb-2">
+            <span class="flex justify-between gap-2"><b class="text-xs text-white">${esc(first.name_snapshot||'Pedido')}</b><span class="text-[10px] text-gray-500">Pedido ${esc(String(o.id).slice(0,8))}</span></span>
+            <span class="block text-[11px] text-gray-400 mt-1 truncate">${m ? esc(m.content) : 'Nenhuma mensagem ainda. Toque para falar com a UltraView.'}</span></button>`;}).join('')
+      : '<p class="text-sm text-gray-400">Nenhuma compra ainda. Suas conversas aparecem aqui.</p>');
+  }
+  let chatOrderId = null, chatTimer = null;
+  function ensureChatModal() {
+    if (document.getElementById('chatModal')) return;
+    const div=document.createElement('div'); div.id='chatModal';
+    div.className='fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm';
+    div.innerHTML=`<div class="w-full max-w-lg bg-[#13131f] border border-white/10 rounded-2xl p-5 flex flex-col max-h-[85vh]">
+      <div class="flex items-center justify-between mb-3"><h3 class="text-base font-bold text-white">Conversa do pedido</h3>
+      <button onclick="closeOrderChat()" class="w-8 h-8 rounded-lg bg-white/5 text-gray-400"><i class="fa-solid fa-xmark"></i></button></div>
+      <div id="chatMessages" class="flex-1 overflow-y-auto space-y-2 pr-1 text-sm">Carregando…</div>
+      <form onsubmit="sendOrderChat(event)" class="flex gap-2 mt-3">
+        <input id="chatInput" maxlength="2000" placeholder="Escreva sua mensagem…" class="flex-1 bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+        <button class="px-4 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold">Enviar</button>
+      </form></div>`;
+    document.body.appendChild(div);
+  }
+  window.openOrderChat = async function (orderId) {
+    ensureChatModal(); chatOrderId = orderId;
+    const m=document.getElementById('chatModal'); m.classList.remove('hidden'); m.classList.add('flex');
+    await loadChat(); clearInterval(chatTimer); chatTimer=setInterval(loadChat, 8000);
+  };
+  window.closeOrderChat = function () { clearInterval(chatTimer); const m=document.getElementById('chatModal'); if(m){m.classList.add('hidden');m.classList.remove('flex');} };
+  async function loadChat() {
+    const box=document.getElementById('chatMessages'); if(!box||!chatOrderId) return;
+    const order = myOrdersCache.find((o)=>o.id===chatOrderId);
+    const system = [];
+    if (order) (order.order_items||[]).forEach((it)=>(it.deliveries||[]).forEach((d)=>system.push({sender_role:'system',content:`Entrega liberada: ${d.content}`,created_at:d.created_at})));
+    const { data, error } = await supabaseClient.from('order_messages').select('sender_role,content,created_at').eq('order_id',chatOrderId).order('created_at',{ascending:true}).limit(200);
+    if (error) { box.innerHTML='<p class="text-amber-300 text-xs">Chat em ativação: rode o SQL do chat no Supabase (arquivo da migration) para liberar.</p>' + system.map(chatBubble).join(''); return; }
+    const all=[...(data||[]),...system].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+    box.innerHTML = all.length ? all.map(chatBubble).join('') : '<p class="text-gray-400 text-xs">Nenhuma mensagem ainda. Fale com a UltraView por aqui.</p>';
+    box.scrollTop = box.scrollHeight;
+  }
+  function chatBubble(m) {
+    const mine = m.sender_role === (isAdminAuthenticated ? 'admin' : 'customer');
+    const label = m.sender_role==='system' ? 'UltraView • entrega' : m.sender_role==='admin' ? 'UltraView' : 'Você';
+    return `<div class="${mine?'text-right':''}"><div class="inline-block max-w-[85%] text-left rounded-2xl px-3.5 py-2 ${m.sender_role==='system'?'bg-emerald-500/10 border border-emerald-500/30 text-emerald-100':mine?'bg-violet-600 text-white':'bg-white/5 border border-white/10 text-gray-100'}">
+      <p class="text-[10px] opacity-70 font-semibold">${label} • ${new Date(m.created_at).toLocaleString('pt-BR')}</p>
+      <p class="text-xs whitespace-pre-wrap break-all">${esc(m.content)}</p></div></div>`;
+  }
+  window.sendOrderChat = async function (e) {
+    e.preventDefault();
+    const input=document.getElementById('chatInput'); const content=input.value.trim(); if(!content) return;
+    const user=await currentUser(); if(!user) return;
+    const { error } = await supabaseClient.from('order_messages').insert({ order_id: chatOrderId, sender_id: user.id, sender_role: isAdminAuthenticated ? 'admin' : 'customer', content });
+    if (error) { showToast('Não foi possível enviar. O chat já foi ativado no banco?', 'error'); return; }
+    input.value=''; await loadChat();
+  };
+
+
+  // ---- Home estilo marketplace: categorias, destaques, mais procurados ----
+  function sectionCard(p) {
+    const out = typeof effectiveStock === 'function' && effectiveStock(p) <= 0;
+    const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-32 object-cover" onerror="this.style.display='none'" />`
+      : `<div class="w-full h-32 bg-gradient-to-br from-violet-600/30 to-cyan-600/20 flex items-center justify-center text-violet-300 text-3xl"><i class="fa-solid fa-bolt"></i></div>`;
+    return `<article class="min-w-[220px] max-w-[220px] bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden hover:border-violet-500/40 transition">
+      ${img}<div class="p-3.5">
+      <p class="text-[10px] text-cyan-300 font-semibold">${esc(p.category || '')}</p>
+      <h3 class="text-sm font-bold text-white leading-snug line-clamp-2 min-h-[2.5rem]">${esc(p.name)}</h3>
+      <p class="text-[11px] text-gray-500 mt-1">UltraView • entrega na plataforma</p>
+      <p class="text-lg font-extrabold text-white mt-2">${formatBRL(p.price)}</p>
+      <button onclick="addToCart('${p.id}')" ${out?'disabled':''} class="mt-2 w-full py-2 rounded-xl text-xs font-bold ${out?'bg-white/5 text-gray-500':'bg-emerald-600 hover:bg-emerald-500 text-white'}">${out?'Esgotado':'Adicionar ao carrinho'}</button>
+      </div></article>`;
+  }
+  window.renderMarketplaceSections = function () {
+    const box=document.getElementById('marketplaceSections'); if(!box || !Array.isArray(products)) return;
+    const active=products.filter((p)=>p.active);
+    if(!active.length){box.innerHTML='';return;}
+    const cats=[...new Set(active.map((p)=>p.category).filter(Boolean))];
+    const featured=active.filter((p)=>p.badge).slice(0,10);
+    const popular=[...active].sort((a,b)=>(b.stock||0)-(a.stock||0)).slice(0,10);
+    const row=(title,items)=>items.length?`<section class="mb-8"><h2 class="text-lg font-extrabold text-white mb-3">${title}</h2><div class="flex gap-4 overflow-x-auto pb-2">${items.map(sectionCard).join('')}</div></section>`:'';
+    box.innerHTML=`
+      <section class="mb-8"><h2 class="text-lg font-extrabold text-white mb-3">Categorias</h2>
+      <div class="flex gap-2.5 overflow-x-auto pb-2">${cats.map((c)=>`<button onclick="selectCategory('${esc(c)}');document.getElementById('categoryTabs').scrollIntoView({behavior:'smooth',block:'center'})" class="shrink-0 px-4 py-3 rounded-2xl bg-[#13131f] border border-white/10 hover:border-violet-500/40 text-left"><span class="block text-sm font-bold text-white">${esc(c)}</span><span class="text-[11px] text-gray-500">${active.filter((p)=>p.category===c).length} produto(s)</span></button>`).join('')}</div></section>
+      ${row('Em destaque', featured.length?featured:popular.slice(0,6))}
+      ${row('Mais procurados', popular)}
+      <section class="mb-8 rounded-2xl bg-gradient-to-r from-[#161627] to-[#122029] border border-violet-500/30 p-5">
+        <h2 class="text-base font-extrabold text-white">Compra protegida na UltraView</h2>
+        <div class="grid sm:grid-cols-3 gap-3 mt-3 text-xs text-gray-300">
+          <p><b class="text-white">1. Você paga online</b><br>Pix, cartão ou boleto pelo Mercado Pago.</p>
+          <p><b class="text-white">2. Entrega na plataforma</b><br>Automática na hora ou manual em Meus pedidos.</p>
+          <p><b class="text-white">3. Chat do pedido</b><br>Fale com a UltraView dentro da sua compra.</p>
+        </div></section>`;
+  };
+
   // ---------- Admin flag (perfil com is_admin) ----------
   window.refreshAdminFlag = async function () {
     isAdminAuthenticated = false;
@@ -404,6 +585,10 @@
     panel.className = 'hidden space-y-5';
     panel.innerHTML = `
       <div>
+        <h3 class="text-sm font-bold text-white mb-2">Conversas dos pedidos</h3>
+        <div id="adminConversations" class="space-y-2 text-sm text-gray-400">Carregando…</div>
+      </div>
+      <div>
         <h3 class="text-sm font-bold text-white mb-2">Entregas manuais pendentes</h3>
         <div id="adminPendingDeliveries" class="space-y-3 text-sm text-gray-400">Carregando…</div>
       </div>
@@ -433,6 +618,16 @@
       pendingBox.textContent = 'Conecte o Supabase para ver pedidos e entregas.';
       ordersBox.textContent = '';
       return;
+    }
+    const convBox = document.getElementById('adminConversations');
+    if (convBox) {
+      const { data: msgs, error: msgErr } = await supabaseClient.from('order_messages').select('order_id,content,sender_role,created_at').order('created_at',{ascending:false}).limit(50);
+      if (msgErr) convBox.innerHTML = '<p class="text-amber-300 text-xs">Chat em ativação: rode o SQL do chat no Supabase.</p>';
+      else {
+        const last={}; (msgs||[]).forEach((m)=>{ if(!last[m.order_id]) last[m.order_id]=m; });
+        const entries=Object.entries(last);
+        convBox.innerHTML = entries.length ? entries.map(([oid,m])=>`<button onclick="openOrderChat('${oid}')" class="w-full text-left bg-[#0a0a0f] border border-white/10 hover:border-violet-500/40 rounded-xl p-3"><span class="text-[10px] text-gray-500">Pedido ${esc(oid.slice(0,8))} • ${new Date(m.created_at).toLocaleString('pt-BR')}</span><span class="block text-xs text-gray-200 truncate mt-0.5">${m.sender_role==='admin'?'Você: ':''}${esc(m.content)}</span></button>`).join('') : 'Nenhuma conversa ainda.';
+      }
     }
     const autoInfo = document.getElementById('autoMessageInfo');
     if (autoInfo) {
@@ -483,6 +678,7 @@
             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">${esc(ORDER_STATUS[o.status] || o.status)}</span>
           </div>
           <p class="text-sm font-bold text-white mt-1">${formatBRL(o.total_cents / 100)}</p>
+          <button onclick="openOrderChat('${o.id}')" class="mt-2 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-semibold"><i class="fa-solid fa-comments"></i> Conversa</button>
         ${o.status === 'awaiting_payment' ? `
         <div class="flex gap-2 mt-2">
           <button onclick="payOrderAgain('${o.id}', this)" class="flex-1 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Pagar agora / trocar forma</button>
@@ -528,6 +724,8 @@
   // Retorno do Mercado Pago: abre Meus pedidos para o cliente ver a entrega.
   document.addEventListener('DOMContentLoaded', () => {
     ensureAdminOrdersTab();
+    renderMarketplaceSections();
+    setTimeout(renderMarketplaceSections, 1500);
     const params = new URLSearchParams(window.location.search);
     if (params.get('checkout') === 'success') {
       showToast('Pagamento recebido! Sua entrega aparece em Minha conta.', 'success');
