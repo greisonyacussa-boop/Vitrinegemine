@@ -110,6 +110,7 @@ function createSmmClient({ apiKey, apiUrl, fetchImpl, timeoutMs } = {}) {
     addOrder: ({ service, link, quantity }) =>
       call("add", { service: String(service), link, quantity: String(quantity) }),
     orderStatus: (orderId) => call("status", { order: String(orderId) }),
+    listServices: () => call("services"),
   };
 }
 
