@@ -11,7 +11,7 @@ test('área do cliente é painel amplo, não modal estreito', () => {
 });
 
 test('chat do pedido é grande e compras têm tabela espaçosa', () => {
-  assert.ok(loja.includes('max-w-4xl h-full sm:h-[92vh]'));
+  assert.ok(loja.includes('max-w-4xl mx-auto h-full'));
   assert.ok(loja.includes('min-w-[820px]'));
   assert.ok(loja.includes('w-16 h-16'));
 });
