@@ -1,0 +1,119 @@
+const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl, logServerError, detectMpTestMode, chooseCheckoutUrl } = require("./_lib");
+const { smmConfigured } = require("./_smm");
+const { processApiItems } = require("./_smm");
+const { buildPreference } = require("./_preference");
+const { canActOnOrder, validateRepay } = require("./_orders");
+
+// Customer actions on their own pending orders (Meus pedidos):
+//  - cancel: cancels an awaiting_payment order (no stock/delivery effect,
+//    stock only decrements on approved payment).
+//  - pay: issues a NEW Checkout Pro preference for the same order, so the
+//    customer can change payment method; product/stock/message revalidated,
+//    price kept from the order snapshot.
+//  - sync: asks Mercado Pago about pending orders and fulfills approved
+//    payments, recovering any webhook that never arrived.
+module.exports = async (req, res) => {
+  if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
+  if (!configured()) return send(res, 503, { error: "store_not_configured" });
+  let user;
+  try { user = await authUser(req); } catch (err) {
+    logServerError("order-action", "auth", err);
+    return send(res, 502, { error: "auth_error" });
+  }
+  if (!user) return send(res, 401, { error: "login_required" });
+  const body = await readJson(req);
+  const action = String(body.action || "");
+  const orderId = String(body.orderId || "");
+  if (!["cancel", "pay", "sync"].includes(action)) {
+    return send(res, 400, { error: "invalid_action" });
+  }
+
+  try {
+    if (action === "sync") {
+      const pending = await db(
+        `orders?user_id=eq.${user.id}&status=eq.awaiting_payment&select=id,total_cents&order=created_at.desc&limit=10`
+      );
+      let updated = 0;
+      for (const order of pending) {
+        const search = await fetch(
+          `https://api.mercadopago.com/v1/payments/search?external_reference=${encodeURIComponent(order.id)}`,
+          { headers: { Authorization: `Bearer ${MP_TOKEN}` } }
+        );
+        if (!search.ok) {
+          logServerError("order-action", "sync_search", { status: search.status });
+          continue;
+        }
+        const data = await search.json().catch(() => ({}));
+        const approved = (data.results || []).find((p) =>
+          p.status === "approved" &&
+          Math.round(Number(p.transaction_amount) * 100) === order.total_cents);
+        if (approved) {
+          await db("rpc/fulfill_paid_order", {
+            method: "POST",
+            body: JSON.stringify({ p_order_id: order.id, p_payment_id: String(approved.id) }),
+          });
+          await processApiItems(order.id);
+          updated += 1;
+        }
+      }
+      return send(res, 200, { ok: true, updated });
+    }
+
+    if (!/^[0-9a-f-]{36}$/i.test(orderId)) return send(res, 400, { error: "invalid_order" });
+    const [order] = await db(
+      `orders?id=eq.${orderId}&select=id,user_id,status,total_cents`
+    );
+    if (!order || order.user_id !== user.id) return send(res, 404, { error: "order_not_found" });
+    if (!canActOnOrder(order, user.id)) return send(res, 409, { error: "order_not_pending" });
+
+    if (action === "cancel") {
+      const rows = await db(
+        `orders?id=eq.${orderId}&user_id=eq.${user.id}&status=eq.awaiting_payment`,
+        { method: "PATCH", body: JSON.stringify({ status: "cancelled", updated_at: new Date().toISOString() }) }
+      );
+      if (!rows || !rows.length) return send(res, 409, { error: "order_not_pending" });
+      return send(res, 200, { ok: true, status: "cancelled" });
+    }
+
+    // action === "pay": new preference for the same order.
+    const items = await db(
+      `order_items?order_id=eq.${orderId}&select=product_id,name_snapshot,price_cents,quantity,delivery_type,delivery_target`
+    );
+    if (!items.length) return send(res, 409, { error: "order_not_pending" });
+    const ids = [...new Set(items.map((i) => i.product_id))].join(",");
+    const products = await db(
+      `products?id=in.(${ids})&select=id,name,active,stock,delivery_type,delivery_message`
+    );
+    const byId = {};
+    for (const p of products) byId[p.id] = p;
+    const check = validateRepay(items, byId, smmConfigured());
+    if (!check.ok) return send(res, 409, check);
+
+    const prefProducts = items.map((it) => ({
+      id: it.product_id, name: it.name_snapshot, price_cents: it.price_cents,
+    }));
+    const wanted = new Map(items.map((it) => [it.product_id, { qty: it.quantity }]));
+    const prefRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${MP_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify(buildPreference({
+        products: prefProducts, wanted, orderId, origin: baseUrl(req), user,
+      })),
+    });
+    const pref = await prefRes.json().catch(() => ({}));
+    if (!prefRes.ok) {
+      logServerError("order-action", "mp_preference", { status: prefRes.status });
+      return send(res, 502, { error: "payment_provider_error" });
+    }
+    await db(`orders?id=eq.${orderId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ mp_preference_id: pref.id, updated_at: new Date().toISOString() }),
+    });
+    const testMode = await detectMpTestMode();
+    return send(res, 200, { ok: true, checkoutUrl: chooseCheckoutUrl(pref, testMode) });
+  } catch (err) {
+    logServerError("order-action", action, err);
+    if (err && err.status) return send(res, 502, { error: "database_error" });
+    return send(res, 500, { error: "order_action_failed" });
+  }
+};
