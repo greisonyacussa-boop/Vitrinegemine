@@ -321,6 +321,7 @@
     if (!label) return;
     const user = await currentUser();
     label.textContent = user ? 'Área do cliente' : 'Entrar';
+    if (typeof refreshNotificationsBadge === 'function') refreshNotificationsBadge();
   };
 
   async function renderAccount() {
@@ -352,6 +353,7 @@
           <p class="text-sm text-gray-500 mb-5">Área do cliente UltraView</p>
           <nav class="flex lg:flex-col gap-2 text-base overflow-x-auto pb-1 lg:pb-0">
             <button onclick="setAccountSection('resumo')" class="account-nav text-left whitespace-nowrap px-4 py-3 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-house w-5"></i> Resumo</button>
+            <button onclick="setAccountSection('notificacoes')" class="account-nav text-left whitespace-nowrap px-4 py-3 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-bell w-5"></i> Notificações <span id="notifBadge" class="hidden ml-1 text-[10px] font-bold bg-rose-600 text-white rounded-full px-1.5 py-0.5"></span></button>
             <button onclick="setAccountSection('conversas')" class="account-nav text-left whitespace-nowrap px-4 py-3 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-comments w-5"></i> Conversas <span id="chatBadge" class="hidden ml-1 text-[10px] font-bold bg-violet-600 text-white rounded-full px-1.5 py-0.5"></span></button>
             <button onclick="setAccountSection('compras')" class="account-nav text-left whitespace-nowrap px-4 py-3 rounded-xl bg-violet-600 text-white font-semibold"><i class="fa-solid fa-bag-shopping w-5"></i> Compras</button>
             ${isAdminAuthenticated ? `<button onclick="closeAccount(); openAdminAuth();" class="text-left whitespace-nowrap px-4 py-3 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-store w-5"></i> Minha loja</button>` : ''}
@@ -360,6 +362,7 @@
         </aside>
         <section class="flex-1 min-w-0">
           <div id="accountResumo" class="hidden"></div>
+          <div id="accountNotificacoes" class="hidden"></div>
           <div id="accountConversas" class="hidden"></div>
           <div id="accountCompras">
             <div class="flex items-center justify-between mb-3">
@@ -378,6 +381,7 @@
     // Atualiza status SMM em andamento (servidor limita a frequência).
     refreshSmmStatus(false);
     refreshChatBadge();
+    refreshNotificationsBadge();
   }
 
   window.refreshSmmStatus = async function (rerender = true) {
@@ -516,11 +520,12 @@
 
   // ---- Conversas / chat por pedido ----
   window.setAccountSection = function (section) {
-    ['resumo','conversas','compras'].forEach((id) => {
+    ['resumo','notificacoes','conversas','compras'].forEach((id) => {
       const el = document.getElementById('account' + id[0].toUpperCase() + id.slice(1));
       if (el) el.classList.toggle('hidden', id !== section);
     });
     if (section === 'resumo') paintResumo();
+    if (section === 'notificacoes') paintNotificacoes();
     if (section === 'conversas') paintConversas();
   };
   // Cartão do Resumo leva para Compras já filtrado pelo status.
@@ -583,6 +588,56 @@
             <span class="block text-sm text-gray-400 mt-2 truncate">${m ? esc(m.content) : 'Nenhuma mensagem ainda. Toque para falar com a UltraView.'}</span></button>`;}).join('')
       : '<p class="text-sm text-gray-400">Nenhuma compra ainda. Suas conversas aparecem aqui.</p>');
   }
+
+  // ---- Notificações: mensagens, avisos de sistema, entregas, comunicados ----
+  async function refreshNotificationsBadge() {
+    if (!supabaseClient) return;
+    const user = await currentUser();
+    const badges = [document.getElementById('notifBadge'), document.getElementById('notifTopBadge')];
+    if (!user) { badges.forEach((b) => b && b.classList.add('hidden')); return; }
+    const { count, error } = await supabaseClient.from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id).is('read_at', null);
+    badges.forEach((b) => {
+      if (!b) return;
+      b.textContent = !error && count ? String(count) : '';
+      b.classList.toggle('hidden', error || !count);
+    });
+  }
+  window.refreshNotificationsBadge = refreshNotificationsBadge;
+  async function paintNotificacoes() {
+    const el = document.getElementById('accountNotificacoes'); if (!el) return;
+    el.innerHTML = '<h4 class="text-2xl font-extrabold text-white mb-5">Notificações</h4><p class="text-sm text-gray-400">Carregando…</p>';
+    const user = await currentUser(); if (!user) return;
+    const { data, error } = await supabaseClient.from('notifications')
+      .select('id,order_id,type,title,body,read_at,created_at')
+      .eq('user_id', user.id).order('created_at', { ascending: false }).limit(100);
+    if (error) {
+      el.innerHTML = '<h4 class="text-2xl font-extrabold text-white mb-5">Notificações</h4><p class="text-sm text-amber-300">Notificações em ativação: rode o SQL de notificações no Supabase para liberar a aba.</p>';
+      return;
+    }
+    const icon = { message: 'fa-comments', system: 'fa-circle-info', delivery: 'fa-box-open', broadcast: 'fa-bullhorn' };
+    el.innerHTML = `<h4 class="text-2xl font-extrabold text-white mb-5">Notificações</h4>` + ((data || []).length
+      ? data.map((n) => `<button onclick="openNotification('${n.id}','${n.order_id || ''}')" class="w-full text-left bg-[#0a0a0f] border ${n.read_at ? 'border-white/10' : 'border-rose-500/40'} hover:border-violet-500/40 rounded-2xl p-5 mb-3">
+          <span class="flex justify-between gap-2"><b class="text-base text-white"><i class="fa-solid ${icon[n.type] || 'fa-bell'} text-violet-400 w-5"></i> ${esc(n.title)}${n.read_at ? '' : ' <span class="ml-1 text-[10px] font-bold bg-rose-600 text-white rounded-full px-1.5 py-0.5">nova</span>'}</b><span class="text-sm text-gray-500">${new Date(n.created_at).toLocaleString('pt-BR')}</span></span>
+          <span class="block text-sm text-gray-300 mt-2 whitespace-pre-wrap break-words">${esc(n.body)}</span>
+          ${n.order_id ? '<span class="block text-sm text-violet-300 mt-2">Toque para abrir a conversa do pedido</span>' : ''}</button>`).join('')
+      : '<p class="text-sm text-gray-400">Nenhuma notificação ainda. Mensagens e avisos dos seus pedidos aparecem aqui.</p>');
+    // Abrir a aba marca como lidas (o selo "nova" desta pintura permanece).
+    const unreadIds = (data || []).filter((n) => !n.read_at).map((n) => n.id);
+    if (unreadIds.length) {
+      await supabaseClient.from('notifications')
+        .update({ read_at: new Date().toISOString() }).in('id', unreadIds);
+      refreshNotificationsBadge();
+    }
+  }
+  window.openNotification = async function (id, orderId) {
+    await supabaseClient.from('notifications')
+      .update({ read_at: new Date().toISOString() }).eq('id', id);
+    refreshNotificationsBadge();
+    if (orderId) window.openOrderChat(orderId);
+  };
+
   let chatOrderId = null, chatTimer = null;
   function ensureChatModal() {
     if (document.getElementById('chatModal')) return;
@@ -769,6 +824,19 @@
     panel.className = 'hidden space-y-5';
     panel.innerHTML = `
       <div>
+        <h3 class="text-sm font-bold text-white mb-2">Enviar comunicado</h3>
+        <div class="bg-[#0a0a0f] border border-white/10 rounded-xl p-3.5 space-y-2">
+          <select id="broadcastTarget" class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
+            <option value="">Todos os clientes</option>
+          </select>
+          <input id="broadcastTitle" maxlength="160" placeholder="Título do comunicado"
+            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+          <textarea id="broadcastBody" rows="3" maxlength="2000" placeholder="Mensagem que o cliente recebe na aba Notificações"
+            class="w-full bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"></textarea>
+          <button onclick="adminSendBroadcast(this)" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Enviar comunicado</button>
+        </div>
+      </div>
+      <div>
         <h3 class="text-sm font-bold text-white mb-2">Conversas dos pedidos</h3>
         <div id="adminConversations" class="space-y-2 text-sm text-gray-400">Carregando…</div>
       </div>
@@ -849,6 +917,24 @@
     box.innerHTML = alerts.join('');
   }
 
+
+  window.adminSendBroadcast = async function (btn) {
+    const target = document.getElementById('broadcastTarget')?.value || '';
+    const title = document.getElementById('broadcastTitle')?.value.trim() || '';
+    const body = document.getElementById('broadcastBody')?.value.trim() || '';
+    if (!title || !body) { showToast('Preencha título e mensagem do comunicado.', 'error'); return; }
+    if (!confirm(target ? 'Enviar este comunicado para o cliente selecionado?' : 'Enviar este comunicado para TODOS os clientes?')) return;
+    btn.disabled = true;
+    const { data, error } = await supabaseClient.rpc('admin_send_notification', {
+      p_title: title, p_body: body, p_user_id: target || null,
+    });
+    btn.disabled = false;
+    if (error) { showToast('Não foi possível enviar. O SQL de notificações já foi rodado?', 'error'); return; }
+    document.getElementById('broadcastTitle').value = '';
+    document.getElementById('broadcastBody').value = '';
+    showToast(`Comunicado enviado para ${data} cliente(s).`, 'success');
+  };
+
   window.renderAdminOrders = async function () {
     ensureAdminOrdersTab();
     const pendingBox = document.getElementById('adminPendingDeliveries');
@@ -858,6 +944,16 @@
       pendingBox.textContent = 'Conecte o Supabase para ver pedidos e entregas.';
       ordersBox.textContent = '';
       return;
+    }
+    const targetSel = document.getElementById('broadcastTarget');
+    if (targetSel && targetSel.options.length <= 1) {
+      const { data: customers } = await supabaseClient.from('profiles')
+        .select('id,email').eq('is_admin', false).order('email').limit(500);
+      (customers || []).forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.id; opt.textContent = c.email || c.id;
+        targetSel.appendChild(opt);
+      });
     }
     const convBox = document.getElementById('adminConversations');
     if (convBox) {
