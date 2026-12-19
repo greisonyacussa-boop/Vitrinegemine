@@ -9,6 +9,7 @@ module.exports = async (req, res) => {
   if (!configured() || !smmConfigured()) return send(res, 503, { error: "smm_not_configured" });
   const user = await authUser(req);
   if (!user) return send(res, 401, { error: "login_required" });
+  let stage = "admin_check";
   try {
     const [profile] = await db(`profiles?id=eq.${user.id}&select=is_admin`);
     if (!profile || !profile.is_admin) return send(res, 403, { error: "admin_only" });
@@ -26,10 +27,12 @@ module.exports = async (req, res) => {
       return send(res, 200, { ok: true, removed });
     }
 
+    stage = "provider_services";
     const servicesResult = await createSmmClient().listServices();
     if (!servicesResult.ok || !Array.isArray(servicesResult.data)) {
       return send(res, 502, { error: "provider_services_failed" });
     }
+    stage = "load_existing";
     const existing = await db("products?select=smm_service_id,smm_quantity&limit=2000");
     const { plan, skippedExcluded, skippedDuplicate } = planImport(servicesResult.data, existing);
     const byCategory = {};
@@ -42,15 +45,21 @@ module.exports = async (req, res) => {
       return send(res, 200, { ok: true, mode, total: plan.length, byCategory, examples, skippedExcluded, skippedDuplicate });
     }
 
+    stage = "insert_products";
     const createdIds = [];
-    for (let i = 0; i < plan.length; i += 100) {
-      const chunk = plan.slice(i, i + 100).map(({ _cost, _serviceName, ...row }) => row);
+    for (let i = 0; i < plan.length; i += 50) {
+      const chunk = plan.slice(i, i + 50).map(({ _cost, _serviceName, ...row }) => row);
       const inserted = await db("products", { method: "POST", body: JSON.stringify(chunk) });
       for (const row of Array.isArray(inserted) ? inserted : []) createdIds.push(row.id);
     }
     return send(res, 200, { ok: true, mode, created: createdIds.length, createdIds, byCategory, skippedExcluded, skippedDuplicate });
   } catch (err) {
-    logServerError("smm-import", "import", err);
-    return send(res, 502, { error: "import_failed" });
+    logServerError("smm-import", stage, err);
+    return send(res, 502, {
+      error: "import_failed",
+      stage,
+      code: err && err.code ? String(err.code).slice(0, 40) : null,
+      status: err && err.status ? Number(err.status) : null,
+    });
   }
 };
