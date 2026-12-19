@@ -41,3 +41,9 @@ test("endpoint e UI de importação existem", () => {
   assert.match(ui, /Importar todos os serviços/);
   assert.match(ui, /smm-import/);
 });
+
+test("produto importado tem id determinístico (products.id é texto sem default)", () => {
+  const { plan } = planImport([{ service: 1990, name: "Instagram Seguidores Brasileiros", category: "Instagram", rate: "10", min: "100", max: "10000" }], []);
+  assert.equal(plan[0].id, "ggram_1990_100");
+  assert.ok(plan.every((p) => typeof p.id === "string" && p.id.length > 0));
+});

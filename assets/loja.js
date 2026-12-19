@@ -1489,7 +1489,7 @@
     const { data: sessionData } = await supabaseClient.auth.getSession();
     const res = await fetch('/api/smm-import', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData?.session?.access_token || ''}` }, body: JSON.stringify({ mode }) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { if (box) box.innerHTML = `<span class="text-red-300">Não foi possível importar (${esc(data.error || 'erro')}).</span>`; return; }
+    if (!res.ok) { if (box) box.innerHTML = `<span class="text-red-300">Não foi possível importar (${esc(data.error || 'erro')}${data.stage ? ' • ' + esc(data.stage) : ''}${data.code ? ' • ' + esc(data.code) : ''}).</span>`; return; }
     if (mode === 'apply') {
       ggramCreatedIds = data.createdIds || [];
       document.getElementById('ggramImportUndoBtn')?.classList.toggle('hidden', !ggramCreatedIds.length);

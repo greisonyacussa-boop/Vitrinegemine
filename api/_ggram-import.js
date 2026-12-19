@@ -50,6 +50,7 @@ function planImport(services, existingProducts) {
       if (existing.has(`${service.service}:${quantity}`)) { skippedDuplicate += 1; continue; }
       const { cost, price } = priceFor(service, quantity);
       plan.push({
+        id: `ggram_${service.service}_${quantity}`,
         name: `${quantity.toLocaleString("pt-BR")} ${String(service.name).trim()}`.slice(0, 180),
         category: networkOf(service),
         description: `${service.name}. Entrega automática pela plataforma após a confirmação do pagamento. ${targetHint(service)}`,
