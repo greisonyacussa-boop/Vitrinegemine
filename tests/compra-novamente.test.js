@@ -27,3 +27,11 @@ test('clicar no produto da compra abre detalhe de venda', () => {
   assert.ok(loja.includes('não está mais à venda na loja'));
   assert.ok(loja.includes('order_items(id,product_id,name_snapshot,'));
 });
+
+test('topo mostra Área do cliente logado e Entrar deslogado', () => {
+  const index = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  assert.ok(index.includes('id="accountTopLabel"'));
+  assert.ok(loja.includes("user ? 'Área do cliente' : 'Entrar'"));
+  assert.ok(loja.includes('onAuthStateChange'));
+  assert.ok(loja.includes('refreshAccountTopLabel'));
+});

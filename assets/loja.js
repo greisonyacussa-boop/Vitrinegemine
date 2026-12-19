@@ -269,6 +269,15 @@
     return data?.session?.user || null;
   }
 
+
+  // Topo da loja: logado mostra "Área do cliente", deslogado "Entrar".
+  window.refreshAccountTopLabel = async function () {
+    const label = document.getElementById('accountTopLabel');
+    if (!label) return;
+    const user = await currentUser();
+    label.textContent = user ? 'Área do cliente' : 'Entrar';
+  };
+
   async function renderAccount() {
     const body = document.getElementById('accountBody');
     if (!isCloudMode || !supabaseClient) {
@@ -365,12 +374,14 @@
     }
     showToast(signUp ? 'Conta criada!' : 'Bem-vindo!', 'success');
     await refreshAdminFlag();
+    await window.refreshAccountTopLabel();
     await renderAccount();
   };
 
   window.handleAccountLogout = async function () {
     await supabaseClient.auth.signOut();
     isAdminAuthenticated = false;
+    await window.refreshAccountTopLabel();
     await renderAccount();
   };
 
@@ -812,6 +823,8 @@
   // Retorno do Mercado Pago: abre Meus pedidos para o cliente ver a entrega.
   document.addEventListener('DOMContentLoaded', () => {
     ensureAdminOrdersTab();
+    window.refreshAccountTopLabel();
+    if (isCloudMode && supabaseClient) supabaseClient.auth.onAuthStateChange(() => window.refreshAccountTopLabel());
     renderMarketplaceSections();
     setTimeout(renderMarketplaceSections, 1500);
     const params = new URLSearchParams(window.location.search);
