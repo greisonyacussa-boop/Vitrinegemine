@@ -20,6 +20,6 @@ test('retorno do link abre a Área do cliente com aviso de e-mail confirmado', (
 
 test('link expirado abre o login com aviso e limpa a URL', () => {
   assert.ok(loja.includes("hashParams.get('error')"));
-  assert.ok(loja.includes('O link de confirmação expirou ou já foi usado.'));
+  assert.ok(loja.includes('O link expirou ou já foi usado.'));
   assert.ok(loja.includes('history.replaceState'));
 });
