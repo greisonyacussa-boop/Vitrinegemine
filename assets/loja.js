@@ -476,13 +476,20 @@
     if (section === 'resumo') paintResumo();
     if (section === 'conversas') paintConversas();
   };
+  // Cartão do Resumo leva para Compras já filtrado pelo status.
+  window.openPurchases = function (status) {
+    purchaseFilters = { query: '', periodDays: 0, status: status || 'todos' };
+    window.setAccountSection('compras');
+    paintMyOrders();
+  };
   function paintResumo() {
     const el = document.getElementById('accountResumo'); if (!el) return;
     const delivered = myOrdersCache.filter((o)=>o.status==='delivered').length;
     const pending = myOrdersCache.filter((o)=>o.status==='awaiting_payment').length;
+    const cards = [['Compras',myOrdersCache.length,'todos'],['Entregues',delivered,'delivered'],['Aguardando pagamento',pending,'awaiting_payment']];
     el.innerHTML = `<h4 class="text-2xl font-extrabold text-white mb-5">Resumo</h4><div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      ${[['Compras',myOrdersCache.length],['Entregues',delivered],['Aguardando pagamento',pending]].map(([l,v])=>`<div class="bg-[#0a0a0f] border border-white/10 rounded-2xl p-6"><p class="text-4xl font-extrabold text-white">${v}</p><p class="text-sm text-gray-400 mt-1">${l}</p></div>`).join('')}</div>
-      <p class="text-base text-gray-400 mt-6">Suas entregas e conversas ficam aqui na plataforma, em Compras e Conversas.</p>`;
+      ${cards.map(([l,v,s])=>`<button type="button" onclick="openPurchases('${s}')" aria-label="Ver ${l.toLowerCase()} em Compras" class="text-left cursor-pointer bg-[#0a0a0f] border border-white/10 hover:border-violet-500/50 hover:bg-violet-500/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-2xl p-6 transition"><p class="text-4xl font-extrabold text-white">${v}</p><p class="text-sm text-gray-400 mt-1">${l}</p></button>`).join('')}</div>
+      <p class="text-base text-gray-400 mt-6">Suas entregas e conversas ficam aqui na plataforma, em Compras e Conversas. Toque num cartão para ver os pedidos.</p>`;
   }
   async function paintConversas() {
     const el = document.getElementById('accountConversas'); if (!el) return;
