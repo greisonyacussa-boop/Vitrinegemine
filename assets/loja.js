@@ -193,6 +193,51 @@
     const m = document.getElementById('productDetailModal');
     if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
   };
+  window.openProductDetailById = function (productId) {
+    const prod = (typeof products !== 'undefined' ? products : []).find((x) => x.id === productId);
+    if (!prod) return;
+    renderProductDetail(prod);
+  };
+  function deliveryLabel(prod) {
+    if (prod.deliveryType === 'auto') return 'Entrega automática na plataforma, logo após a confirmação do pagamento.';
+    if (prod.deliveryType === 'api') return 'Entrega automática após o pagamento, usando o link ou usuário que você informar.';
+    return 'Entrega manual pela UltraView aqui na plataforma, após a confirmação do pagamento.';
+  }
+  function renderProductDetail(prod) {
+    ensureProductModal();
+    const modal = document.getElementById('productDetailModal');
+    const body = document.getElementById('productDetailBody');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    const out = typeof effectiveStock === 'function' && effectiveStock(prod) <= 0;
+    const img = prod.image
+      ? `<img src="${esc(prod.image)}" alt="${esc(prod.name)}" width="900" height="600" decoding="async" class="w-full h-72 sm:h-96 object-cover rounded-3xl border border-white/10" onerror="this.style.display='none'" />`
+      : `<div class="w-full h-72 sm:h-96 rounded-3xl bg-gradient-to-br from-violet-600/30 to-cyan-600/20 border border-white/10 flex items-center justify-center text-violet-300 text-6xl"><i class="fa-solid fa-bolt"></i></div>`;
+    body.innerHTML = `<div class="grid md:grid-cols-2 gap-8 pb-24 sm:pb-0">
+      <div>${img}</div>
+      <div>
+        <p class="text-sm text-cyan-300 font-semibold">${esc(prod.category || '')}</p>
+        <h4 class="text-3xl font-extrabold text-white leading-tight mt-1">${esc(prod.name)}</h4>
+        <p class="text-sm text-gray-500 mt-2">UltraView • entrega na plataforma</p>
+        <p class="text-4xl font-extrabold text-white mt-5">${formatBRL(prod.price)}</p>
+        <p class="text-base text-gray-300 whitespace-pre-wrap leading-relaxed mt-5">${esc(prod.description || 'Produto digital com entrega aqui na plataforma após a confirmação do pagamento.')}</p>
+        <div class="mt-6 space-y-3 text-sm">
+          <p class="flex gap-2 text-gray-300"><i class="fa-solid fa-bolt text-emerald-400 mt-0.5"></i><span>${deliveryLabel(prod)}</span></p>
+          <p class="flex gap-2 text-gray-300"><i class="fa-solid fa-shield-halved text-violet-400 mt-0.5"></i><span>Garantia UltraView durante o período contratado. Deu problema, chama no chat do pedido.</span></p>
+          <p class="flex gap-2 text-gray-300"><i class="fa-solid fa-lock text-cyan-400 mt-0.5"></i><span>Pagamento online protegido pelo Mercado Pago.</span></p>
+        </div>
+        <button onclick="addToCart('${prod.id}'); closeProductDetail(); toggleCart(true);" ${out ? 'disabled' : ''}
+          class="hidden sm:block mt-7 w-full py-4 rounded-2xl text-base font-bold ${out ? 'bg-white/5 text-gray-500' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
+          ${out ? 'Esgotado no momento' : '<i class="fa-solid fa-cart-shopping"></i> Comprar agora'}</button>
+        <button onclick="closeProductDetail()" class="mt-3 w-full py-3.5 rounded-2xl bg-white/5 border border-white/10 text-white text-sm font-semibold">Voltar às compras</button>
+      </div>
+    </div>
+    <div class="sm:hidden fixed bottom-0 left-0 right-0 z-[76] bg-[#11111b]/95 backdrop-blur border-t border-white/10 p-4 flex items-center gap-3">
+      <span class="text-xl font-extrabold text-white">${formatBRL(prod.price)}</span>
+      <button onclick="addToCart('${prod.id}'); closeProductDetail(); toggleCart(true);" ${out ? 'disabled' : ''}
+        class="flex-1 py-3.5 rounded-2xl text-base font-bold ${out ? 'bg-white/5 text-gray-500' : 'bg-emerald-600 text-white'}">${out ? 'Esgotado' : 'Comprar agora'}</button>
+    </div>`;
+  }
   window.openOrderProduct = function (orderId) {
     const order = myOrdersCache.find((o) => o.id === orderId);
     const first = order && (order.order_items || [])[0];
