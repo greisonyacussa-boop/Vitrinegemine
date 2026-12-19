@@ -377,6 +377,7 @@
     pollPendingOrders();
     // Atualiza status SMM em andamento (servidor limita a frequência).
     refreshSmmStatus(false);
+    refreshChatBadge();
   }
 
   window.refreshSmmStatus = async function (rerender = true) {
@@ -393,6 +394,7 @@
         const user = await currentUser();
         if (user && document.getElementById('myOrders')) await renderMyOrders(user);
         if (document.getElementById('adminOrdersList')) renderAdminOrders();
+        refreshChatBadge();
       } else if (rerender) {
         showToast('Status já atualizado há pouco ou nada em andamento.', 'info');
       }
@@ -536,17 +538,48 @@
       ${cards.map(([l,v,s])=>`<button type="button" onclick="openPurchases('${s}')" aria-label="Ver ${l.toLowerCase()} em Compras" class="text-left cursor-pointer bg-[#0a0a0f] border border-white/10 hover:border-violet-500/50 hover:bg-violet-500/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-2xl p-6 transition"><p class="text-4xl font-extrabold text-white">${v}</p><p class="text-sm text-gray-400 mt-1">${l}</p></button>`).join('')}</div>
       <p class="text-base text-gray-400 mt-6">Suas entregas e conversas ficam aqui na plataforma, em Compras e Conversas. Toque num cartão para ver os pedidos.</p>`;
   }
+
+  // Novidades do chat: mensagens de sistema/admin mais novas que a última
+  // abertura da conversa (guardada no aparelho) viram selo em Conversas.
+  function chatSeenAt(orderId) {
+    try { return Number(localStorage.getItem('uv_chat_seen_' + orderId) || 0); } catch (e) { return 0; }
+  }
+  function markChatSeen(orderId) {
+    try { localStorage.setItem('uv_chat_seen_' + orderId, String(Date.now())); } catch (e) {}
+    refreshChatBadge();
+  }
+  function unreadByOrder(messages) {
+    const unread = {};
+    (messages || []).forEach((m) => {
+      if (m.sender_role === 'customer') return;
+      if (new Date(m.created_at).getTime() > chatSeenAt(m.order_id)) {
+        unread[m.order_id] = (unread[m.order_id] || 0) + 1;
+      }
+    });
+    return unread;
+  }
+  async function refreshChatBadge() {
+    const badge = document.getElementById('chatBadge');
+    if (!badge || !supabaseClient) return;
+    const { data, error } = await supabaseClient.from('order_messages')
+      .select('order_id,sender_role,created_at').order('created_at', { ascending: false }).limit(100);
+    if (error) { badge.classList.add('hidden'); return; }
+    const total = Object.values(unreadByOrder(data)).reduce((a, b) => a + b, 0);
+    badge.textContent = total ? String(total) : '';
+    badge.classList.toggle('hidden', !total);
+  }
   async function paintConversas() {
     const el = document.getElementById('accountConversas'); if (!el) return;
     el.innerHTML = '<h4 class="text-2xl font-extrabold text-white mb-5">Conversas</h4><p class="text-sm text-gray-400">Carregando…</p>';
     const { data, error } = await supabaseClient.from('order_messages').select('order_id,content,sender_role,created_at').order('created_at',{ascending:false}).limit(100);
     const last = {};
     (data||[]).forEach((m)=>{ if(!last[m.order_id]) last[m.order_id]=m; });
+    const unread = unreadByOrder(data);
     el.innerHTML = `<h4 class="text-2xl font-extrabold text-white mb-5">Conversas</h4>` + (error
       ? '<p class="text-sm text-amber-300">Chat em ativação: rode o SQL do chat no Supabase para liberar as conversas.</p>'
       : myOrdersCache.length ? myOrdersCache.map((o)=>{ const m=last[o.id]; const first=(o.order_items||[])[0]||{};
           return `<button onclick="openOrderChat('${o.id}')" class="w-full text-left bg-[#0a0a0f] border border-white/10 hover:border-violet-500/40 rounded-2xl p-5 mb-3">
-            <span class="flex justify-between gap-2"><b class="text-base text-white">${esc(first.name_snapshot||'Pedido')}</b><span class="text-sm text-gray-500">Pedido ${esc(String(o.id).slice(0,8))}</span></span>
+            <span class="flex justify-between gap-2"><b class="text-base text-white">${esc(first.name_snapshot||'Pedido')}${unread[o.id] ? ` <span class="ml-1 text-[10px] font-bold bg-violet-600 text-white rounded-full px-1.5 py-0.5">${unread[o.id]} nova(s)</span>` : ''}</b><span class="text-sm text-gray-500">Pedido ${esc(String(o.id).slice(0,8))}</span></span>
             <span class="block text-sm text-gray-400 mt-2 truncate">${m ? esc(m.content) : 'Nenhuma mensagem ainda. Toque para falar com a UltraView.'}</span></button>`;}).join('')
       : '<p class="text-sm text-gray-400">Nenhuma compra ainda. Suas conversas aparecem aqui.</p>');
   }
@@ -566,7 +599,7 @@
     document.body.appendChild(div);
   }
   window.openOrderChat = async function (orderId) {
-    ensureChatModal(); chatOrderId = orderId;
+    ensureChatModal(); chatOrderId = orderId; markChatSeen(orderId);
     const m=document.getElementById('chatModal'); m.classList.remove('hidden'); m.classList.add('flex');
     await loadChat(); clearInterval(chatTimer); chatTimer=setInterval(loadChat, 8000);
   };

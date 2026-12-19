@@ -202,8 +202,26 @@ async function processApiItems(orderId, deps = {}) {
   return results;
 }
 
+const TERMINAL_STATUSES = ["delivered", "partial", "cancelled"];
+
+function terminalMessage(status, item, data) {
+  const name = item.name_snapshot || "Seu pedido";
+  if (status === "delivered") {
+    return `✅ Pedido concluído: ${name} foi entregue. Obrigado pela compra!`;
+  }
+  if (status === "partial") {
+    const remains = data && data.remains !== undefined ? Number(data.remains) : null;
+    return `⚠️ Pedido entregue parcialmente: ${name}.${remains ? ` Faltaram ${remains} unidades.` : ""} Fale com a UltraView por aqui se precisar.`;
+  }
+  return `❌ Pedido cancelado pelo provedor: ${name}. Fale com a UltraView por aqui para resolver.`;
+}
+
 // Atualiza status no provedor (action=status), respeitando intervalo mínimo
 // por item para não martelar a API. Retorna quantos foram atualizados.
+// Na transição para um status final (concluído/parcial/cancelado), posta
+// uma mensagem de sistema no chat do pedido. A troca de status é feita com
+// trava (só quem sai de "processing" avisa), então polling repetido ou
+// concorrente nunca duplica o aviso. Falha ao avisar não desfaz o status.
 async function refreshProviderStatuses(items, { dbImpl = db, client = createSmmClient(), now = Date.now() } = {}) {
   let updated = 0;
   for (const item of items || []) {
@@ -215,17 +233,39 @@ async function refreshProviderStatuses(items, { dbImpl = db, client = createSmmC
     const result = await client.orderStatus(item.provider_order_id);
     if (!result.ok) continue;
     const d = result.data;
-    await dbImpl(`order_items?id=eq.${item.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        delivery_status: mapProviderStatus(d.status),
-        provider_status: d.status || item.provider_status || null,
-        provider_charge: d.charge !== undefined ? Number(d.charge) : null,
-        provider_start_count: d.start_count !== undefined ? Number(d.start_count) : null,
-        provider_remains: d.remains !== undefined ? Number(d.remains) : null,
-        provider_status_checked_at: new Date(now).toISOString(),
-      }),
-    });
+    const nextStatus = mapProviderStatus(d.status);
+    const terminal = TERMINAL_STATUSES.includes(nextStatus);
+    const claimed = await dbImpl(
+      terminal
+        ? `order_items?id=eq.${item.id}&delivery_status=eq.processing`
+        : `order_items?id=eq.${item.id}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({
+          delivery_status: nextStatus,
+          provider_status: d.status || item.provider_status || null,
+          provider_charge: d.charge !== undefined ? Number(d.charge) : null,
+          provider_start_count: d.start_count !== undefined ? Number(d.start_count) : null,
+          provider_remains: d.remains !== undefined ? Number(d.remains) : null,
+          provider_status_checked_at: new Date(now).toISOString(),
+        }),
+      }
+    );
+    if (terminal && Array.isArray(claimed) && claimed.length && item.order_id) {
+      try {
+        await dbImpl("order_messages", {
+          method: "POST",
+          body: JSON.stringify({
+            order_id: item.order_id,
+            sender_role: "system",
+            content: terminalMessage(nextStatus, item, d),
+          }),
+        });
+      } catch (err) {
+        const { logServerError } = require("./_lib");
+        logServerError("smm", "notify_terminal", err);
+      }
+    }
     if (item.order_id) await recomputeOrderStatus(item.order_id, dbImpl);
     updated += 1;
   }
@@ -243,4 +283,5 @@ module.exports = {
   processApiItems,
   refreshProviderStatuses,
   recomputeOrderStatus,
+  terminalMessage,
 };
