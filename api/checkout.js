@@ -1,5 +1,6 @@
 const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl, logServerError, detectMpTestMode, chooseCheckoutUrl } = require("./_lib");
 const { smmConfigured, normalizeTarget, providerQuantity } = require("./_smm");
+const { buildPreference } = require("./_preference");
 
 // Creates an order from the cart and a Mercado Pago Checkout Pro preference.
 // Prices always come from the database, never from the browser.
@@ -112,23 +113,7 @@ module.exports = async (req, res) => {
         Authorization: `Bearer ${MP_TOKEN}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        items: products.map((p) => ({
-          id: String(p.id),
-          title: p.name,
-          quantity: wanted.get(p.id).qty,
-          currency_id: "BRL",
-          unit_price: p.price_cents / 100,
-        })),
-        external_reference: order.id,
-        notification_url: `${origin}/api/webhook/mercadopago`,
-        back_urls: {
-          success: `${origin}/?checkout=success&order=${order.id}`,
-          pending: `${origin}/?checkout=pending&order=${order.id}`,
-          failure: `${origin}/?checkout=failure&order=${order.id}`,
-        },
-        auto_return: "approved",
-      }),
+      body: JSON.stringify(buildPreference({ products, wanted, orderId: order.id, origin, user })),
     });
     const pref = await prefRes.json().catch(() => ({}));
     if (!prefRes.ok) {
