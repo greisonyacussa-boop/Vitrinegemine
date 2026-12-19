@@ -98,9 +98,16 @@
         <p class="text-sm text-gray-300 truncate">${esc(user.email)}</p>
         <button onclick="handleAccountLogout()" class="text-xs text-rose-400 hover:text-rose-300 shrink-0 ml-3">Sair</button>
       </div>
-      <h4 class="text-sm font-bold text-white mb-2">Meus pedidos</h4>
+      <div class="flex items-center justify-between mb-2">
+        <h4 class="text-sm font-bold text-white">Meus pedidos</h4>
+        <button onclick="syncMyOrders(this)" class="text-xs text-violet-300 hover:text-violet-200 border border-violet-500/40 rounded-lg px-2.5 py-1">Atualizar pedidos</button>
+      </div>
       <div id="myOrders" class="space-y-3 text-sm text-gray-400">Carregando…</div>`;
     await renderMyOrders(user);
+    // Confirma pagamentos pendentes direto no Mercado Pago e segue
+    // conferindo por ~1 min (entrega aparece sem recarregar).
+    window.syncMyOrders(null);
+    pollPendingOrders();
     // Atualiza status SMM em andamento (servidor limita a frequência).
     refreshSmmStatus(false);
   }
@@ -171,6 +178,11 @@
           <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">${esc(ORDER_STATUS[o.status] || o.status)}</span>
         </div>
         <p class="text-sm font-bold text-white mt-1">${formatBRL(o.total_cents / 100)}</p>
+        ${o.status === 'awaiting_payment' ? `
+        <div class="flex gap-2 mt-2">
+          <button onclick="payOrderAgain('${o.id}', this)" class="flex-1 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Pagar agora / trocar forma</button>
+          <button onclick="cancelMyOrder('${o.id}', this)" class="py-2 px-3 rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/10 text-rose-300 text-xs font-semibold">Cancelar</button>
+        </div>` : ''}
         ${(o.order_items || []).map((it) => `
           <div class="mt-2 pt-2 border-t border-white/5">
             <p class="text-xs text-gray-200">${it.quantity}x ${esc(it.name_snapshot)}</p>
@@ -182,6 +194,74 @@
               </div>`).join('')}
           </div>`).join('')}
       </div>`).join('');
+  }
+
+  async function orderAction(payload) {
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    if (!sessionData?.session) return { ok: false, data: { error: 'login_required' } };
+    const res = await fetch('/api/order-action', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${sessionData.session.access_token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return { ok: res.ok, data: await res.json().catch(() => ({})) };
+  }
+
+  window.cancelMyOrder = async function (orderId, btn) {
+    if (!confirm('Cancelar este pedido aguardando pagamento?')) return;
+    btn.disabled = true;
+    try {
+      const { ok } = await orderAction({ action: 'cancel', orderId });
+      showToast(ok ? 'Pedido cancelado.' : 'Não foi possível cancelar agora.', ok ? 'success' : 'error');
+      const user = await currentUser();
+      if (user) await renderMyOrders(user);
+    } catch (e) { showToast('Erro de conexão.', 'error'); btn.disabled = false; }
+  };
+
+  window.payOrderAgain = async function (orderId, btn) {
+    btn.disabled = true; btn.textContent = 'Gerando pagamento…';
+    try {
+      const { ok, data } = await orderAction({ action: 'pay', orderId });
+      if (ok && data.checkoutUrl) { window.location.href = data.checkoutUrl; return; }
+      const msg = data.error === 'out_of_stock' ? 'Sem estoque no momento para este pedido.'
+        : data.error === 'delivery_message_missing' ? 'Produto indisponível no momento.'
+        : data.error === 'order_not_pending' ? 'Este pedido não está mais aguardando pagamento.'
+        : 'Não foi possível gerar o pagamento. Tente de novo.';
+      showToast(msg, 'error');
+      const user = await currentUser();
+      if (user) await renderMyOrders(user);
+    } catch (e) { showToast('Erro de conexão.', 'error'); btn.disabled = false; }
+  };
+
+  // Pergunta ao Mercado Pago pelos pedidos pendentes (recupera webhook que
+  // não chegou) e recarrega a lista com a entrega/mensagem quando pago.
+  window.syncMyOrders = async function (btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Atualizando…'; }
+    try {
+      const { data } = await orderAction({ action: 'sync' });
+      const user = await currentUser();
+      if (user && document.getElementById('myOrders')) await renderMyOrders(user);
+      if (data.updated > 0) showToast('Pagamento confirmado! Sua entrega está no pedido.', 'success');
+    } catch (e) { /* lista do banco continua visível */ }
+    if (btn) { btn.disabled = false; btn.textContent = 'Atualizar pedidos'; }
+  };
+
+  // Polling curto ao abrir Meus pedidos com pagamento pendente: confere
+  // algumas vezes sem o cliente precisar recarregar a página.
+  let ordersPollTimer = null;
+  function pollPendingOrders() {
+    clearInterval(ordersPollTimer);
+    let tries = 0;
+    ordersPollTimer = setInterval(async () => {
+      tries += 1;
+      if (tries > 4 || !document.getElementById('myOrders')) {
+        clearInterval(ordersPollTimer); return;
+      }
+      await window.syncMyOrders(null);
+    }, 15000);
   }
 
   // ---------- Admin flag (perfil com is_admin) ----------
@@ -364,6 +444,11 @@
             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">${esc(ORDER_STATUS[o.status] || o.status)}</span>
           </div>
           <p class="text-sm font-bold text-white mt-1">${formatBRL(o.total_cents / 100)}</p>
+        ${o.status === 'awaiting_payment' ? `
+        <div class="flex gap-2 mt-2">
+          <button onclick="payOrderAgain('${o.id}', this)" class="flex-1 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Pagar agora / trocar forma</button>
+          <button onclick="cancelMyOrder('${o.id}', this)" class="py-2 px-3 rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/10 text-rose-300 text-xs font-semibold">Cancelar</button>
+        </div>` : ''}
           ${(o.order_items || []).map((it) => `<p class="text-xs text-gray-400 mt-0.5">${it.quantity}x ${esc(it.name_snapshot)} — ${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}${it.delivery_type === 'api' ? ` • ${esc(it.delivery_target || '')}${it.provider_order_id ? ` • pedido provedor #${esc(it.provider_order_id)} (${esc(it.provider_status || '')}${it.provider_remains !== null && it.provider_remains !== undefined ? `, faltam ${esc(it.provider_remains)}` : ''})` : ''}` : ''}</p>`).join('')}
         </div>`).join('')
       : 'Nenhum pedido ainda.';

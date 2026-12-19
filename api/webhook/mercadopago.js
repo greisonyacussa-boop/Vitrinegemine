@@ -1,6 +1,8 @@
 const crypto = require("crypto");
 const { MP_TOKEN, MP_WEBHOOK_SECRET, configured, send, readJson, db } = require("../_lib");
 const { processApiItems } = require("../_smm");
+const { parseNotification } = require("../_orders");
+const { logServerError } = require("../_lib");
 
 // Mercado Pago payment webhook.
 // - Validates x-signature (HMAC-SHA256 over id/request-id/ts manifest).
@@ -37,17 +39,39 @@ module.exports = async (req, res) => {
 
   const url = new URL(req.url, "https://placeholder.local");
   const body = await readJson(req);
-  const dataId = url.searchParams.get("data.id") || (body.data && body.data.id);
-  const type = url.searchParams.get("type") || body.type;
-
-  if (!validSignature(req, dataId)) return send(res, 401, { error: "invalid_signature" });
-  if (type !== "payment" || !dataId) return send(res, 200, { ignored: true });
+  // Both notification shapes: new webhooks (type/data.id, signed) and
+  // legacy IPN (topic/id or resource, usually unsigned). The body is
+  // never trusted: the payment is fetched from Mercado Pago below and
+  // amount + external_reference are checked before fulfilling, so an
+  // unsigned legacy ping cannot forge a delivery.
+  const note = parseNotification(url, body);
+  const dataId = note.dataId;
+  const hasSignature = Boolean(req.headers["x-signature"]);
+  if (hasSignature && !validSignature(req, dataId)) {
+    logServerError("webhook", "invalid_signature", { status: 401 });
+    return send(res, 401, { error: "invalid_signature" });
+  }
+  if (!hasSignature && !note.legacy) {
+    logServerError("webhook", "missing_signature", { status: 401 });
+    return send(res, 401, { error: "invalid_signature" });
+  }
+  if (!note.isPayment || !dataId) {
+    console.log(JSON.stringify({ scope: "webhook", stage: "ignored", type: note.type }));
+    return send(res, 200, { ignored: true });
+  }
+  console.log(JSON.stringify({
+    scope: "webhook", stage: "payment_notification",
+    legacy: note.legacy, signed: hasSignature, payment_id: dataId,
+  }));
 
   try {
     const payRes = await fetch(`https://api.mercadopago.com/v1/payments/${dataId}`, {
       headers: { Authorization: `Bearer ${MP_TOKEN}` },
     });
-    if (!payRes.ok) return send(res, 502, { error: "payment_lookup_failed" });
+    if (!payRes.ok) {
+      logServerError("webhook", "payment_lookup", { status: payRes.status });
+      return send(res, 502, { error: "payment_lookup_failed" });
+    }
     const payment = await payRes.json();
     const orderId = payment.external_reference;
     if (!orderId) return send(res, 200, { ignored: true });
@@ -61,7 +85,7 @@ module.exports = async (req, res) => {
         method: "POST",
         body: JSON.stringify({
           provider: "mercadopago",
-          event_id: `payment:${dataId}:${body.action || type}`,
+          event_id: `payment:${dataId}:${note.action || note.type}`,
           payload: body,
         }),
       });
@@ -75,6 +99,7 @@ module.exports = async (req, res) => {
     if (payment.status === "approved") {
       const paidCents = Math.round(Number(payment.transaction_amount) * 100);
       if (paidCents !== order.total_cents) {
+        logServerError("webhook", "amount_mismatch", { status: 200 });
         return send(res, 200, { ignored: "amount_mismatch" });
       }
       await db("rpc/fulfill_paid_order", {
@@ -95,6 +120,7 @@ module.exports = async (req, res) => {
     }
     return send(res, 200, { ok: true });
   } catch (err) {
+    logServerError("webhook", "process", err);
     return send(res, 500, { error: "webhook_failed" });
   }
 };
