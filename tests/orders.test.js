@@ -57,3 +57,42 @@ test("nova preferência revalida estoque, mensagem e API", () => {
   assert.equal(validateRepay(api, { seg: { active: true } }, false).error, "smm_not_configured");
   assert.deepEqual(validateRepay(api, { seg: { active: true } }, true), { ok: true });
 });
+
+test("abas de pedidos filtram e contam por status", () => {
+  const { filterOrdersByTab, countOrdersByTab } = require("../api/_orders");
+  const orders = [
+    { status: "awaiting_payment" }, { status: "awaiting_payment" },
+    { status: "paid" }, { status: "manual_pending" },
+    { status: "delivered" }, { status: "cancelled" }, { status: "expired" },
+  ];
+  assert.equal(filterOrdersByTab(orders, "todos").length, 7);
+  assert.equal(filterOrdersByTab(orders, "pendentes").length, 2);
+  assert.equal(filterOrdersByTab(orders, "pagos").length, 2);
+  assert.equal(filterOrdersByTab(orders, "entregues").length, 1);
+  assert.equal(filterOrdersByTab(orders, "cancelados").length, 2);
+  assert.equal(filterOrdersByTab(orders, "inexistente").length, 7);
+  assert.deepEqual(countOrdersByTab(orders),
+    { todos: 7, pendentes: 2, pagos: 2, entregues: 1, cancelados: 2 });
+  assert.deepEqual(countOrdersByTab([]),
+    { todos: 0, pendentes: 0, pagos: 0, entregues: 0, cancelados: 0 });
+});
+
+test("sync busca pagamentos com parâmetros obrigatórios do MP", () => {
+  const { paymentsSearchUrl, findApprovedPayment } = require("../api/_orders");
+  const url = new URL(paymentsSearchUrl("abc-123"));
+  assert.equal(url.origin + url.pathname, "https://api.mercadopago.com/v1/payments/search");
+  assert.equal(url.searchParams.get("external_reference"), "abc-123");
+  assert.equal(url.searchParams.get("sort"), "date_created");
+  assert.equal(url.searchParams.get("criteria"), "desc");
+  assert.equal(url.searchParams.get("range"), "date_created");
+  assert.equal(url.searchParams.get("begin_date"), "NOW-30DAYS");
+  assert.equal(url.searchParams.get("end_date"), "NOW");
+  const results = [
+    { id: 1, status: "pending", transaction_amount: 20 },
+    { id: 2, status: "approved", transaction_amount: 15 },
+    { id: 3, status: "approved", transaction_amount: 20 },
+  ];
+  assert.equal(findApprovedPayment(results, 2000).id, 3);
+  assert.equal(findApprovedPayment(results, 9999), null);
+  assert.equal(findApprovedPayment([], 2000), null);
+});

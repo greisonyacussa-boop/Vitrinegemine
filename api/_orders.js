@@ -59,4 +59,45 @@ function validateRepay(items, productsById, smmReady) {
   return { ok: true };
 }
 
-module.exports = { parseNotification, canActOnOrder, validateRepay };
+// Order tabs in Meus pedidos: which statuses belong to each tab.
+const ORDER_TABS = {
+  todos: null,
+  pendentes: ["awaiting_payment"],
+  pagos: ["paid", "manual_pending"],
+  entregues: ["delivered"],
+  cancelados: ["cancelled", "expired"],
+};
+function filterOrdersByTab(orders, tab) {
+  const statuses = ORDER_TABS[tab];
+  if (!statuses) return [...(orders || [])];
+  return (orders || []).filter((o) => statuses.includes(o.status));
+}
+function countOrdersByTab(orders) {
+  const counts = {};
+  for (const tab of Object.keys(ORDER_TABS)) {
+    counts[tab] = filterOrdersByTab(orders, tab).length;
+  }
+  return counts;
+}
+
+// Mercado Pago payments search requires sort/criteria/range/begin_date/
+// end_date besides external_reference; without them the search fails and
+// approved payments are never found by the recovery sync.
+function paymentsSearchUrl(orderId) {
+  const q = new URLSearchParams({
+    sort: "date_created",
+    criteria: "desc",
+    external_reference: String(orderId),
+    range: "date_created",
+    begin_date: "NOW-30DAYS",
+    end_date: "NOW",
+  });
+  return `https://api.mercadopago.com/v1/payments/search?${q}`;
+}
+function findApprovedPayment(results, totalCents) {
+  return (results || []).find((p) =>
+    p.status === "approved" &&
+    Math.round(Number(p.transaction_amount) * 100) === totalCents) || null;
+}
+
+module.exports = { parseNotification, canActOnOrder, validateRepay, ORDER_TABS, filterOrdersByTab, countOrdersByTab, paymentsSearchUrl, findApprovedPayment };
