@@ -874,9 +874,9 @@
     const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-32 object-cover" onerror="this.style.display='none'" />`
       : `<div class="w-full h-32 bg-gradient-to-br from-violet-600/30 to-cyan-600/20 flex items-center justify-center text-violet-300 text-3xl"><i class="fa-solid fa-bolt"></i></div>`;
     return `<article class="min-w-[220px] max-w-[220px] bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden hover:border-violet-500/40 transition">
-      ${img}<div class="p-3.5">
+      <div class="cursor-pointer" onclick="openProductDetailById('${p.id}')" title="Ver produto" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductDetailById('${p.id}')}">${img}</div><div class="p-3.5">
       <p class="text-[10px] text-cyan-300 font-semibold">${esc(p.category || '')}</p>
-      <h3 class="text-sm font-bold text-white leading-snug line-clamp-2 min-h-[2.5rem]">${esc(p.name)}</h3>
+      <h3 class="text-sm font-bold text-white leading-snug line-clamp-2 min-h-[2.5rem] cursor-pointer hover:text-violet-300" onclick="openProductDetailById('${p.id}')" title="Ver produto">${esc(p.name)}</h3>
       <p class="text-[11px] text-gray-500 mt-1">UltraView • entrega na plataforma</p>
       <p class="text-lg font-extrabold text-white mt-2">${formatBRL(p.price)}</p>
       <button onclick="addToCart('${p.id}')" ${out?'disabled':''} class="mt-2 w-full py-2 rounded-xl text-xs font-bold ${out?'bg-white/5 text-gray-500':'bg-emerald-600 hover:bg-emerald-500 text-white'}">${out?'Esgotado':'Adicionar ao carrinho'}</button>
