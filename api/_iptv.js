@@ -96,14 +96,27 @@ async function loadIptvProvider(providerId, dbImpl = db) {
   } catch { return null; }
 }
 
-// Produto IPTV vendável: precisa de plano/pacote ou duração configurados.
-function iptvProductReady(product) {
+// Produto IPTV vendável, por adaptador: wmanage exige plano + pacotes +
+// duração; granorbit não usa plano/pacotes do wmanage, só a duração
+// (plano é opcional nele). Estoque manual não conta para IPTV/API.
+function iptvProductReady(product, provider) {
   if (!product) return false;
+  const days = Number(product.iptv_duration_days);
+  if (!Number.isInteger(days) || days <= 0) return false;
+  const adapter = String((provider && provider.adapter) || product.iptv_provider_id || "wmanage").toLowerCase();
+  if (adapter === "granorbit") return true;
   const plan = Number(product.iptv_plan_id);
   const pkgIptv = Number(product.iptv_package_iptv);
   const pkgP2p = String(product.iptv_package_p2p || "").trim();
-  const days = Number(product.iptv_duration_days);
-  return plan > 0 && pkgIptv > 0 && Boolean(pkgP2p) && Number.isInteger(days) && days > 0;
+  return plan > 0 && pkgIptv > 0 && Boolean(pkgP2p);
+}
+// Quais provedores conhecidos têm chave na Vercel (só booleanos, para a
+// vitrine não mostrar Esgotado num servidor configurado e vice-versa).
+function iptvProvidersConfigured(env = process.env) {
+  return {
+    wmanage: Boolean(env.IPTV_API_KEY),
+    granorbit: Boolean(env.IPTV_GRANORBIT_API_KEY),
+  };
 }
 
 const IPTV_PLANS = [
@@ -414,6 +427,7 @@ module.exports = {
   loadIptvProvider,
   iptvConfigured,
   iptvProductReady,
+  iptvProvidersConfigured,
   IPTV_PLANS,
   parseAccess,
   parsePlans,
