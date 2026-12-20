@@ -258,6 +258,8 @@
     </div>
     <!-- Sub-abas IPTV por servidor (só na categoria IPTV) -->
     <div id="iptvServerTabs" class="hidden items-center gap-2 overflow-x-auto pb-1.5 -mt-3 mb-7" aria-label="Servidores IPTV"></div>
+    <!-- Sub-abas Redes Sociais por rede (só na categoria Redes Sociais) -->
+    <div id="socialNetworkTabs" class="hidden items-center gap-2 overflow-x-auto pb-1.5 -mt-3 mb-7" aria-label="Redes sociais"></div>
 
     <!-- Banner Especial de Teste IPTV (Exibido na aba IPTV ou Todos) -->
     <div id="iptvTestBanner" class="mb-7 rounded-2xl bg-gradient-to-r from-[#161627] via-[#1b1830] to-[#122029] border border-violet-500/30 p-5 sm:p-6 shadow-xl">
@@ -2423,6 +2425,7 @@
     let cart = [];
     let selectedCategory = 'Todos';
     let selectedIptvProvider = 'todos';
+    let selectedSocialNetwork = 'todos';
     let searchQuery = '';
     const CATALOG_PAGE_SIZE = 24;
     let catalogVisibleCount = CATALOG_PAGE_SIZE;
@@ -2719,8 +2722,12 @@
     }
 
     function selectCategory(category) {
-      selectedCategory = category;
+      // Categoria que é uma rede (ex.: importados Ggram com categoria
+      // "Instagram") abre Redes Sociais já filtrado naquela rede.
+      const network = socialNetworkFromCategory(category);
+      selectedCategory = network ? 'Redes Sociais' : category;
       selectedIptvProvider = 'todos';
+      selectedSocialNetwork = network || 'todos';
       catalogVisibleCount = CATALOG_PAGE_SIZE;
       renderCategoryTabs();
       renderStoreProducts();
@@ -2783,6 +2790,102 @@
     }
 
 
+    // Sub-abas de Redes Sociais por rede, igual às abas IPTV por servidor.
+    // Importados Ggram nascem com a rede como categoria (Instagram, TikTok…);
+    // produtos antigos estão em "Redes Sociais" e a rede vem do nome/descrição.
+    const SOCIAL_NETWORKS = [
+      { id: 'instagram', label: 'Instagram', words: ['instagram'] },
+      { id: 'tiktok', label: 'TikTok', words: ['tiktok'] },
+      { id: 'youtube', label: 'YouTube', words: ['youtube'] },
+      { id: 'facebook', label: 'Facebook', words: ['facebook'] },
+      { id: 'twitter', label: 'Twitter/X', words: ['twitter'] },
+      { id: 'telegram', label: 'Telegram', words: ['telegram'] },
+      { id: 'kwai', label: 'Kwai', words: ['kwai'] },
+      { id: 'twitch', label: 'Twitch', words: ['twitch'] },
+      { id: 'threads', label: 'Threads', words: ['threads'] },
+      { id: 'spotify', label: 'Spotify', words: ['spotify'] },
+      { id: 'pinterest', label: 'Pinterest', words: ['pinterest'] },
+      { id: 'linkedin', label: 'LinkedIn', words: ['linkedin'] },
+      { id: 'discord', label: 'Discord', words: ['discord'] },
+      { id: 'whatsapp', label: 'WhatsApp', words: ['whatsapp'] },
+      { id: 'snapchat', label: 'Snapchat', words: ['snapchat'] },
+    ];
+    function socialNorm(t) {
+      return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    }
+    function socialNetworkFromCategory(category) {
+      const cat = socialNorm(category).trim();
+      if (!cat || cat === 'redes sociais') return null;
+      const found = SOCIAL_NETWORKS.find((n) => cat === n.id || cat === socialNorm(n.label));
+      return found ? found.id : null;
+    }
+    function socialNetworkLabel(id) {
+      const found = SOCIAL_NETWORKS.find((n) => n.id === id);
+      return found ? found.label : String(id || '');
+    }
+    function socialNetworkInText(text) {
+      // Rede que aparece primeiro no texto (nome com duas redes não chuta).
+      const t = socialNorm(text);
+      let best = null;
+      for (const n of SOCIAL_NETWORKS) {
+        for (const w of n.words) {
+          const idx = t.indexOf(w);
+          if (idx !== -1 && (!best || idx < best.idx)) best = { id: n.id, idx };
+        }
+      }
+      return best ? best.id : null;
+    }
+    function isSocialProduct(p) {
+      if (!p) return false;
+      const cat = socialNorm(p.category).trim();
+      return cat === 'redes sociais' || Boolean(socialNetworkFromCategory(p.category));
+    }
+    function socialNetworkOf(p) {
+      if (!isSocialProduct(p)) return null;
+      return socialNetworkFromCategory(p.category)
+        || socialNetworkInText(p.name)
+        || socialNetworkInText(p.description)
+        || socialNetworkInText(p.icon)
+        || socialNetworkInText(p.image);
+    }
+    function selectSocialNetwork(network) {
+      selectedSocialNetwork = network || 'todos';
+      catalogVisibleCount = CATALOG_PAGE_SIZE;
+      renderStoreProducts();
+    }
+    function renderSocialNetworkTabs() {
+      const box = document.getElementById('socialNetworkTabs');
+      if (!box) return;
+      const inSocial = socialNorm(selectedCategory).trim() === 'redes sociais';
+      const counts = {};
+      let total = 0;
+      if (inSocial) {
+        for (const p of products) {
+          if (!p.active || !isSocialProduct(p)) continue;
+          total += 1;
+          const network = socialNetworkOf(p);
+          if (network) counts[network] = (counts[network] || 0) + 1;
+        }
+      }
+      const networks = SOCIAL_NETWORKS.map((n) => n.id).filter((id) => counts[id]);
+      if (!inSocial || networks.length === 0) {
+        box.classList.add('hidden');
+        box.classList.remove('flex');
+        box.innerHTML = '';
+        return;
+      }
+      if (selectedSocialNetwork !== 'todos' && !counts[selectedSocialNetwork]) selectedSocialNetwork = 'todos';
+      const tabs = [{ id: 'todos', label: 'Todos', count: total },
+        ...networks.map((id) => ({ id, label: socialNetworkLabel(id), count: counts[id] }))];
+      box.classList.remove('hidden');
+      box.classList.add('flex');
+      box.innerHTML = tabs.map((tab) => {
+        const isActive = tab.id === selectedSocialNetwork;
+        const safeId = tab.id.replace(/[^a-z0-9_-]/gi, '');
+        return `<button onclick="selectSocialNetwork('${safeId}')" aria-pressed="${isActive}" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition whitespace-nowrap border ${isActive ? 'bg-cyan-600 border-cyan-500 text-white shadow-lg shadow-cyan-600/25' : 'bg-[#13131f] border-white/10 text-gray-300 hover:text-white hover:border-white/20'}">${tab.label} <span class="opacity-75">(${tab.count})</span></button>`;
+      }).join('');
+    }
+
     function handleSearch(val) {
       document.getElementById('searchInputDesktop').value = val;
       document.getElementById('searchInputMobile').value = val;
@@ -2797,6 +2900,7 @@
     function resetFilters() {
       selectedCategory = 'Todos';
       selectedIptvProvider = 'todos';
+      selectedSocialNetwork = 'todos';
       handleSearch('');
       renderCategoryTabs();
       renderStoreProducts();
@@ -2881,7 +2985,8 @@
       if (homeTop) homeTop.classList.toggle('hidden', !isHomeView);
       const catalogTitle = document.getElementById('catalogTitle');
       renderIptvServerTabs();
-      if (catalogTitle) catalogTitle.textContent = searchQuery ? 'Resultados da busca' : (selectedCategory === 'Todos' ? 'Catálogo completo' : (selectedCategory === 'IPTV' && selectedIptvProvider !== 'todos' ? `IPTV • ${iptvProviderLabel(selectedIptvProvider)}` : selectedCategory));
+      renderSocialNetworkTabs();
+      if (catalogTitle) catalogTitle.textContent = searchQuery ? 'Resultados da busca' : (selectedCategory === 'Todos' ? 'Catálogo completo' : (selectedCategory === 'IPTV' && selectedIptvProvider !== 'todos' ? `IPTV • ${iptvProviderLabel(selectedIptvProvider)}` : (selectedCategory === 'Redes Sociais' && selectedSocialNetwork !== 'todos' ? `Redes Sociais • ${socialNetworkLabel(selectedSocialNetwork)}` : selectedCategory)));
       if (iptvBanner) {
         if (!searchQuery && (selectedCategory === 'IPTV' || selectedCategory === 'Todos')) {
           iptvBanner.classList.remove('hidden');
@@ -2894,14 +2999,17 @@
         if (!p.active) return false;
         const prodCat = (p.category || '').trim().toLowerCase();
         const selCat = (selectedCategory || '').trim().toLowerCase();
-        const matchesCat = selCat === 'todos' || prodCat === selCat;
+        const matchesCat = selCat === 'todos' || prodCat === selCat
+          || (selCat === 'redes sociais' && isSocialProduct(p));
         const matchesSearch =
           !searchQuery ||
           (p.name || '').toLowerCase().includes(searchQuery) ||
           (p.description || '').toLowerCase().includes(searchQuery) ||
-          prodCat.includes(searchQuery);
+          prodCat.includes(searchQuery) ||
+          socialNorm(socialNetworkLabel(socialNetworkOf(p))).includes(socialNorm(searchQuery));
         const matchesProvider = selectedCategory !== 'IPTV' || selectedIptvProvider === 'todos' || iptvProviderOf(p) === selectedIptvProvider;
-        return matchesCat && matchesSearch && matchesProvider;
+        const matchesNetwork = selectedCategory !== 'Redes Sociais' || selectedSocialNetwork === 'todos' || socialNetworkOf(p) === selectedSocialNetwork;
+        return matchesCat && matchesSearch && matchesProvider && matchesNetwork;
       });
 
       document.getElementById('productCountLabel').textContent = filtered.length;
