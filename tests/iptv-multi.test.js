@@ -99,8 +99,8 @@ test("fiação: produto escolhe servidor, Admin cadastra/testa, migration segura
   assert.match(read("assets/loja.js"), /Salvar servidor IPTV/);
   assert.match(read("assets/loja.js"), /loadIptvProviders/);
   assert.match(read("api/checkout.js"), /loadIptvProvider/);
-  assert.match(read("api/iptv-test.js"), /providerId/);
-  const providers = read("api/iptv-providers.js");
+  assert.match(read("api/_iptv-test.js"), /providerId/);
+  const providers = read("api/_iptv-providers.js");
   assert.match(providers, /keyConfigured/);
   assert.doesNotMatch(providers, /apiKey:/);
   const migration = read("supabase/migrations/20261219040000_iptv_providers.sql");

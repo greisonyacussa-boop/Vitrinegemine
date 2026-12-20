@@ -1211,7 +1211,7 @@
       ggramBalanceCache = null;
       try {
         const { data: sessionData } = await supabaseClient.auth.getSession();
-        const res = await fetch('/api/admin-balance', { headers: { Authorization: `Bearer ${sessionData?.session?.access_token || ''}` } });
+        const res = await fetch('/api/admin?action=balance', { headers: { Authorization: `Bearer ${sessionData?.session?.access_token || ''}` } });
         const data = await res.json().catch(() => ({}));
         if (res.ok && typeof data.balance === 'number') ggramBalanceCache = data.balance;
       } catch { /* alerta de saldo é opcional */ }
@@ -1262,7 +1262,7 @@
     if (!missing.length || !supabaseClient) return;
     try {
       const { data: sessionData } = await supabaseClient.auth.getSession();
-      const res = await fetch('/api/admin-customers', {
+      const res = await fetch('/api/admin?action=customers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData?.session?.access_token || ''}` },
         body: JSON.stringify({ userIds: missing }),
@@ -1579,7 +1579,7 @@
   window.loadIptvProviders = async function () {
     const box = document.getElementById('iptvProvidersList');
     if (!box) return;
-    const { ok, data } = await iptvAdminFetch('/api/iptv-providers');
+    const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-providers');
     if (!ok) { box.innerHTML = '<span class="text-red-300">Não foi possível listar. Rode a migration de provedores no Supabase vitrinegr.</span>'; return; }
     box.innerHTML = (data.migrationPending ? '<p class="text-amber-300">Migration de provedores pendente: mostrando só o padrão.</p>' : '') +
       (data.providers || []).map((pr) => `<div class="rounded-xl bg-black/25 border border-white/10 p-3 flex flex-wrap items-center gap-2 justify-between">
@@ -1597,7 +1597,7 @@
       adapter: document.getElementById('iptvProvAdapter').value,
       authHeader: document.getElementById('iptvProvAuth').value,
     };
-    const { ok, data } = await iptvAdminFetch('/api/iptv-providers', payload);
+    const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-providers', payload);
     const box = document.getElementById('iptvTestReport');
     if (!ok) { if (box) box.innerHTML = `<span class="text-red-300">${esc(data.message || 'Não foi possível salvar o servidor.')}</span>`; return; }
     if (box) box.innerHTML = `<span class="text-emerald-300">Servidor salvo ✅ Agora cadastre a variável <b>${esc(payload.apiKeyEnv)}</b> na Vercel (Production), redeploy e teste a conexão.</span>`;
@@ -1607,7 +1607,7 @@
   window.testIptvConnection = async function (providerId) {
     const box = document.getElementById('iptvTestReport');
     if (box) box.textContent = 'Testando conexão com o servidor IPTV…';
-    const { ok, data } = await iptvAdminFetch('/api/iptv-test', { providerId: providerId || 'wmanage' });
+    const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-test', { providerId: providerId || 'wmanage' });
     if (!ok || !data.ok) {
       if (box) box.innerHTML = `<span class="text-red-300">Não conectou (${esc(data.error || 'erro')}${data.status ? ' HTTP ' + esc(data.status) : ''}). ${esc(data.message || 'Confira a variável da chave na Vercel.')}</span>`;
       return;
@@ -1621,7 +1621,7 @@
   window.previewIptvServerProducts = async function () {
     const box = document.getElementById('iptvProductsReport');
     if (box) box.textContent = 'Montando prévia dos planos do servidor…';
-    const { ok, data } = await iptvAdminFetch('/api/iptv-products', { action: 'preview' });
+    const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-products', { action: 'preview' });
     if (!ok) { if (box) box.innerHTML = '<span class="text-red-300">Não foi possível montar a prévia.</span>'; return; }
     if (box) {
       box.innerHTML = '<p class="text-gray-200 font-bold">Planos IPTV Warez (entrega automática): 1 tela e 3 telas (2 TVs + 1 Android). Ajuste os preços e confirme:</p>' +
@@ -1639,7 +1639,7 @@
     const box = document.getElementById('iptvProductsReport');
     const prices = {};
     document.querySelectorAll('[id^="iptvPrice_"]').forEach((el) => { prices[el.id.replace('iptvPrice_', '')] = Number(el.value); });
-    const { ok, data } = await iptvAdminFetch('/api/iptv-products', { action: 'create', prices });
+    const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-products', { action: 'create', prices });
     if (!ok) { if (box) box.innerHTML = '<span class="text-red-300">Não foi possível criar. Tente de novo.</span>'; return; }
     if (box) box.innerHTML = `<span class="text-emerald-300">${(data.created || []).length} produto(s) IPTV Warez criado(s) na grade${(data.disabled || []).length ? ` e ${data.disabled.length} antigo(s) desativado(s)` : ''} ✅ Os IPTV manuais de outro servidor não foram mexidos.</span>`;
     if (typeof loadState === 'function') loadState();

@@ -2,10 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
-const { customerFromAuth } = require('../api/admin-customers');
+const { customerFromAuth } = require('../api/_admin-customers');
 
 const loja = fs.readFileSync(path.join(__dirname, '..', 'assets', 'loja.js'), 'utf8');
-const endpoint = fs.readFileSync(path.join(__dirname, '..', 'api', 'admin-customers.js'), 'utf8');
+const endpoint = fs.readFileSync(path.join(__dirname, '..', 'api', '_admin-customers.js'), 'utf8');
 
 test('nome vem dos metadados; sem nome, e-mail do perfil', () => {
   assert.deepStrictEqual(
@@ -30,6 +30,6 @@ test('Admin mostra cliente em pedidos, conversas e entregas, com busca', () => {
   assert.match(loja, /adminCustomerLine\(o\.user_id\)/);
   assert.match(loja, /adminCustomerLine\(c\.userId\)/);
   assert.match(loja, /adminCustomerLine\(it\.orders\.user_id\)/);
-  assert.match(loja, /\/api\/admin-customers/);
+  assert.match(loja, /\/api\/admin\?action=customers/);
   assert.match(loja, /select\('id,user_id,status,total_cents/);
 });
