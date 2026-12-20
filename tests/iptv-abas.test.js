@@ -20,7 +20,8 @@ test('Warez e Granorbit têm rótulo e outros provedores aparecem', () => {
 
 test('filtro por provedor combina com categoria e busca', () => {
   assert.ok(html.includes('iptvProviderOf(p) === selectedIptvProvider'));
-  assert.ok(html.includes('return matchesCat && matchesSearch && matchesProvider && matchesNetwork'));
+  assert.ok(html.includes('return matchesCat && matchesProvider && matchesNetwork'));
+  assert.ok(html.includes('inCategory.filter((p) => productMatchesSearch(p, searchQuery))'));
   assert.ok(html.includes("selectedIptvProvider = 'todos';\n      selectedSocialNetwork = network || 'todos';\n      catalogVisibleCount"));
 });
 

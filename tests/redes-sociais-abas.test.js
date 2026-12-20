@@ -76,7 +76,8 @@ test('abas somem fora de Redes Sociais', () => {
 
 test('filtro por rede combina com categoria e busca', () => {
   assert.ok(html.includes('socialNetworkOf(p) === selectedSocialNetwork'));
-  assert.ok(html.includes('return matchesCat && matchesSearch && matchesProvider && matchesNetwork'));
+  assert.ok(html.includes('return matchesCat && matchesProvider && matchesNetwork'));
+  assert.ok(html.includes('inCategory.filter((p) => productMatchesSearch(p, searchQuery))'));
   assert.ok(html.includes("selCat === 'redes sociais' && isSocialProduct(p)"));
   assert.ok(html.includes('Redes Sociais • ${socialNetworkLabel(selectedSocialNetwork)}'));
   assert.ok(html.includes("selectedSocialNetwork = 'todos';\n      handleSearch('')"));
