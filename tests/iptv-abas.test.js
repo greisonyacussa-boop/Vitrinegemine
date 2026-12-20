@@ -12,10 +12,11 @@ test('categoria IPTV tem sub-abas por servidor', () => {
   assert.ok(html.includes("{ id: 'todos', label: 'Todos', count: total }"));
 });
 
-test('Warez e Granorbit têm rótulo e outros provedores aparecem', () => {
+test('aba Granorbit some: só Warez à venda', () => {
   assert.ok(html.includes("wmanage: 'Warez'"));
   assert.ok(html.includes("granorbit: 'Granorbit'"));
-  assert.ok(html.includes('providers.map((id) => ({ id, label: iptvProviderLabel(id), count: counts[id] }))'));
+  assert.ok(html.includes('providers.length <= 1'));
+  assert.ok(html.includes('isStoreVisibleProduct(p)'));
 });
 
 test('filtro por provedor combina com categoria e busca', () => {

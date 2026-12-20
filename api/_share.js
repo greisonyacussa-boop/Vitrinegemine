@@ -75,14 +75,20 @@ ${product ? `<meta property="product:price:amount" content="${Number(product.pri
 async function fetchPublicProduct(id, fetchImpl = fetch) {
   if (!id || !SUPABASE_URL || !SUPABASE_ANON_KEY) return null;
   const url = `${SUPABASE_URL}/rest/v1/public_catalog`
-    + `?select=id,name,description,price,image,category,active`
+    + `?select=id,name,description,price,image,category,active,delivery_type,iptv_provider_id`
     + `&id=eq.${encodeURIComponent(id)}&active=eq.true&limit=1`;
   const res = await fetchImpl(url, {
     headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
   });
   if (!res.ok) return null;
   const rows = await res.json().catch(() => []);
-  return Array.isArray(rows) && rows[0] ? rows[0] : null;
+  const row = Array.isArray(rows) && rows[0] ? rows[0] : null;
+  if (!row) return null;
+  // Granorbit fora de venda: link direto não expõe nome/preço/foto.
+  const provider = String(row.iptv_provider_id || "").toLowerCase();
+  if (provider === "granorbit" || String(row.id || "").toLowerCase().includes("granorbit")
+      || String(row.name || "").toLowerCase().includes("granorbit")) return null;
+  return row;
 }
 
 async function handleShare(req, res) {

@@ -1,5 +1,5 @@
 // Pacote descoberta e preço: filtro por faixa de preço, vistos
-// recentemente, comparação IPTV Warez x Granorbit e compartilhar produto.
+// recentemente, comparação IPTV só Warez e compartilhar produto.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -53,7 +53,7 @@ test('vistos recentemente: dedupe, ordem, teto e seção na home', () => {
   assert.ok(loja.includes('recentIds.map((id)=>active.find((p)=>p.id===id)).filter(Boolean)'));
 });
 
-test('comparar IPTV: mesmo período/telas, total e preço por mês', () => {
+test('comparar IPTV: só Warez, período/telas, total e preço por mês', () => {
   // iptvProviderOf + helpers de comparação, rodando o bloco real.
   const providerCode = extract('function iptvProviderOf(p)', 'function iptvProviderLabel(id)');
   const compareCode = extract('function iptvPlanMonths(p)', 'function iptvCompareCell(entry, isCheaper)');
@@ -69,23 +69,20 @@ test('comparar IPTV: mesmo período/telas, total e preço por mês', () => {
   const rows = buildIptvComparison([warez, gran, granAnual, warez3,
     { ...gran, id: 'off', active: false, price: 1 },
     { id: 'x', name: 'Spotify', category: 'Streaming', price: 20, active: true }]);
-  assert.equal(rows.length, 3);
+  assert.equal(rows.length, 2);
   assert.equal(rows[0].months, 1);
   assert.equal(rows[0].connections, 1);
   assert.equal(rows[0].wmanage.perMonth, 40);
-  assert.equal(rows[0].granorbit.perMonth, 30);
-  assert.equal(rows[0].cheaper, 'granorbit');
+  assert.equal(rows[0].granorbit, null);
   assert.equal(rows[1].connections, 3);
   assert.equal(rows[1].granorbit, null);
-  assert.equal(rows[2].months, 12);
-  assert.equal(rows[2].granorbit.perMonth, 15);
   assert.equal(iptvPlanMonths({ name: 'IPTV Trimestral 1 Tela' }), 3);
-  // Só na aba IPTV, sem busca/favoritos, com nota do app Granorbit.
+  // Só na aba IPTV, sem busca/favoritos e sem Granorbit.
   assert.ok(index.includes('id="iptvCompareSection"'));
   assert.ok(index.includes("selectedCategory === 'IPTV' && !searchQuery && !showFavoritesOnly"));
   assert.ok(index.includes('Comparar planos IPTV'));
   assert.ok(index.includes('Menor preço/mês'));
-  assert.ok(index.includes('XCIPTV'));
+  assert.ok(!index.includes('Comparativo Warez e Granorbit'));
 });
 
 test('compartilhar produto: link direto, OG e abertura do detalhe', async () => {

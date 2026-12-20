@@ -3310,6 +3310,20 @@
       if (name.includes('warez')) return 'wmanage';
       return null;
     }
+    // Venda IPTV só Warez: Granorbit sai da vitrine/busca/detalhe/
+    // carrinho novo, sem apagar produto nem pedido antigo. Renovação
+    // de acesso já entregue continua pelo botão em Compras.
+    function isGranorbitProduct(p) {
+      if (!p) return false;
+      const provider = String(p.iptvProviderId || p.iptv_provider_id || '').toLowerCase();
+      if (provider === 'granorbit') return true;
+      return iptvProviderOf(p) === 'granorbit';
+    }
+    function isStoreVisibleProduct(p) { return Boolean(p && p.active && !isGranorbitProduct(p)); }
+    if (typeof window !== 'undefined') {
+      window.isGranorbitProduct = isGranorbitProduct;
+      window.isStoreVisibleProduct = isStoreVisibleProduct;
+    }
     function iptvProviderLabel(id) {
       if (IPTV_PROVIDER_LABELS[id]) return IPTV_PROVIDER_LABELS[id];
       return String(id || '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -3327,7 +3341,7 @@
       let total = 0;
       if (inIptv) {
         for (const p of products) {
-          if (!p.active || (p.category || '').trim().toLowerCase() !== 'iptv') continue;
+          if (!isStoreVisibleProduct(p) || (p.category || '').trim().toLowerCase() !== 'iptv') continue;
           total += 1;
           const provider = iptvProviderOf(p);
           if (provider) counts[provider] = (counts[provider] || 0) + 1;
@@ -3339,7 +3353,7 @@
         if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
         return iptvProviderLabel(a).localeCompare(iptvProviderLabel(b));
       });
-      if (!inIptv || providers.length === 0) {
+      if (!inIptv || providers.length <= 1) {
         box.classList.add('hidden');
         box.classList.remove('flex');
         box.innerHTML = '';
@@ -3454,7 +3468,7 @@
       }).join('');
     }
 
-    // ---------- Comparar planos IPTV: Warez x Granorbit ----------
+    // ---------- Comparar planos IPTV Warez ----------
     // Agrupa pelo mesmo período e nº de telas e mostra total + preço por
     // mês lado a lado. Duração/telas vêm dos campos do produto; nome é
     // só reserva para produto antigo sem campo preenchido.
@@ -3481,8 +3495,9 @@
       const groups = new Map();
       for (const p of (Array.isArray(list) ? list : [])) {
         if (!p || !p.active) continue;
+        if (isGranorbitProduct(p)) continue;
         const provider = iptvProviderOf(p);
-        if (provider !== 'wmanage' && provider !== 'granorbit') continue;
+        if (provider !== 'wmanage') continue;
         const months = iptvPlanMonths(p);
         const price = Number(p.price);
         if (!months || !(price > 0)) continue;
@@ -3530,18 +3545,17 @@
       const periodLabel = (m) => m === 1 ? 'Mensal' : m === 2 ? 'Bimestral' : m === 3 ? 'Trimestral'
         : m === 6 ? 'Semestral' : m === 12 ? 'Anual' : m + ' meses';
       box.classList.remove('hidden');
-      box.innerHTML = `<section class="rounded-2xl bg-[#13131f] border border-white/10 p-4 sm:p-5" aria-label="Comparativo Warez e Granorbit">
+      box.innerHTML = `<section class="rounded-2xl bg-[#13131f] border border-white/10 p-4 sm:p-5" aria-label="Comparativo de planos Warez">
         <h2 class="text-lg font-extrabold text-white">Comparar planos IPTV</h2>
-        <p class="text-xs text-gray-400 mt-1">Mesmo período e telas, com o preço por mês para comparar sem fazer conta. Granorbit precisa de aplicativo já ativo ou gratuito, como o XCIPTV.</p>
+        <p class="text-xs text-gray-400 mt-1">Período e telas, com o preço por mês para comparar sem fazer conta.</p>
         <div class="overflow-x-auto mt-4">
           <table class="w-full min-w-[560px] text-left text-sm">
             <thead><tr class="text-[11px] uppercase tracking-wide text-gray-500 border-b border-white/10">
-              <th class="py-2 pr-3">Plano</th><th class="py-2 pr-3">Warez</th><th class="py-2">Granorbit</th>
+              <th class="py-2 pr-3">Plano</th><th class="py-2">Warez</th>
             </tr></thead>
             <tbody>${rows.map((row) => `<tr class="border-b border-white/5 align-top">
               <td class="py-3 pr-3"><p class="font-bold text-white">${periodLabel(row.months)}</p><p class="text-[11px] text-gray-400">${row.connections} ${row.connections === 1 ? 'tela' : 'telas'}</p></td>
               <td class="py-3 pr-3">${iptvCompareCell(row.wmanage, row.cheaper === 'wmanage')}</td>
-              <td class="py-3">${iptvCompareCell(row.granorbit, row.cheaper === 'granorbit')}</td>
             </tr>`).join('')}</tbody>
           </table>
         </div>
@@ -3839,7 +3853,7 @@
       }
 
       const inCategory = products.filter((p) => {
-        if (!p.active) return false;
+        if (!isStoreVisibleProduct(p)) return false;
         const prodCat = (p.category || '').trim().toLowerCase();
         const selCat = (selectedCategory || '').trim().toLowerCase();
         const matchesCat = selCat === 'todos' || prodCat === selCat
@@ -3986,6 +4000,10 @@
 
     function addToCart(productId) {
       const product = products.find((p) => p.id === productId);
+      if (product && isGranorbitProduct(product)) {
+        showToast('Este plano não está mais à venda. Veja os planos IPTV Warez na loja.', 'info');
+        return;
+      }
       if (!product || effectiveStock(product) <= 0) {
         showToast('Este produto está esgotado.', 'error');
         return;
@@ -4054,6 +4072,8 @@
       cart = cart.filter((item) => {
         const p = products.find((prod) => prod.id === item.productId && prod.active && effectiveStock(prod) > 0);
         if (!p) return false;
+        // Granorbit no carrinho antigo sai; renovação já entregue fica.
+        if (isGranorbitProduct(p) && !item.renewOfItemId) return false;
         if (item.qty > effectiveStock(p)) item.qty = effectiveStock(p);
         return true;
       });
@@ -5268,7 +5288,7 @@ create policy "Leitura publica settings" on public.store_settings for select usi
       // Link direto de produto compartilhado: /?produto=<id> abre o detalhe.
       const sharedId = new URLSearchParams(window.location.search).get('produto');
       if (sharedId && typeof openProductDetailById === 'function') {
-        const shared = products.find((p) => p.id === sharedId && p.active);
+        const shared = products.find((p) => p.id === sharedId && isStoreVisibleProduct(p));
         if (shared) openProductDetailById(shared.id);
         else showToast('Este produto não está mais à venda na loja.', 'info');
       }
