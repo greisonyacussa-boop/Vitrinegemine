@@ -11,7 +11,8 @@ test('home sem hero Acesso Premium e sem selos', () => {
 });
 
 test('teste IPTV só automático, sem manual WhatsApp', () => {
-  assert.ok(html.includes('Teste Automático (Gerar Agora)'));
+  assert.ok(html.includes('Teste Grátis Warez (Gerar Agora)'));
+  assert.ok(!html.includes('granorbit.com/t/'));
   assert.ok(!html.includes('Teste Manual'));
   assert.ok(!html.includes('requestManualIptvTest'));
 });

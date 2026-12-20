@@ -329,8 +329,8 @@ function createWmanageClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths, auth
 // GET /api/servidores, POST /api/clientes {plan_id, username?, password?,
 // nome?, whatsapp?, email?, max_conexoes?, observacoes?},
 // POST /api/clientes/:id/renovar {plan_id?}. Respostas {ok:true,...} ou
-// {ok:false, erro}. Não há rota de teste listada: o teste grátis Granorbit
-// continua pelo link do painel. Token só em IPTV_GRANORBIT_API_KEY.
+// {ok:false, erro}. Sem teste grátis: Granorbit é só venda paga e
+// renovação (teste só no Warez). Token só em IPTV_GRANORBIT_API_KEY.
 function granorbitPlanDays(plan) {
   if (!plan || typeof plan !== "object") return null;
   const direct = Number(pick(plan, ["duration_days", "dias", "duracao_dias", "days", "duration"]));
@@ -440,7 +440,7 @@ function createGranorbitClient(opts = {}) {
       return call("clientes_renovar", "POST", `/api/clientes/${encodeURIComponent(String(clientId))}/renovar`,
         resolvedPlanId ? { plan_id: Number(resolvedPlanId) || resolvedPlanId } : {});
     },
-    // Sem rota de teste nas rotas principais: teste segue pelo link.
+    // Sem teste grátis no Granorbit (só Warez); venda/renovação seguem.
     createTrial: null,
     me: () => call("me", "GET", "/api/me"),
   };

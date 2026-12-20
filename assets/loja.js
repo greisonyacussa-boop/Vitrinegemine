@@ -3053,32 +3053,24 @@
   });
 })();
 
-  // Teste grátis IPTV por servidor: na aba Warez o banner cria o teste
-  // pela API (cliente logado, 1 por cliente); Granorbit/Todos mantém o
-  // link de teste atual do painel.
-  function iptvTrialProvider() {
-    try { return typeof selectedIptvProvider !== 'undefined' ? selectedIptvProvider : 'todos'; } catch { return 'todos'; }
-  }
+  // Teste grátis IPTV só no Warez: o banner cria o teste pela API
+  // (cliente logado, 1 por cliente) em qualquer aba de servidor.
+  // Granorbit é só venda paga/renovação, sem teste.
   function updateIptvTrialBanner() {
     const banner = document.getElementById('iptvTestBanner');
     if (!banner) return;
-    const provider = iptvTrialProvider();
     const strong = banner.querySelector('strong');
     const span = banner.querySelector('a span');
-    if (strong) strong.textContent = provider === 'wmanage' ? 'Teste Grátis Warez' : provider === 'granorbit' ? 'Teste Grátis Granorbit (pelo link do painel)' : 'Teste Automático';
+    if (strong) strong.textContent = 'Teste Grátis Warez';
     const sub = banner.querySelector('p');
-    if (sub) sub.innerHTML = provider === 'granorbit'
-      ? 'O teste Granorbit é gerado pelo <strong class="text-cyan-300">link do painel</strong> (sem rota de teste na API). A compra paga, sim, entrega automática na plataforma.'
-      : provider === 'wmanage'
-        ? 'Gere seu acesso na hora pelo <strong class="text-cyan-300">Teste Grátis Warez</strong>, direto na plataforma.'
-        : 'Gere seu acesso na hora pelo <strong class="text-cyan-300">Teste Automático</strong>, direto na plataforma.';
-    if (span) span.textContent = provider === 'wmanage' ? 'Teste Grátis Warez (Gerar Agora)' : provider === 'granorbit' ? 'Teste Grátis Granorbit (abrir link)' : 'Teste Automático (Gerar Agora)';
+    if (sub) sub.innerHTML = 'Gere seu acesso na hora pelo <strong class="text-cyan-300">Teste Grátis Warez</strong>, direto na plataforma.';
+    if (span) span.textContent = 'Teste Grátis Warez (Gerar Agora)';
   }
   document.addEventListener('click', async (event) => {
     const tab = event.target.closest && event.target.closest('#iptvServerTabs button');
     if (tab) setTimeout(updateIptvTrialBanner, 0);
     const link = event.target.closest && event.target.closest('#iptvTestBanner a');
-    if (!link || iptvTrialProvider() !== 'wmanage') return;
+    if (!link) return;
     event.preventDefault();
     const { data } = supabaseClient ? await supabaseClient.auth.getSession() : { data: {} };
     if (!data || !data.session) { openAccount(); showToast('Entre na sua conta para gerar o teste grátis Warez.', 'info'); return; }

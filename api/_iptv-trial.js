@@ -1,12 +1,16 @@
 const { db, send, logServerError } = require("./_lib");
 const { checkRateLimit, sendRateLimited, clientIp } = require("./_rate-limit");
 const { loadIptvProvider, createIptvClient, parseAccess, accessMessage } = require("./_iptv");
-const GRANORBIT_TRIAL_URL = "https://painel.granorbit.com/t/Darktv2024/71";
 // Teste grátis: 1 por cliente/servidor (unique em iptv_trials).
 async function handleIptvTrial(req, res, user, body, deps = {}) {
   const dbImpl = deps.dbImpl || db;
   const providerId = String(body.provider || "wmanage").toLowerCase();
   if (!["wmanage", "granorbit"].includes(providerId)) return send(res, 400, { error: "invalid_provider" });
+  // Teste grátis só no Warez. Granorbit continua só venda paga e
+  // renovação; qualquer pedido de teste dele é recusado aqui.
+  if (providerId === "granorbit") {
+    return send(res, 400, { error: "trial_unavailable", detail: "Teste grátis disponível só no servidor Warez." });
+  }
   // Teste grátis também tem limite de tentativas (além de 1 por
   // cliente/servidor): conta e IP, para não martelar o painel.
   const rateImpl = deps.checkRateLimit || checkRateLimit;
@@ -23,10 +27,6 @@ async function handleIptvTrial(req, res, user, body, deps = {}) {
   if (!byIp.allowed) {
     return sendRateLimited(res, byIp,
       "Muitas tentativas de teste IPTV neste aparelho/rede. Aguarde um pouco.");
-  }
-  // Granorbit não tem rota de teste nas rotas principais: link do painel.
-  if (providerId === "granorbit") {
-    return send(res, 200, { ok: true, mode: "link", url: GRANORBIT_TRIAL_URL });
   }
   let existing;
   try {
@@ -59,7 +59,7 @@ async function handleIptvTrial(req, res, user, body, deps = {}) {
     logServerError("iptv-trial", providerId, { status: result.status, message: result.error });
     return send(res, 502, { error: "trial_failed", stage: "provider_create", status: result.status || null, detail: String(result.error || "Painel não devolveu acesso").slice(0, 200) });
   }
-  const label = providerId === "granorbit" ? "IPTV Granorbit Teste Grátis" : "IPTV Warez Teste Grátis";
+  const label = "IPTV Warez Teste Grátis";
   const content = accessMessage(label, access, providerId);
   let order;
   try {
@@ -76,4 +76,4 @@ async function handleIptvTrial(req, res, user, body, deps = {}) {
   }
   return send(res, 200, { ok: true, mode: "api", orderId: order.id, access: { username: access.username, password: access.password, expiresAt: access.expiresAt }, content });
 }
-module.exports = { handleIptvTrial, GRANORBIT_TRIAL_URL };
+module.exports = { handleIptvTrial };
