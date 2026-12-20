@@ -1624,12 +1624,13 @@
     const { ok, data } = await iptvAdminFetch('/api/iptv-products', { action: 'preview' });
     if (!ok) { if (box) box.innerHTML = '<span class="text-red-300">Não foi possível montar a prévia.</span>'; return; }
     if (box) {
-      box.innerHTML = '<p class="text-gray-200 font-bold">Planos IPTV do servidor (entrega automática). Ajuste os preços e confirme:</p>' +
+      box.innerHTML = '<p class="text-gray-200 font-bold">Planos IPTV Warez (entrega automática): 1 tela e 3 telas (2 TVs + 1 Android). Ajuste os preços e confirme:</p>' +
         (data.preview || []).map((p) => `<div class="flex flex-wrap items-center gap-2">
           <span class="min-w-52">${esc(p.name)} • ${esc(p.days)} dias ${p.exists ? '<span class="text-amber-300">(já existe, não duplica)</span>' : ''}</span>
           <label>R$ <input id="iptvPrice_${esc(p.id)}" type="number" min="1" step="0.01" value="${esc(p.price)}" ${p.exists ? 'disabled' : ''} class="w-24 bg-black/30 border border-white/10 rounded-xl px-2 py-1.5 text-xs text-white" /></label>
         </div>`).join('') +
-        (data.toCreate ? '<button onclick="createIptvServerProducts()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar e criar na grade</button>'
+        ((data.legacyToDisable || []).length ? `<p class="text-amber-300">${data.legacyToDisable.length} produto(s) IPTV Warez antigo(s), com preço errado, serão desativados (sem apagar).</p>` : '') +
+        ((data.toCreate || (data.legacyToDisable || []).length) ? '<button onclick="createIptvServerProducts()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar e criar na grade</button>'
           : '<p class="text-emerald-300">Todos já estão na grade ✅</p>');
     }
   };
@@ -1640,7 +1641,7 @@
     document.querySelectorAll('[id^="iptvPrice_"]').forEach((el) => { prices[el.id.replace('iptvPrice_', '')] = Number(el.value); });
     const { ok, data } = await iptvAdminFetch('/api/iptv-products', { action: 'create', prices });
     if (!ok) { if (box) box.innerHTML = '<span class="text-red-300">Não foi possível criar. Tente de novo.</span>'; return; }
-    if (box) box.innerHTML = `<span class="text-emerald-300">${(data.created || []).length} produto(s) IPTV do servidor criado(s) na grade ✅ Os IPTV manuais de outro servidor não foram mexidos.</span>`;
+    if (box) box.innerHTML = `<span class="text-emerald-300">${(data.created || []).length} produto(s) IPTV Warez criado(s) na grade${(data.disabled || []).length ? ` e ${data.disabled.length} antigo(s) desativado(s)` : ''} ✅ Os IPTV manuais de outro servidor não foram mexidos.</span>`;
     if (typeof loadState === 'function') loadState();
   };
 

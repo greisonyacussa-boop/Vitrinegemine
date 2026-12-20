@@ -2495,7 +2495,7 @@
         iptv_connections: p.iptvConnections ? Number(p.iptvConnections) : 1,
         iptv_package_iptv: p.iptvPackageIptv ? Number(p.iptvPackageIptv) : null,
         iptv_package_p2p: p.iptvPackageP2p ? String(p.iptvPackageP2p) : null,
-        iptv_access_nexus: p.iptvAccessNexus ? Number(p.iptvAccessNexus) : 1,
+        iptv_access_nexus: p.iptvAccessNexus === null || p.iptvAccessNexus === undefined || p.iptvAccessNexus === '' ? 1 : Number(p.iptvAccessNexus),
       };
       // Só grava a mensagem quando ela veio do formulário. Na sincronização
       // do catálogo o texto não está no navegador (nunca é público) e omitir

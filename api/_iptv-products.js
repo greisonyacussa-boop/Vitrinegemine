@@ -1,11 +1,61 @@
-// Planos IPTV do servidor padrão (wmanage/Warez) para a grade.
+// Planos IPTV Warez (servidor wmanage) para a grade, com os preços e
+// telas informados pelo dono:
+//   1 tela:  Mensal 40, Bimestral 68, Trimestral 90, Semestral 168, Anual 300
+//   3 telas (2 TVs + 1 Android): 55, 80, 115, 210, 400
+// Telas no painel: plano Essencial (2) é 2 IPTV + 1 P2P, que é o
+// pacote de 3 telas (access_iptv 2 + access_nexus 1). O de 1 tela usa
+// o mesmo plano com access_iptv 1 e access_nexus 0.
 // Os IPTV manuais de outro servidor não são tocados: ids próprios
-// iptv_warez_* e duplicidade só é checada nesses ids.
-const IPTV_SERVER_PLANS = [
-  { id: "iptv_warez_mensal", name: "IPTV Warez Plano Mensal", days: 30, price: 30 },
-  { id: "iptv_warez_trimestral", name: "IPTV Warez Plano Trimestral", days: 90, price: 66 },
-  { id: "iptv_warez_semestral", name: "IPTV Warez Plano Semestral", days: 180, price: 120 },
-  { id: "iptv_warez_anual", name: "IPTV Warez Plano Anual", days: 365, price: 180 },
+// iptv_warez_* e duplicidade só é checada nesses ids. Os 4 produtos
+// antigos do criador (preços 30/66/120/180, sem bimestral) são
+// desativados na confirmação para não ficarem com preço errado.
+const PERIODS = [
+  { key: "mensal", label: "Mensal", days: 30 },
+  { key: "bimestral", label: "Bimestral", days: 60 },
+  { key: "trimestral", label: "Trimestral", days: 90 },
+  { key: "semestral", label: "Semestral", days: 180 },
+  { key: "anual", label: "Anual", days: 365 },
+];
+
+const SCREEN_VARIANTS = [
+  {
+    key: "1tela",
+    label: "1 Tela",
+    screens: 1,
+    connections: 1,
+    accessNexus: 0,
+    prices: [40, 68, 90, 168, 300],
+  },
+  {
+    key: "3telas",
+    label: "3 Telas (2 TVs + 1 Android)",
+    screens: 3,
+    connections: 2,
+    accessNexus: 1,
+    prices: [55, 80, 115, 210, 400],
+  },
+];
+
+const IPTV_SERVER_PLANS = SCREEN_VARIANTS.flatMap((variant) =>
+  PERIODS.map((period, i) => ({
+    id: `iptv_warez_${variant.key}_${period.key}`,
+    name: `IPTV Warez ${period.label} ${variant.label}`,
+    days: period.days,
+    price: variant.prices[i],
+    screens: variant.screens,
+    screensLabel: variant.label,
+    connections: variant.connections,
+    accessNexus: variant.accessNexus,
+  }))
+);
+
+// Produtos da primeira versão do criador (PR #45), com preços que não
+// são os do Warez. Se já foram criados, a confirmação desativa.
+const IPTV_LEGACY_IDS = [
+  "iptv_warez_mensal",
+  "iptv_warez_trimestral",
+  "iptv_warez_semestral",
+  "iptv_warez_anual",
 ];
 
 function planPrice(plan, prices) {
@@ -23,11 +73,11 @@ function buildIptvServerProducts(existingIds, prices) {
       id: plan.id,
       name: plan.name,
       category: "IPTV",
-      description: `Acesso IPTV automático por ${plan.days} dias. Após o pagamento, usuário, senha e vencimento aparecem no pedido.`,
+      description: `Acesso IPTV Warez automático por ${plan.days} dias, ${plan.screensLabel.toLowerCase()}. Após o pagamento, usuário, senha e vencimento aparecem no pedido.`,
       base_price: planPrice(plan, prices),
       price: planPrice(plan, prices),
       stock: 999,
-      badge: plan.days === 90 ? "Mais Popular" : "",
+      badge: plan.screens === 3 && plan.days === 90 ? "Mais Popular" : "",
       icon: "fa-tv",
       image: "assets/img/produtos/iptv.svg",
       active: true,
@@ -35,12 +85,17 @@ function buildIptvServerProducts(existingIds, prices) {
       iptv_provider_id: "wmanage",
       iptv_plan_id: "2",
       iptv_duration_days: plan.days,
-      iptv_connections: 2,
+      iptv_connections: plan.connections,
       iptv_package_iptv: 30,
       iptv_package_p2p: "64399dca5ea59e8a1de2b083",
-      iptv_access_nexus: 1,
+      iptv_access_nexus: plan.accessNexus,
     },
   }));
 }
 
-module.exports = { IPTV_SERVER_PLANS, buildIptvServerProducts };
+function legacyIptvIdsToDisable(existingIds) {
+  const existing = new Set((existingIds || []).map(String));
+  return IPTV_LEGACY_IDS.filter((id) => existing.has(id));
+}
+
+module.exports = { IPTV_SERVER_PLANS, IPTV_LEGACY_IDS, buildIptvServerProducts, legacyIptvIdsToDisable };

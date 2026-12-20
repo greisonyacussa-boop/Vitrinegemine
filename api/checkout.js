@@ -127,7 +127,7 @@ module.exports = async (req, res) => {
         iptv_connections: p.delivery_type === "iptv" ? (p.iptv_connections || 1) : null,
         iptv_package_iptv: p.delivery_type === "iptv" ? (p.iptv_package_iptv || null) : null,
         iptv_package_p2p: p.delivery_type === "iptv" ? (p.iptv_package_p2p || null) : null,
-        iptv_access_nexus: p.delivery_type === "iptv" ? (p.iptv_access_nexus || 1) : null,
+        iptv_access_nexus: p.delivery_type === "iptv" ? (p.iptv_access_nexus ?? 1) : null,
       }));
     try {
       await db("order_items", { method: "POST", body: JSON.stringify(orderItemRows) });
