@@ -10,14 +10,20 @@
 alter table public.products
   add column if not exists iptv_plan_id text,
   add column if not exists iptv_duration_days integer,
-  add column if not exists iptv_connections integer not null default 1;
+  add column if not exists iptv_connections integer not null default 1,
+  add column if not exists iptv_package_iptv integer,
+  add column if not exists iptv_package_p2p text,
+  add column if not exists iptv_access_nexus integer not null default 1;
 
 alter table public.order_items
   add column if not exists iptv_plan_id text,
   add column if not exists iptv_duration_days integer,
   add column if not exists iptv_connections integer,
   add column if not exists iptv_username text,
-  add column if not exists iptv_expires_at text;
+  add column if not exists iptv_expires_at text,
+  add column if not exists iptv_package_iptv integer,
+  add column if not exists iptv_package_p2p text,
+  add column if not exists iptv_access_nexus integer;
 
 alter table public.products drop constraint if exists products_delivery_type_check;
 alter table public.products
@@ -32,12 +38,12 @@ alter table public.order_items
 -- Grants: colunas IPTV do produto são públicas (plano/duração/telas, sem
 -- segredo); delivery_message continua fora do select público.
 revoke select on public.products from anon, authenticated;
-grant select (id, name, category, description, base_price, price, stock, badge, icon, image, active, created_at, delivery_type, smm_provider_url, smm_service_id, smm_quantity, smm_min_quantity, smm_max_quantity, iptv_plan_id, iptv_duration_days, iptv_connections) on public.products to anon, authenticated;
+grant select (id, name, category, description, base_price, price, stock, badge, icon, image, active, created_at, delivery_type, smm_provider_url, smm_service_id, smm_quantity, smm_min_quantity, smm_max_quantity, iptv_plan_id, iptv_duration_days, iptv_connections, iptv_package_iptv, iptv_package_p2p, iptv_access_nexus) on public.products to anon, authenticated;
 grant all on public.products, public.order_items, public.deliveries, public.order_messages to service_role;
 
 drop view if exists public.public_catalog;
 create view public.public_catalog as
-select p.id, p.name, p.category, p.description, p.base_price, p.price, p.stock, p.badge, p.icon, p.image, p.active, p.created_at, p.delivery_type, p.smm_provider_url, p.smm_service_id, p.smm_quantity, p.smm_min_quantity, p.smm_max_quantity, p.iptv_plan_id, p.iptv_duration_days, p.iptv_connections,
+select p.id, p.name, p.category, p.description, p.base_price, p.price, p.stock, p.badge, p.icon, p.image, p.active, p.created_at, p.delivery_type, p.smm_provider_url, p.smm_service_id, p.smm_quantity, p.smm_min_quantity, p.smm_max_quantity, p.iptv_plan_id, p.iptv_duration_days, p.iptv_connections, p.iptv_package_iptv, p.iptv_package_p2p, p.iptv_access_nexus,
   (p.delivery_message is not null and length(trim(p.delivery_message)) > 0)
     as has_delivery_message,
   case

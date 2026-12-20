@@ -833,19 +833,31 @@
 
         <div id="iptvFields" class="hidden p-4 rounded-xl bg-violet-500/10 border border-violet-500/25 space-y-3">
           <p class="text-xs font-bold text-violet-300 uppercase tracking-wider">Entrega automática IPTV (API do painel)</p>
-          <p class="text-[11px] text-gray-400">A chave fica só na variável <b>IPTV_API_KEY</b> da Vercel, nunca aqui. Informe o ID do plano/pacote do painel e/ou a duração em dias. Use <b>Testar conexão IPTV</b> em Pedidos &amp; Entregas → Automações para ver os planos e conferir os IDs.</p>
+          <p class="text-[11px] text-gray-400">A chave fica só na variável <b>IPTV_API_KEY</b> da Vercel, nunca aqui. Planos da doc: 2 Essencial, 5 Premium, 10 Whot, 11 Ultra. Pacote IPTV Brasil = 30. Pacote P2P Brasil já vem preenchido. Use <b>Testar conexão IPTV</b> em Pedidos &amp; Entregas → Automações antes de vender.</p>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="block text-xs text-gray-300 mb-1">ID do plano/pacote no painel</label>
-              <input type="text" id="prodIptvPlanId" placeholder="Ex: 12" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+              <label class="block text-xs text-gray-300 mb-1">ID do plano (2, 5, 10 ou 11) *</label>
+              <input type="text" id="prodIptvPlanId" placeholder="Ex: 2" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
             </div>
             <div>
-              <label class="block text-xs text-gray-300 mb-1">Duração (dias)</label>
+              <label class="block text-xs text-gray-300 mb-1">Pacote IPTV (Brasil = 30) *</label>
+              <input type="number" min="1" id="prodIptvPackageIptv" placeholder="Ex: 30" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Pacote P2P (ID) *</label>
+              <input type="text" id="prodIptvPackageP2p" placeholder="64399dca5ea59e8a1de2b083" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Duração (dias) *</label>
               <input type="number" min="1" id="prodIptvDurationDays" placeholder="Ex: 30" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
             </div>
             <div>
-              <label class="block text-xs text-gray-300 mb-1">Telas/conexões</label>
+              <label class="block text-xs text-gray-300 mb-1">Telas IPTV</label>
               <input type="number" min="1" id="prodIptvConnections" placeholder="Ex: 1" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Telas Nexus</label>
+              <input type="number" min="0" id="prodIptvAccessNexus" placeholder="Ex: 1" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
             </div>
           </div>
         </div>
@@ -2440,6 +2452,9 @@
         iptvPlanId: row.iptv_plan_id ?? null,
         iptvDurationDays: row.iptv_duration_days ?? null,
         iptvConnections: row.iptv_connections ?? null,
+        iptvPackageIptv: row.iptv_package_iptv ?? null,
+        iptvPackageP2p: row.iptv_package_p2p ?? null,
+        iptvAccessNexus: row.iptv_access_nexus ?? null,
         hasDeliveryMessage: row.has_delivery_message === true,
         availableStock:
           row.available_stock === undefined || row.available_stock === null
@@ -2470,6 +2485,9 @@
         iptv_plan_id: p.iptvPlanId ? String(p.iptvPlanId) : null,
         iptv_duration_days: p.iptvDurationDays ? Number(p.iptvDurationDays) : null,
         iptv_connections: p.iptvConnections ? Number(p.iptvConnections) : 1,
+        iptv_package_iptv: p.iptvPackageIptv ? Number(p.iptvPackageIptv) : null,
+        iptv_package_p2p: p.iptvPackageP2p ? String(p.iptvPackageP2p) : null,
+        iptv_access_nexus: p.iptvAccessNexus ? Number(p.iptvAccessNexus) : 1,
       };
       // Só grava a mensagem quando ela veio do formulário. Na sincronização
       // do catálogo o texto não está no navegador (nunca é público) e omitir
@@ -2501,7 +2519,7 @@
         return smmConfigured && p.smmServiceId && p.smmQuantity ? 10 : 0;
       }
       if (p.deliveryType === 'iptv') {
-        return iptvConfigured && (p.iptvPlanId || p.iptvDurationDays) ? 10 : 0;
+        return iptvConfigured && p.iptvPlanId && p.iptvPackageIptv && p.iptvPackageP2p && p.iptvDurationDays ? 10 : 0;
       }
       return Number(p.stock || 0);
     }
@@ -3577,6 +3595,9 @@
         document.getElementById('prodIptvPlanId').value = p.iptvPlanId || '';
         document.getElementById('prodIptvDurationDays').value = p.iptvDurationDays || '';
         document.getElementById('prodIptvConnections').value = p.iptvConnections || '';
+        document.getElementById('prodIptvPackageIptv').value = p.iptvPackageIptv || '';
+        document.getElementById('prodIptvPackageP2p').value = p.iptvPackageP2p || '';
+        document.getElementById('prodIptvAccessNexus').value = p.iptvAccessNexus || '';
         document.getElementById('prodDeliveryMessage').value = '';
         toggleDeliveryFields();
         // A mensagem não vem no catálogo público: admin lê via RPC.
@@ -3612,6 +3633,9 @@
         document.getElementById('prodIptvPlanId').value = '';
         document.getElementById('prodIptvDurationDays').value = '';
         document.getElementById('prodIptvConnections').value = '';
+        document.getElementById('prodIptvPackageIptv').value = '';
+        document.getElementById('prodIptvPackageP2p').value = '64399dca5ea59e8a1de2b083';
+        document.getElementById('prodIptvAccessNexus').value = '';
         document.getElementById('prodDeliveryMessage').value = '';
         toggleDeliveryFields();
         document.getElementById('prodImage').value = '';
@@ -3687,6 +3711,9 @@
         iptvPlanId: document.getElementById('prodIptvPlanId').value.trim() || null,
         iptvDurationDays: parseInt(document.getElementById('prodIptvDurationDays').value, 10) || null,
         iptvConnections: parseInt(document.getElementById('prodIptvConnections').value, 10) || 1,
+        iptvPackageIptv: parseInt(document.getElementById('prodIptvPackageIptv').value, 10) || null,
+        iptvPackageP2p: document.getElementById('prodIptvPackageP2p').value.trim() || null,
+        iptvAccessNexus: parseInt(document.getElementById('prodIptvAccessNexus').value, 10) || 1,
         deliveryMessage: document.getElementById('prodDeliveryMessage').value.trim(),
         image: document.getElementById('prodImage').value.trim(),
         icon: document.getElementById('prodIcon').value,
@@ -3700,8 +3727,8 @@
         showToast('Produto via API precisa do ID do serviço e da quantidade do pacote.', 'error');
         return;
       }
-      if (data.deliveryType === 'iptv' && !data.iptvPlanId && !data.iptvDurationDays) {
-        showToast('Produto IPTV precisa do ID do plano/pacote ou da duração em dias.', 'error');
+      if (data.deliveryType === 'iptv' && (!data.iptvPlanId || !data.iptvPackageIptv || !data.iptvPackageP2p || !data.iptvDurationDays)) {
+        showToast('Produto IPTV precisa de plano, pacote IPTV, pacote P2P e duração em dias.', 'error');
         return;
       }
       if (data.smmMinQuantity && data.smmMaxQuantity && data.smmMinQuantity > data.smmMaxQuantity) {

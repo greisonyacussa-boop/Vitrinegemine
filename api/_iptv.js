@@ -1,30 +1,26 @@
-// Entrega automática via API do painel IPTV (wfast.click / wmanage).
-// A chave fica só em variável de ambiente server-side (IPTV_API_KEY);
-// nunca vai para o frontend, código ou chat.
+// Entrega automática via API do painel IPTV (wwpanel.link / wmanage).
+// Referência oficial: https://docs.wmanage.link/llm.txt
+// Base: https://mcapi.knewcms.com:2087 — JSON, chave no header
+// Authorization: Bearer <chave> ou x-api-key: <chave>.
+// A chave fica só em IPTV_API_KEY na Vercel; nunca frontend/código/chat.
 //
-// ATENÇÃO — documentação: a doc pública (docs.wmanage.link) estava atrás
-// de verificação de acesso quando isto foi implementado, então os caminhos
-// abaixo são os padrões REST mais comuns e TODOS são configuráveis por
-// variável de ambiente, sem mexer no código:
-//   IPTV_API_URL         base (padrão https://mcapi.knewcms.com:2087)
-//   IPTV_PLANS_PATH      listar planos/pacotes   (padrão /plans)
-//   IPTV_CLIENTS_PATH    criar cliente/acesso    (padrão /clients)
-//   IPTV_RENEW_PATH      renovar (use {id})      (padrão /clients/{id}/renew)
-//   IPTV_AUTH_HEADER     header da chave: "authorization" (Bearer, padrão)
-//                        ou "x-api-key"
-// Antes de vender, use o botão "Testar conexão IPTV" no Admin: ele lista os
-// planos se a API responder. Se der erro, confira os caminhos na doc do
-// painel e ajuste as variáveis na Vercel. Nada aqui finge sucesso: erro do
-// provedor cai para a fila manual com o motivo, e timeout vira "incerto"
-// (nunca reenvia sozinho, para não criar dois acessos).
+// Criar cliente: POST /lines/v2 { isTrial:0, country, days|months, planId,
+//   package_p2p, package_iptv, access_iptv, access_nexus, whatsapp?, notes? }
+// Renovar: PATCH /lines/v2/extend/{id} { days|months }
+// Testar conexão: GET /lines?page=1&quantityPerPage=1 (lista clientes).
+// Planos (enum da doc): 2 Essencial 2 IPTV + 1 P2P, 5 Premium 1 IPTV +
+// 2 Nexus, 10 Whot, 11 Ultra 1 Krator+. Pacote IPTV Brasil = 30,
+// pacote P2P Brasil = 64399dca5ea59e8a1de2b083.
+// Erro do painel cai para fila manual com motivo; timeout/5xx = incerto,
+// nunca reenvia sozinho (não criar dois acessos/créditos).
 const { db, logServerError } = require("./_lib");
 const { recomputeOrderStatus } = require("./_smm");
 
 const IPTV_API_KEY = process.env.IPTV_API_KEY || "";
 const IPTV_API_URL = (process.env.IPTV_API_URL || "https://mcapi.knewcms.com:2087").replace(/\/$/, "");
-const PLANS_PATH = process.env.IPTV_PLANS_PATH || "/plans";
-const CLIENTS_PATH = process.env.IPTV_CLIENTS_PATH || "/clients";
-const RENEW_PATH = process.env.IPTV_RENEW_PATH || "/clients/{id}/renew";
+const PLANS_PATH = process.env.IPTV_PLANS_PATH || "/lines?page=1&quantityPerPage=1";
+const CLIENTS_PATH = process.env.IPTV_CLIENTS_PATH || "/lines/v2";
+const RENEW_PATH = process.env.IPTV_RENEW_PATH || "/lines/v2/extend/{id}";
 const AUTH_HEADER = String(process.env.IPTV_AUTH_HEADER || "authorization").toLowerCase();
 const PROVIDER_TIMEOUT_MS = 20000;
 
@@ -35,10 +31,19 @@ function iptvConfigured() {
 // Produto IPTV vendável: precisa de plano/pacote ou duração configurados.
 function iptvProductReady(product) {
   if (!product) return false;
-  const plan = String(product.iptv_plan_id || "").trim();
+  const plan = Number(product.iptv_plan_id);
+  const pkgIptv = Number(product.iptv_package_iptv);
+  const pkgP2p = String(product.iptv_package_p2p || "").trim();
   const days = Number(product.iptv_duration_days);
-  return Boolean(plan || (Number.isInteger(days) && days > 0));
+  return plan > 0 && pkgIptv > 0 && Boolean(pkgP2p) && Number.isInteger(days) && days > 0;
 }
+
+const IPTV_PLANS = [
+  { id: "2", name: "Essencial 2 IPTV + 1 P2P" },
+  { id: "5", name: "Premium 1 IPTV + 2 Nexus" },
+  { id: "10", name: "Whot" },
+  { id: "11", name: "Ultra 1 Krator+" },
+];
 
 function pick(obj, keys) {
   if (!obj || typeof obj !== "object") return null;
@@ -53,7 +58,7 @@ function parseAccess(data) {
   const root = (data && (data.data || data.client || data.user || data.access)) || data || {};
   const username = pick(root, ["username", "user", "login", "usuario"]);
   const password = pick(root, ["password", "pass", "senha"]);
-  const expires = pick(root, ["expires_at", "expire_at", "expiration", "vencimento", "valid_until", "exp_date"]);
+  const expires = pick(root, ["expDate", "exp_date", "expires_at", "expire_at", "expiration", "vencimento", "valid_until"]);
   const id = pick(root, ["id", "client_id", "user_id"]);
   const url = pick(root, ["url", "server", "dns", "host", "playlist_url", "m3u_url"]);
   if (!username && !password) return null;
@@ -152,28 +157,29 @@ function createIptvClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths } = {}) 
   }
 
   return {
+    // Não há endpoint de listar planos: planos são enum da doc.
+    // O teste lista 1 cliente para provar chave/conexão.
     listPlans: async () => {
       const r = await call("GET", p.plans);
       if (!r.ok) return r;
-      const plans = parsePlans(r.data);
-      if (!plans) return { ok: false, kind: "provider_error", error: "Painel respondeu, mas sem lista de planos reconhecível; confira IPTV_PLANS_PATH na doc" };
-      return { ok: true, plans };
+      const total = r.data && r.data.total !== undefined ? Number(r.data.total) : null;
+      return { ok: true, plans: IPTV_PLANS, totalCustomers: total };
     },
-    createClient: ({ planId, durationDays, connections, name, email, reference }) =>
+    createClient: ({ planId, packageIptv, packageP2p, durationDays, connections, accessNexus, whatsapp, notes }) =>
       call("POST", p.clients, {
-        plan_id: planId || undefined,
-        package_id: planId || undefined,
-        duration_days: durationDays || undefined,
+        isTrial: 0,
+        country: "Brasil",
         days: durationDays || undefined,
-        connections: connections || 1,
-        name: name || undefined,
-        email: email || undefined,
-        reference: reference || undefined,
+        planId: Number(planId),
+        package_iptv: Number(packageIptv),
+        package_p2p: String(packageP2p),
+        access_iptv: Number(connections) || 1,
+        access_nexus: Number(accessNexus) || 1,
+        whatsapp: whatsapp || undefined,
+        notes: notes || undefined,
       }),
-    renewClient: ({ clientId, planId, durationDays }) =>
-      call("POST", p.renew.replace("{id}", encodeURIComponent(String(clientId))), {
-        plan_id: planId || undefined,
-        duration_days: durationDays || undefined,
+    renewClient: ({ clientId, durationDays }) =>
+      call("PATCH", p.renew.replace("{id}", encodeURIComponent(String(clientId))), {
         days: durationDays || undefined,
       }),
   };
@@ -201,11 +207,13 @@ async function sendIptvItem(item, { dbImpl = db, client = createIptvClient(), cu
     ? Number(current.iptv_duration_days) * qty : null;
   const result = await client.createClient({
     planId: current.iptv_plan_id || null,
+    packageIptv: current.iptv_package_iptv || null,
+    packageP2p: current.iptv_package_p2p || null,
     durationDays: days,
     connections: Number(current.iptv_connections) || 1,
-    name: customer.name || null,
-    email: customer.email || null,
-    reference: `ultraview-order-${current.order_id}-item-${current.id}`,
+    accessNexus: Number(current.iptv_access_nexus) || 1,
+    whatsapp: customer.whatsapp || null,
+    notes: `UltraView pedido ${current.order_id}`,
   });
 
   const access = result.ok ? parseAccess(result.data) : null;
@@ -269,6 +277,7 @@ module.exports = {
   IPTV_API_URL,
   iptvConfigured,
   iptvProductReady,
+  IPTV_PLANS,
   parseAccess,
   parsePlans,
   accessMessage,

@@ -39,14 +39,18 @@ const baseItem = () => ({
   quantity: 1,
   delivery_type: "iptv",
   delivery_status: "provider_pending",
-  iptv_plan_id: "12",
+  iptv_plan_id: "2",
+  iptv_package_iptv: 30,
+  iptv_package_p2p: "64399dca5ea59e8a1de2b083",
   iptv_duration_days: 30,
   iptv_connections: 1,
+  iptv_access_nexus: 1,
 });
 
-test("produto IPTV pronto exige plano ou duração", () => {
-  assert.equal(iptv.iptvProductReady({ iptv_plan_id: "12" }), true);
-  assert.equal(iptv.iptvProductReady({ iptv_duration_days: 30 }), true);
+test("produto IPTV pronto exige plano, pacotes e duração (doc oficial)", () => {
+  const ok = { iptv_plan_id: 2, iptv_package_iptv: 30, iptv_package_p2p: "64399dca5ea59e8a1de2b083", iptv_duration_days: 30 };
+  assert.equal(iptv.iptvProductReady(ok), true);
+  assert.equal(iptv.iptvProductReady({ ...ok, iptv_package_p2p: "" }), false);
   assert.equal(iptv.iptvProductReady({}), false);
   assert.equal(iptv.iptvProductReady(null), false);
 });
@@ -72,22 +76,24 @@ test("cliente manda Bearer e caminho configurável; erro 4xx é definido, 5xx in
   const client = iptv.createIptvClient({
     apiKey: "k",
     apiUrl: "https://painel.example:2087",
-    paths: { plans: "/api/plans", clients: "/api/clients", renew: "/api/clients/{id}/renew" },
+    
     fetchImpl: async (url, opts) => {
       seen = { url, opts };
-      return { ok: true, status: 200, json: async () => ({ data: [{ id: 3, name: "Mensal" }] }) };
+      return { ok: true, status: 200, json: async () => ({ items: [], total: 42 }) };
     },
   });
   const r = await client.listPlans();
   assert.equal(r.ok, true);
-  assert.equal(seen.url, "https://painel.example:2087/api/plans");
+  assert.equal(seen.url, "https://painel.example:2087/lines?page=1&quantityPerPage=1");
+  assert.equal(r.totalCustomers, 42);
+  assert.equal(r.plans[0].id, "2");
   assert.equal(seen.opts.headers.Authorization, "Bearer k");
 
   const refused = iptv.createIptvClient({
     apiKey: "k",
     fetchImpl: async () => ({ ok: false, status: 422, json: async () => ({ error: "sem créditos" }) }),
   });
-  const r2 = await refused.createClient({ planId: "12" });
+  const r2 = await refused.createClient({ planId: 2, packageIptv: 30, packageP2p: "x", durationDays: 30 });
   assert.equal(r2.kind, "provider_error");
   assert.match(r2.error, /sem créditos/);
 
@@ -95,7 +101,7 @@ test("cliente manda Bearer e caminho configurável; erro 4xx é definido, 5xx in
     apiKey: "k",
     fetchImpl: async () => ({ ok: false, status: 500, json: async () => ({}) }),
   });
-  assert.equal((await boom.createClient({ planId: "12" })).kind, "uncertain");
+  assert.equal((await boom.createClient({ planId: 2, packageIptv: 30, packageP2p: "x", durationDays: 30 })).kind, "uncertain");
 });
 
 test("sucesso entrega usuário/senha/vencimento e marca entregue, idempotente", async () => {

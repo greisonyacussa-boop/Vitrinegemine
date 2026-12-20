@@ -40,7 +40,7 @@ module.exports = async (req, res) => {
   try {
     const ids = [...wanted.keys()].join(",");
     const products = await db(
-      `products?id=in.(${ids})&active=eq.true&select=id,name,price,stock,delivery_type,delivery_message,smm_provider_url,smm_service_id,smm_quantity,smm_min_quantity,smm_max_quantity,iptv_plan_id,iptv_duration_days,iptv_connections`
+      `products?id=in.(${ids})&active=eq.true&select=id,name,price,stock,delivery_type,delivery_message,smm_provider_url,smm_service_id,smm_quantity,smm_min_quantity,smm_max_quantity,iptv_plan_id,iptv_package_iptv,iptv_package_p2p,iptv_duration_days,iptv_connections,iptv_access_nexus`
     );
     if (products.length !== wanted.size) {
       return send(res, 409, { error: "product_unavailable" });
@@ -117,6 +117,9 @@ module.exports = async (req, res) => {
         iptv_plan_id: p.delivery_type === "iptv" ? (p.iptv_plan_id || null) : null,
         iptv_duration_days: p.delivery_type === "iptv" ? (p.iptv_duration_days || null) : null,
         iptv_connections: p.delivery_type === "iptv" ? (p.iptv_connections || 1) : null,
+        iptv_package_iptv: p.delivery_type === "iptv" ? (p.iptv_package_iptv || null) : null,
+        iptv_package_p2p: p.delivery_type === "iptv" ? (p.iptv_package_p2p || null) : null,
+        iptv_access_nexus: p.delivery_type === "iptv" ? (p.iptv_access_nexus || 1) : null,
       }))),
     });
 
