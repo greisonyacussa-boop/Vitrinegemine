@@ -114,6 +114,16 @@ async function loadIptvProvider(providerId, dbImpl = db) {
 // Produto IPTV vendável, por adaptador: wmanage exige plano + pacotes +
 // duração; granorbit não usa plano/pacotes do wmanage, só a duração
 // (plano é opcional nele). Estoque manual não conta para IPTV/API.
+// Venda IPTV só Warez: produto Granorbit não entra em venda nova.
+// Renovação de acesso já entregue é exceção validada no checkout.
+function isGranorbitProduct(product) {
+  if (!product) return false;
+  const provider = String(product.iptv_provider_id || product.iptvProviderId || "").toLowerCase();
+  if (provider === "granorbit") return true;
+  const id = String(product.id || "").toLowerCase();
+  const name = String(product.name || "").toLowerCase();
+  return id.includes("granorbit") || name.includes("granorbit");
+}
 function iptvProductReady(product, provider) {
   if (!product) return false;
   const days = Number(product.iptv_duration_days);
@@ -627,6 +637,7 @@ module.exports = {
   loadIptvProvider,
   iptvConfigured,
   iptvProductReady,
+  isGranorbitProduct,
   iptvProvidersConfigured,
   IPTV_PLANS,
   parseAccess,

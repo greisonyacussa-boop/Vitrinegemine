@@ -267,7 +267,7 @@
     const missing = [];
     (order.order_items || []).forEach((it) => {
       const prod = findOrderProduct(it);
-      if (!prod || !prod.active) { missing.push(it.name_snapshot); return; }
+      if (!prod || !prod.active || (typeof isGranorbitProduct === 'function' && isGranorbitProduct(prod))) { missing.push(it.name_snapshot); return; }
       for (let i = 0; i < (it.quantity || 1); i += 1) {
         const before = (cart.find((c) => c.productId === prod.id) || {}).qty || 0;
         addToCart(prod.id);
@@ -299,7 +299,7 @@
   window.productShareUrl = productShareUrl;
   window.shareProduct = async function (productId) {
     const prod = (typeof products !== 'undefined' ? products : []).find((x) => x.id === productId);
-    if (!prod) return;
+    if (!prod || (typeof isGranorbitProduct === 'function' && isGranorbitProduct(prod))) return;
     const url = productShareUrl(prod);
     const text = productShareText(prod);
     try {
@@ -348,7 +348,10 @@
   };
   window.openProductDetailById = function (productId) {
     const prod = (typeof products !== 'undefined' ? products : []).find((x) => x.id === productId);
-    if (!prod) return;
+    if (!prod || (typeof isGranorbitProduct === 'function' && isGranorbitProduct(prod))) {
+      if (typeof showToast === 'function') showToast('Este plano não está mais à venda. Veja os planos IPTV Warez na loja.', 'info');
+      return;
+    }
     if (typeof recordRecentlyViewed === 'function') recordRecentlyViewed(prod.id);
     try {
       const url = new URL(window.location.href);
@@ -368,7 +371,7 @@
   function relatedProducts(prod, max = 8) {
     if (!prod || !Array.isArray(products)) return [];
     const sameGroup = (p) => {
-      if (p.id === prod.id || !p.active) return false;
+      if (p.id === prod.id || !p.active || (typeof isGranorbitProduct === 'function' && isGranorbitProduct(p))) return false;
       if ((p.category || '') === (prod.category || '')) return true;
       try {
         if (typeof socialNetworkOf === 'function' && socialNetworkOf(prod)
@@ -449,7 +452,8 @@
   window.openOrderProduct = function (orderId) {
     const order = myOrdersCache.find((o) => o.id === orderId);
     const first = order && (order.order_items || [])[0];
-    const prod = findOrderProduct(first);
+    const foundProd = findOrderProduct(first);
+    const prod = foundProd && typeof isGranorbitProduct === 'function' && isGranorbitProduct(foundProd) ? null : foundProd;
     ensureProductModal();
     const modal = document.getElementById('productDetailModal');
     const body = document.getElementById('productDetailBody');
@@ -1399,7 +1403,7 @@
   }
   window.renderMarketplaceSections = function () {
     const box=document.getElementById('marketplaceSections'); if(!box || !Array.isArray(products)) return;
-    const active=products.filter((p)=>p.active);
+    const active=products.filter((p)=>typeof isStoreVisibleProduct==='function'?isStoreVisibleProduct(p):p.active);
     if(!active.length){box.innerHTML='';return;}
     const cats=[...new Set(active.map((p)=>p.category).filter(Boolean))];
     const featured=active.filter((p)=>p.badge).slice(0,10);
@@ -1448,7 +1452,7 @@
       body: JSON.stringify({
         action: 'validate_coupon',
         couponCode: code,
-        items: cart.map((i) => ({ id: i.productId, quantity: i.qty })),
+        items: cart.map((i) => ({ id: i.productId, quantity: i.qty, renewOfItemId: i.renewOfItemId || null })),
       }),
     });
     return { ok: res.ok, data: await res.json().catch(() => ({})) };

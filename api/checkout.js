@@ -1,6 +1,6 @@
 const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl, logServerError, detectMpTestMode, chooseCheckoutUrl } = require("./_lib");
 const { smmConfigured, normalizeTarget, providerQuantity } = require("./_smm");
-const { iptvProductReady, loadIptvProvider, providerReady } = require("./_iptv");
+const { iptvProductReady, loadIptvProvider, providerReady, isGranorbitProduct } = require("./_iptv");
 const { buildPreference } = require("./_preference");
 const { normalizeCouponCode, computeCouponDiscount, COUPON_ERROR_MESSAGES } = require("./_coupon");
 const { notifyOrderCreated, dispatchPendingPush } = require("./_push");
@@ -89,8 +89,11 @@ module.exports = async (req, res) => {
     }
     try {
       const ids = [...wanted.keys()].join(",");
-      const rows = await db(`products?id=in.(${ids})&active=eq.true&select=id,price`);
+      const rows = await db(`products?id=in.(${ids})&active=eq.true&select=id,name,price,delivery_type,iptv_provider_id`);
       if (!rows || rows.length !== wanted.size) return send(res, 409, { error: "product_unavailable" });
+      if (rows.some((r) => isGranorbitProduct(r) && !wanted.get(r.id).renewOfItemId)) {
+        return send(res, 409, { error: "product_unavailable", message: "Este plano não está mais à venda. Veja os planos IPTV Warez na loja." });
+      }
       const subtotalCents = rows.reduce(
         (sum, r) => sum + Math.round(Number(r.price) * 100) * wanted.get(r.id).qty, 0);
       const loaded = await loadCoupon(body.couponCode);
@@ -143,6 +146,15 @@ module.exports = async (req, res) => {
       }
       p.provider_quantity_total = totalQty;
       p.delivery_target = target;
+    }
+
+    // Venda nova IPTV só Warez. Granorbit só passa como renovação de
+    // acesso já entregue, validada abaixo (dono, entregue, mesmo servidor).
+    for (const p of products) {
+      if (isGranorbitProduct(p) && !wanted.get(p.id).renewOfItemId) {
+        return send(res, 409, { error: "product_unavailable", product: p.name,
+          message: "Este plano não está mais à venda. Veja os planos IPTV Warez na loja." });
+      }
     }
 
     // IPTV products: servidor escolhido precisa existir, estar ativo e
