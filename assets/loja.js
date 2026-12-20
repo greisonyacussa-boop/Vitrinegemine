@@ -1141,7 +1141,9 @@
           <div class="flex flex-wrap gap-2 mt-3">
             <button onclick="saveIptvProvider()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Salvar servidor IPTV</button>
             <button onclick="loadIptvProviders()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Atualizar lista</button>
+            <button onclick="previewIptvServerProducts()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Criar produtos IPTV do servidor</button>
           </div>
+          <div id="iptvProductsReport" class="text-xs text-gray-400 space-y-1.5 mt-3"></div>
           <div id="iptvTestReport" class="text-xs text-gray-400 space-y-1.5 mt-3"></div>
         </section>
        </div>
@@ -1614,6 +1616,32 @@
       box.innerHTML = `<span class="text-emerald-300">✅ Conectado em ${esc(data.providerName || data.provider || '')}. Planos:</span>` +
         (data.plans || []).map((p) => `<p>• ID <b class="text-white">${esc(p.id || '-')}</b> — ${esc(p.name || '')}${p.durationDays ? ' • ' + esc(p.durationDays) + ' dias' : ''}</p>`).join('');
     }
+  };
+
+  window.previewIptvServerProducts = async function () {
+    const box = document.getElementById('iptvProductsReport');
+    if (box) box.textContent = 'Montando prévia dos planos do servidor…';
+    const { ok, data } = await iptvAdminFetch('/api/iptv-products', { action: 'preview' });
+    if (!ok) { if (box) box.innerHTML = '<span class="text-red-300">Não foi possível montar a prévia.</span>'; return; }
+    if (box) {
+      box.innerHTML = '<p class="text-gray-200 font-bold">Planos IPTV do servidor (entrega automática). Ajuste os preços e confirme:</p>' +
+        (data.preview || []).map((p) => `<div class="flex flex-wrap items-center gap-2">
+          <span class="min-w-52">${esc(p.name)} • ${esc(p.days)} dias ${p.exists ? '<span class="text-amber-300">(já existe, não duplica)</span>' : ''}</span>
+          <label>R$ <input id="iptvPrice_${esc(p.id)}" type="number" min="1" step="0.01" value="${esc(p.price)}" ${p.exists ? 'disabled' : ''} class="w-24 bg-black/30 border border-white/10 rounded-xl px-2 py-1.5 text-xs text-white" /></label>
+        </div>`).join('') +
+        (data.toCreate ? '<button onclick="createIptvServerProducts()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar e criar na grade</button>'
+          : '<p class="text-emerald-300">Todos já estão na grade ✅</p>');
+    }
+  };
+
+  window.createIptvServerProducts = async function () {
+    const box = document.getElementById('iptvProductsReport');
+    const prices = {};
+    document.querySelectorAll('[id^="iptvPrice_"]').forEach((el) => { prices[el.id.replace('iptvPrice_', '')] = Number(el.value); });
+    const { ok, data } = await iptvAdminFetch('/api/iptv-products', { action: 'create', prices });
+    if (!ok) { if (box) box.innerHTML = '<span class="text-red-300">Não foi possível criar. Tente de novo.</span>'; return; }
+    if (box) box.innerHTML = `<span class="text-emerald-300">${(data.created || []).length} produto(s) IPTV do servidor criado(s) na grade ✅ Os IPTV manuais de outro servidor não foram mexidos.</span>`;
+    if (typeof loadState === 'function') loadState();
   };
 
   let ggramPrevious = null;
