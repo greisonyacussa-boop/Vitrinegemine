@@ -4,11 +4,22 @@ const fs = require("node:fs");
 const { createIptvClient } = require("../api/_iptv");
 const { handleIptvTrial, GRANORBIT_TRIAL_URL } = require("../api/_iptv-trial");
 
-test("Warez trial usa isTrial 1", async () => {
-  let body;
-  const client = createIptvClient({ adapter: "wmanage", apiKey: "k", fetchImpl: async (u, o) => { body = JSON.parse(o.body); return { ok: true, json: async () => ({ username: "u", password: "p" }) }; } });
+test("Warez trial usa rota /lines/test e package_p2p ObjectId", async () => {
+  let url, body;
+  const client = createIptvClient({ adapter: "wmanage", apiKey: "k", fetchImpl: async (u, o) => { url = u; body = JSON.parse(o.body); return { ok: true, json: async () => ({ username: "u", password: "p" }) }; } });
   await client.createTrial({});
-  assert.strictEqual(body.isTrial, 1);
+  assert.ok(url.endsWith("/lines/test"));
+  assert.strictEqual(body.package_p2p, "64399dca5ea59e8a1de2b083");
+  assert.strictEqual(body.package_iptv, 30);
+});
+test("falha do painel devolve stage e detail sem segredo", async () => {
+  const dbImpl = async (path) => path === "iptv_trials" ? [{ id: "t1" }] : [];
+  const client = { createTrial: async () => ({ ok: false, kind: "provider_error", status: 400, error: "package_p2p inválido" }) };
+  const res = { setHeader() {}, writeHead(c) { this.statusCode = c; }, end(b) { this.body = JSON.parse(b); } };
+  await handleIptvTrial({}, res, { id: "u" }, { provider: "wmanage" }, { dbImpl, client, provider: { active: true } });
+  assert.strictEqual(res.body.stage, "provider_create");
+  assert.strictEqual(res.body.status, 400);
+  assert.ok(res.body.detail.includes("package_p2p"));
 });
 test("Granorbit sem rota usa link atual", async () => {
   let out;

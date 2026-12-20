@@ -217,8 +217,8 @@ function createWmanageClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths, auth
     }
     let data = null;
     try { data = await res.json(); } catch { data = null; }
-    const providerError = data && (data.error || data.message) && !res.ok
-      ? String(data.error || data.message) : null;
+    const providerError = data && (data.error || data.message || data.msg) && !res.ok
+      ? String(data.error || data.message || data.msg).slice(0, 200) : null;
     if (!res.ok) {
       // 4xx = recusa definida (sem acesso criado); 5xx pode ter criado.
       return {
@@ -263,12 +263,14 @@ function createWmanageClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths, auth
       call("PATCH", p.renew.replace("{id}", encodeURIComponent(String(clientId))), {
         days: durationDays || undefined,
       }),
-    createTrial: ({ whatsapp, notes } = {}) =>
-      call("POST", p.clients, {
-        isTrial: 1, country: "Brasil", planId: 2,
-        package_iptv: 30, package_p2p: "BRASIL",
-        access_iptv: 1, access_nexus: 0,
-        whatsapp: whatsapp || undefined, notes: notes || undefined,
+    // Rota própria de teste da doc (POST /lines/test), não /lines/v2:
+    // package_p2p é ObjectId do enum, nunca o nome do país.
+    createTrial: ({ notes } = {}) =>
+      call("POST", "/lines/test", {
+        testDuration: 1,
+        package_iptv: 30,
+        package_p2p: "64399dca5ea59e8a1de2b083",
+        notes: notes || undefined,
       }),
   };
 }
