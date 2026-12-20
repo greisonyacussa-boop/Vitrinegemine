@@ -101,7 +101,33 @@ function isIptvProduct(row) {
 }
 function manualIptvToHide(rows) {
   return (rows || []).filter((r) => r && r.active !== false && isIptvProduct(r) &&
-    !(r.delivery_type === "iptv" && String(r.iptv_provider_id || "wmanage") === "wmanage"));
+    r.delivery_type !== "iptv");
+}
+
+// Granorbit 1 tela, promoção informada pelo dono: de 40/68/90/168/300
+// por 30/50/66/120/180. Sem apps parceiros: precisa app já ativo ou
+// grátis como XCIPTV. base_price guarda o preço cheio (risco na grade).
+const GRANORBIT_PRICES = [30, 50, 66, 120, 180];
+const GRANORBIT_OLD_PRICES = [40, 68, 90, 168, 300];
+const GRANORBIT_PLANS = PERIODS.map((period, i) => ({
+  id: `iptv_granorbit_1tela_${period.key}`,
+  name: `IPTV Granorbit ${period.label} 1 Tela (Promoção)`,
+  days: period.days, price: GRANORBIT_PRICES[i], oldPrice: GRANORBIT_OLD_PRICES[i],
+}));
+function buildGranorbitProducts(existingIds, prices) {
+  const existing = new Set((existingIds || []).map(String));
+  return GRANORBIT_PLANS.map((plan) => ({
+    ...plan, price: planPrice(plan, prices), exists: existing.has(plan.id),
+    row: {
+      id: plan.id, name: plan.name, category: "IPTV",
+      description: `Acesso IPTV Granorbit automático por ${plan.days} dias, 1 tela. Sem apps parceiros: precisa de app já ativo ou usar um app grátis como o XCIPTV. Após o pagamento, usuário, senha e vencimento aparecem no pedido.`,
+      base_price: plan.oldPrice, price: planPrice(plan, prices), stock: 999,
+      badge: "Promoção", icon: "fa-tv", image: "assets/img/produtos/iptv.svg",
+      active: true, delivery_type: "iptv", iptv_provider_id: "granorbit",
+      iptv_plan_id: "", iptv_duration_days: plan.days, iptv_connections: 1,
+      iptv_package_iptv: null, iptv_package_p2p: "", iptv_access_nexus: 0,
+    },
+  }));
 }
 
 function legacyIptvIdsToDisable(existingIds) {
@@ -109,4 +135,4 @@ function legacyIptvIdsToDisable(existingIds) {
   return IPTV_LEGACY_IDS.filter((id) => existing.has(id));
 }
 
-module.exports = { IPTV_SERVER_PLANS, IPTV_LEGACY_IDS, buildIptvServerProducts, legacyIptvIdsToDisable, manualIptvToHide };
+module.exports = { IPTV_SERVER_PLANS, IPTV_LEGACY_IDS, GRANORBIT_PLANS, buildIptvServerProducts, buildGranorbitProducts, legacyIptvIdsToDisable, manualIptvToHide };

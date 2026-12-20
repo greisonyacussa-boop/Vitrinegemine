@@ -69,7 +69,7 @@ test("endpoint admin, desativação dos antigos e botão na Automações", () =>
   assert.match(loja, /createIptvServerProducts/);
 });
 
-test("ocultar IPTV manual deixa só Warez, sem tocar outros produtos", () => {
+test("ocultar IPTV manual deixa só automáticos Warez/Granorbit", () => {
   const { manualIptvToHide } = require("../api/_iptv-products");
   const rows = [
     { id: "a", name: "IPTV Plano Mensal", category: "IPTV", delivery_type: "manual", active: true },
@@ -79,9 +79,24 @@ test("ocultar IPTV manual deixa só Warez, sem tocar outros produtos", () => {
     { id: "e", name: "Spotify Premium", category: "Streaming", delivery_type: "manual", active: true },
     { id: "f", name: "IPTV antigo", category: "IPTV", delivery_type: "manual", active: false },
   ];
-  assert.deepEqual(manualIptvToHide(rows).map((r) => r.id), ["a", "b", "d"]);
+  assert.deepEqual(manualIptvToHide(rows).map((r) => r.id), ["a", "b"]);
   const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
   assert.match(read("assets/loja.js"), /Ocultar IPTV manual/);
   assert.match(read("assets/loja.js"), /hide_preview/);
   assert.match(read("api/_iptv-products-handler.js"), /hide_undo/);
+});
+
+test("Granorbit promoção 1 tela, sem apps parceiros, sem duplicar", () => {
+  const { buildGranorbitProducts, GRANORBIT_PLANS } = require("../api/_iptv-products");
+  assert.deepEqual(GRANORBIT_PLANS.map((x) => [x.oldPrice, x.price, x.days]),
+    [[40,30,30],[68,50,60],[90,66,90],[168,120,180],[300,180,365]]);
+  const plans = buildGranorbitProducts(["iptv_granorbit_1tela_mensal"], { iptv_granorbit_1tela_anual: 170 });
+  assert.equal(plans[0].exists, true);
+  assert.equal(plans[4].row.price, 170);
+  assert.equal(plans[4].row.base_price, 300);
+  assert.equal(plans[0].row.iptv_provider_id, "granorbit");
+  assert.match(plans[0].row.description, /Sem apps parceiros.*XCIPTV/);
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  assert.match(read("assets/loja.js"), /Criar produtos Granorbit \(promoção\)/);
+  assert.match(read("api/_iptv-products-handler.js"), /granorbit_create/);
 });

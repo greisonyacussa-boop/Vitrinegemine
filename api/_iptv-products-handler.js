@@ -1,5 +1,5 @@
 const { configured, send, readJson, db, authUser, logServerError } = require("./_lib");
-const { buildIptvServerProducts, legacyIptvIdsToDisable, manualIptvToHide } = require("./_iptv-products");
+const { buildIptvServerProducts, buildGranorbitProducts, legacyIptvIdsToDisable, manualIptvToHide } = require("./_iptv-products");
 
 // Cria os planos IPTV Warez na grade (só admin): 1 tela e 3 telas
 // (2 TVs + 1 Android), mensal a anual, com prévia e preços editáveis.
@@ -33,6 +33,16 @@ module.exports = async (req, res) => {
       const ids = hide.map((r) => r.id);
       if (ids.length) await db(`products?id=in.(${ids.join(",")})`, { method: "PATCH", prefer: "return=minimal", body: JSON.stringify({ active: false }) });
       return send(res, 200, { ok: true, hidden: ids.length, hiddenIds: ids, preview });
+    }
+    if (["granorbit_preview", "granorbit_create"].includes(body.action)) {
+      const ex = await db("products?id=like.iptv_granorbit_*&select=id,active");
+      const plans = buildGranorbitProducts((ex || []).map((r) => r.id), body.prices);
+      const preview = plans.map(({ id, name, days, price, oldPrice, exists }) => ({ id, name, days, price, oldPrice, exists }));
+      const toCreate = preview.filter((x) => !x.exists).length;
+      if (body.action === "granorbit_preview") return send(res, 200, { ok: true, preview, toCreate });
+      const rows = plans.filter((x) => !x.exists).map((x) => x.row);
+      if (rows.length) await db("products?on_conflict=id", { method: "POST", prefer: "resolution=ignore-duplicates,return=minimal", body: JSON.stringify(rows) });
+      return send(res, 200, { ok: true, created: rows.map((r) => r.id), preview });
     }
     const existing = await db("products?id=like.iptv_warez_*&select=id,active");
     const existingIds = (existing || []).map((r) => r.id);
