@@ -166,6 +166,30 @@
     showToast('Avaliação salva. Obrigado!', 'success');
     paintMyOrders();
   };
+  // Renovação IPTV em um clique: mesmo acesso, sem usuário novo. O
+  // produto precisa continuar à venda no mesmo servidor.
+  function renewIptvHtml(order, item) {
+    if (!item || item.delivery_type !== 'iptv' || item.delivery_status !== 'delivered'
+        || !item.provider_order_id) return '';
+    const prod = findOrderProduct(item);
+    if (!prod || !prod.active) return '';
+    return `<div class="mt-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-4 py-3">
+      <p class="text-sm font-semibold text-emerald-200"><i class="fa-solid fa-rotate-right mr-1.5"></i>Renovar este acesso</p>
+      <p class="text-xs text-gray-400 mt-1">Renova o mesmo usuário e senha por mais um período de ${esc(prod.name)}, sem trocar nada no aplicativo.</p>
+      <button type="button" onclick="renewIptvAccess('${esc(item.id)}','${esc(prod.id)}')" class="mt-2.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold">Renovar agora — ${formatBRL(prod.price)}</button>
+    </div>`;
+  }
+  window.renewIptvAccess = function (itemId, productId) {
+    const prod = products.find((p) => p.id === productId);
+    if (!prod || !prod.active) { showToast('Este plano não está mais à venda. Veja os planos IPTV na loja.', 'error'); return; }
+    const existing = cart.find((i) => i.productId === productId && i.renewOfItemId === itemId);
+    if (!existing) cart.push({ productId, qty: 1, renewOfItemId: itemId });
+    saveCart();
+    updateCartBadge();
+    closeAccount();
+    toggleCart(true);
+    showToast('Renovação no carrinho: é só pagar para estender o mesmo acesso.', 'success');
+  };
   function purchasesHtml() {
     const list = filteredPurchases();
     const rows = list.map((o) => {
@@ -175,6 +199,7 @@
       return `<tr class="border-t border-white/5 align-top">
         <td class="py-5 pr-4"><div class="flex gap-4"><button onclick="openOrderProduct('${o.id}')" class="shrink-0" title="Ver produto">${img}</button><div><button onclick="openOrderProduct('${o.id}')" class="text-left text-base font-semibold text-white hover:text-violet-300">${esc(first.name_snapshot || 'Pedido')}${(o.order_items||[]).length > 1 ? ` +${o.order_items.length - 1} item(ns)` : ''}</button><p class="text-sm text-gray-500 mt-1">Pedido ${esc(String(o.id).slice(0, 8))}</p>
         ${(o.order_items||[]).flatMap((it)=>(it.deliveries||[]).map((d)=>`<div class="mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3 mt-3"><p class="text-sm font-semibold text-emerald-300">Seu acesso:</p><p class="text-base text-emerald-100 break-all whitespace-pre-wrap select-all">${esc(d.content)}</p></div>`)).join('')}
+        ${(o.order_items||[]).map((it)=>renewIptvHtml(o,it)).join('')}
         ${(o.order_items||[]).map((it)=>reviewFormHtml(o,it)).join('')}
         </div></div></td>
         <td class="py-5 pr-4 text-base text-gray-400 whitespace-nowrap">${new Date(o.created_at).toLocaleDateString('pt-BR')}</td>
@@ -740,6 +765,7 @@
             <button onclick="setAccountSection('notificacoes')" class="account-nav text-left whitespace-nowrap px-4 py-3 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-bell w-5"></i> Notificações <span id="notifBadge" class="hidden ml-1 text-[10px] font-bold bg-rose-600 text-white rounded-full px-1.5 py-0.5"></span></button>
             <button onclick="setAccountSection('conversas')" class="account-nav text-left whitespace-nowrap px-4 py-3 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-comments w-5"></i> Conversas <span id="chatBadge" class="hidden ml-1 text-[10px] font-bold bg-violet-600 text-white rounded-full px-1.5 py-0.5"></span></button>
             <button onclick="setAccountSection('compras')" class="account-nav text-left whitespace-nowrap px-4 py-3 rounded-xl bg-violet-600 text-white font-semibold"><i class="fa-solid fa-bag-shopping w-5"></i> Compras</button>
+            <button onclick="setAccountSection('fidelidade')" class="account-nav text-left whitespace-nowrap px-4 py-3 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-wallet w-5"></i> Fidelidade</button>
             ${isAdminAuthenticated ? `<button onclick="closeAccount(); openAdminAuth();" class="text-left whitespace-nowrap px-4 py-3 rounded-xl bg-white/5 text-gray-200 hover:bg-white/10"><i class="fa-solid fa-store w-5"></i> Minha loja</button>` : ''}
             <button onclick="handleAccountLogout()" class="text-left whitespace-nowrap px-4 py-3 rounded-xl text-rose-300 hover:bg-rose-500/10"><i class="fa-solid fa-right-from-bracket w-5"></i> Sair</button>
           </nav>
@@ -758,6 +784,7 @@
           <div id="accountResumo" class="hidden"></div>
           <div id="accountNotificacoes" class="hidden"></div>
           <div id="accountConversas" class="hidden"></div>
+          <div id="accountFidelidade" class="hidden"></div>
           ${abandonedCartHtml()}
           <div id="accountCompras">
             <div class="flex items-center justify-between mb-3">
@@ -777,6 +804,7 @@
     refreshSmmStatus(false);
     refreshChatBadge();
     refreshNotificationsBadge();
+    refreshLoyalty();
   }
 
   window.refreshSmmStatus = async function (rerender = true) {
@@ -948,6 +976,7 @@
     }
     if (!signUp) window.ultraviewAuthRecord('login', email, true);
     showToast(signUp ? 'Conta criada!' : 'Bem-vindo!', 'success');
+    linkPendingReferral();
     await refreshAdminFlag();
     await window.refreshAccountTopLabel();
     await renderAccount();
@@ -1061,13 +1090,14 @@
 
   // ---- Conversas / chat por pedido ----
   window.setAccountSection = function (section) {
-    ['resumo','notificacoes','conversas','compras'].forEach((id) => {
+    ['resumo','notificacoes','conversas','compras','fidelidade'].forEach((id) => {
       const el = document.getElementById('account' + id[0].toUpperCase() + id.slice(1));
       if (el) el.classList.toggle('hidden', id !== section);
     });
     if (section === 'resumo') paintResumo();
     if (section === 'notificacoes') paintNotificacoes();
     if (section === 'conversas') paintConversas();
+    if (section === 'fidelidade') paintFidelidade();
   };
   // Cartão do Resumo leva para Compras já filtrado pelo status.
   window.openPurchases = function (status) {
@@ -1433,6 +1463,150 @@
     }, 500);
   };
 
+  // ---------- Fidelidade: carteira, pontos e indicação ----------
+  const LOYALTY_KIND_LABEL = {
+    admin_credit: 'Crédito da UltraView',
+    wallet_reserve: 'Saldo reservado no pedido',
+    wallet_release: 'Saldo devolvido',
+    wallet_spend: 'Saldo usado na compra',
+    points_earn: 'Pontos da compra',
+    points_convert: 'Pontos convertidos em saldo',
+    referral_reward: 'Recompensa por indicação',
+    referral_bonus: 'Bônus de boas-vindas da indicação',
+  };
+  async function refreshLoyalty() {
+    if (!isCloudMode || !supabaseClient) return;
+    const user = await currentUser();
+    if (!user) { loyaltyState = null; return; }
+    try {
+      // Garante conta + código de indicação, depois lê saldo/extrato.
+      await orderAction({ action: 'loyalty_ensure' });
+      const { data, error } = await supabaseClient.rpc('my_loyalty');
+      if (error || !data) { loyaltyState = null; return; }
+      loyaltyState = {
+        balanceCents: Number(data.balance_cents || 0),
+        pointsBalance: Number(data.points_balance || 0),
+        referralCode: data.referral_code || null,
+        ledger: Array.isArray(data.ledger) ? data.ledger : [],
+        referrals: data.referrals || { total: 0, rewarded: 0 },
+      };
+      if (typeof renderCart === 'function') renderCart();
+    } catch (e) { /* migration pendente: loja segue sem fidelidade */ }
+  }
+  window.refreshLoyalty = refreshLoyalty;
+  window.toggleWalletUse = function (checked) {
+    useWalletInCart = Boolean(checked);
+    try { localStorage.setItem('ultraview_use_wallet_v1', useWalletInCart ? '1' : '0'); } catch (e) {}
+    if (typeof renderCart === 'function') renderCart();
+  };
+  function referralLink() {
+    if (!loyaltyState || !loyaltyState.referralCode) return '';
+    return `${window.location.origin}/?ref=${loyaltyState.referralCode}`;
+  }
+  window.copyReferralLink = async function () {
+    const link = referralLink();
+    if (!link) return;
+    try { await navigator.clipboard.writeText(link); showToast('Link de indicação copiado!', 'success'); }
+    catch (e) { showToast(link, 'info'); }
+  };
+  let convertKey = null;
+  window.convertMyPoints = async function (btn) {
+    if (!convertKey) convertKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+    if (btn) btn.disabled = true;
+    try {
+      const { ok, data } = await orderAction({ action: 'loyalty_convert', idempotencyKey: convertKey });
+      if (ok) {
+        convertKey = null;
+        showToast(`${data.pointsUsed} pontos viraram ${formatBRL(data.creditCents / 100)} de saldo!`, 'success');
+        await refreshLoyalty();
+        paintFidelidade();
+      } else {
+        showToast(data.message || 'Não foi possível converter os pontos.', 'error');
+      }
+    } catch (e) { showToast('Erro de conexão.', 'error'); }
+    if (btn) btn.disabled = false;
+  };
+  async function paintFidelidade() {
+    const el = document.getElementById('accountFidelidade');
+    if (!el) return;
+    el.innerHTML = '<h4 class="text-2xl font-extrabold text-white mb-5">Fidelidade</h4><p class="text-sm text-gray-400">Carregando…</p>';
+    await refreshLoyalty();
+    if (!loyaltyState) {
+      el.innerHTML = '<h4 class="text-2xl font-extrabold text-white mb-5">Fidelidade</h4><p class="text-sm text-amber-300">Fidelidade em ativação: rode o SQL de fidelidade no Supabase para liberar carteira, pontos e indicação.</p>';
+      return;
+    }
+    const st = loyaltyState;
+    const convertible = Math.floor(st.pointsBalance / 100);
+    const ledgerRows = st.ledger.map((row) => {
+      const amount = Number(row.amount_cents || 0);
+      const points = Number(row.points_delta || 0);
+      const value = amount !== 0
+        ? `<span class="${amount > 0 ? 'text-emerald-300' : 'text-rose-300'} font-bold">${amount > 0 ? '+' : '−'} ${formatBRL(Math.abs(amount) / 100)}</span>`
+        : points !== 0
+          ? `<span class="${points > 0 ? 'text-emerald-300' : 'text-rose-300'} font-bold">${points > 0 ? '+' : '−'} ${Math.abs(points)} pts</span>`
+          : '<span class="text-gray-500">—</span>';
+      return `<div class="flex items-center justify-between gap-3 py-2.5 border-b border-white/5">
+        <div class="min-w-0"><p class="text-sm text-gray-200">${esc(LOYALTY_KIND_LABEL[row.kind] || row.kind)}</p>
+        <p class="text-[11px] text-gray-500">${new Date(row.created_at).toLocaleString('pt-BR')}${row.note ? ' • ' + esc(row.note) : ''}</p></div>
+        <div class="text-sm whitespace-nowrap">${value}</div></div>`;
+    }).join('');
+    el.innerHTML = `<h4 class="text-2xl font-extrabold text-white mb-5">Fidelidade</h4>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-[#0a0a0f] border border-emerald-500/30 rounded-2xl p-6">
+          <p class="text-sm text-gray-400"><i class="fa-solid fa-wallet text-emerald-300 mr-1.5"></i>Saldo na carteira</p>
+          <p class="text-4xl font-extrabold text-emerald-300 mt-2">${formatBRL(st.balanceCents / 100)}</p>
+          <p class="text-xs text-gray-500 mt-2">Use no carrinho marcando "Usar saldo da carteira".</p>
+        </div>
+        <div class="bg-[#0a0a0f] border border-white/10 rounded-2xl p-6">
+          <p class="text-sm text-gray-400"><i class="fa-solid fa-star text-amber-300 mr-1.5"></i>Seus pontos</p>
+          <p class="text-4xl font-extrabold text-white mt-2">${st.pointsBalance}</p>
+          <p class="text-xs text-gray-500 mt-2">1 ponto por R$ 1,00 pago. 100 pontos = R$ 1,00 de saldo.</p>
+          <button type="button" onclick="convertMyPoints(this)" ${convertible ? '' : 'disabled'} class="mt-3 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-black text-xs font-bold">Converter ${convertible * 100} pontos em ${formatBRL(convertible)}</button>
+        </div>
+        <div class="bg-[#0a0a0f] border border-white/10 rounded-2xl p-6">
+          <p class="text-sm text-gray-400"><i class="fa-solid fa-user-group text-violet-300 mr-1.5"></i>Indique e ganhe</p>
+          <p class="text-sm text-gray-300 mt-2">Você e seu amigo ganham <b class="text-emerald-300">R$ 5,00</b> de saldo depois da primeira compra dele.</p>
+          <p class="text-xs text-gray-500 mt-2">${Number(st.referrals.total || 0)} indicação(ões), ${Number(st.referrals.rewarded || 0)} já recompensada(s).</p>
+          <div class="flex gap-2 mt-3">
+            <input readonly value="${esc(referralLink())}" class="flex-1 min-w-0 bg-black/40 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-gray-300" />
+            <button type="button" onclick="copyReferralLink()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Copiar</button>
+          </div>
+        </div>
+      </div>
+      <h5 class="text-lg font-extrabold text-white mt-8 mb-2">Extrato</h5>
+      ${ledgerRows || '<p class="text-sm text-gray-500">Nenhum movimento ainda. Compre e ganhe pontos, ou indique um amigo.</p>'}`;
+  }
+  window.paintFidelidade = paintFidelidade;
+
+  // Link de indicação (?ref=CODIGO): guarda o código e vincula quando
+  // a pessoa entra/cria a conta. Recompensa só após a 1ª compra paga.
+  function captureReferralFromUrl() {
+    try {
+      const ref = new URLSearchParams(window.location.search).get('ref');
+      if (ref && /^[A-Za-z0-9]{6,12}$/.test(ref)) {
+        localStorage.setItem('ultraview_ref_v1', ref.toUpperCase());
+        showToast('Indicação registrada! Crie sua conta e faça a primeira compra para ganhar R$ 5,00 de saldo.', 'info');
+      }
+    } catch (e) {}
+  }
+  async function linkPendingReferral() {
+    let code = null;
+    try { code = localStorage.getItem('ultraview_ref_v1'); } catch (e) {}
+    if (!code) return;
+    const user = await currentUser();
+    if (!user) return;
+    try {
+      const { ok, data } = await orderAction({ action: 'loyalty_link_referral', code });
+      // Vinculou ou já não vale (próprio link, já ligado, já comprou):
+      // não tenta de novo a cada abertura.
+      if (ok || ['referral_self', 'referral_already_linked', 'referral_already_bought', 'referral_invalid'].includes(data.error)) {
+        try { localStorage.removeItem('ultraview_ref_v1'); } catch (e) {}
+        if (ok) showToast('Indicação vinculada! Na sua primeira compra, você e quem indicou ganham R$ 5,00 de saldo.', 'success');
+      }
+    } catch (e) { /* tenta na próxima abertura */ }
+  }
+  window.linkPendingReferral = linkPendingReferral;
+
   // ---------- Checkout online ----------
   window.checkoutOnline = async function () {
     if (!cart.length) return;
@@ -1468,13 +1642,16 @@
           Authorization: `Bearer ${sessionData.session.access_token}`,
         },
         body: JSON.stringify({
-          items: cart.map((i) => ({ id: i.productId, quantity: i.qty, target: i.target || null })),
+          items: cart.map((i) => ({ id: i.productId, quantity: i.qty, target: i.target || null, renewOfItemId: i.renewOfItemId || null })),
           couponCode: appliedCoupon ? appliedCoupon.code : null,
+          useWallet: Boolean(useWalletInCart && loyaltyState && loyaltyState.balanceCents > 0),
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.checkoutUrl) {
-        const msg = String(data.error || '').startsWith('coupon_')
+        const msg = (String(data.error || '').startsWith('wallet_') || String(data.error || '').startsWith('iptv_renew') || data.error === 'loyalty_migration_pending')
+          ? (data.message || 'Não foi possível usar o saldo agora. Tente de novo.')
+          : String(data.error || '').startsWith('coupon_')
           ? (data.message || 'Cupom inválido para este carrinho. Confira e tente de novo.')
           : data.error === 'out_of_stock'
           ? `Sem estoque para: ${data.product || 'um item do carrinho'}`
@@ -1543,7 +1720,7 @@
       </section>
 
       <nav id="adminOrdersSubnav" aria-label="Seções de pedidos e entregas" class="sticky top-[68px] z-30 flex gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[#10101c]/95 backdrop-blur p-2 shadow-lg shadow-black/40">
-        ${[['visao','Visão geral','fa-chart-simple'],['conversas','Conversas','fa-comments'],['pedidos','Pedidos','fa-receipt'],['entregas','Entregas','fa-box-open'],['automacoes','Automações','fa-bolt'],['cupons','Cupons','fa-ticket'],['comunicado','Comunicado','fa-bullhorn'],['relatorios','Relatórios','fa-chart-line'],['registro','Registro de ações','fa-shield-halved']].map(([key,label,icon])=>`
+        ${[['visao','Visão geral','fa-chart-simple'],['conversas','Conversas','fa-comments'],['pedidos','Pedidos','fa-receipt'],['entregas','Entregas','fa-box-open'],['automacoes','Automações','fa-bolt'],['cupons','Cupons','fa-ticket'],['fidelidade','Fidelidade','fa-wallet'],['comunicado','Comunicado','fa-bullhorn'],['relatorios','Relatórios','fa-chart-line'],['registro','Registro de ações','fa-shield-halved']].map(([key,label,icon])=>`
         <button type="button" data-admin-subtab="${key}" aria-pressed="${key==='visao'}" onclick="setAdminOrdersSection('${key}')" class="admin-subtab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition ${key==='visao' ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/25' : 'bg-white/5 text-gray-300 hover:bg-white/10'}"><i class="fa-solid ${icon} mr-1.5"></i>${label}${key==='conversas' ? ' <span id="adminSubtabUnreadBadge" class="hidden ml-1 text-[10px] font-bold bg-rose-500 text-white rounded-full px-1.5 py-0.5"></span>' : ''}${key==='entregas' ? ' <span id="adminSubtabPendingBadge" class="hidden ml-1 text-[10px] font-bold bg-amber-500 text-black rounded-full px-1.5 py-0.5"></span>' : ''}</button>`).join('')}
       </nav>
 
@@ -1659,6 +1836,16 @@
       </section>
 
 
+      <div data-admin-subpanel="fidelidade" class="hidden">
+        <section aria-label="Fidelidade: carteira, pontos e indicação" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
+          <div class="flex items-center justify-between gap-3">
+            <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-wallet text-emerald-300 mr-2"></i>Fidelidade: carteira, pontos e indicação</h3>
+            <button onclick="loadAdminLoyalty()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Atualizar</button>
+          </div>
+          <p class="text-xs text-gray-500 mt-1 mb-4">Credite saldo na carteira do cliente (ele usa no carrinho). Pontos: 1 por R$ 1,00 pago, 100 pontos = R$ 1,00. Indicação: R$ 5,00 para cada lado após a primeira compra do indicado. Tudo registrado no extrato, sem duplicar.</p>
+          <div id="adminLoyalty" class="space-y-3 text-sm text-gray-400">Toque em Atualizar para listar os clientes.</div>
+        </section>
+      </div>
       <div data-admin-subpanel="relatorios" class="hidden">
         <section aria-label="Relatórios de vendas e gestão" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
           <div class="flex items-center justify-between gap-3">
@@ -1763,6 +1950,7 @@
     if (section === 'cupons' && typeof loadAdminCoupons === 'function') loadAdminCoupons();
     if (section === 'registro' && typeof loadAdminAuditLog === 'function') loadAdminAuditLog();
     if (section === 'relatorios' && typeof loadAdminReports === 'function') loadAdminReports();
+    if (section === 'fidelidade' && typeof loadAdminLoyalty === 'function') loadAdminLoyalty();
   };
 
   window.adminStatGo = function (go) {
@@ -1776,6 +1964,89 @@
     setAdminOrdersSection('pedidos');
   };
 
+
+  // ---- Admin: fidelidade (creditar carteira) ----
+  let adminLoyaltyCache = [];
+  const creditKeys = {};
+  async function adminLoyaltyFetch(payload) {
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    if (!sessionData?.session) return { ok: false, data: { error: 'login_required' } };
+    const res = await fetch('/api/admin?action=loyalty', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session.access_token}` },
+      body: JSON.stringify(payload),
+    });
+    return { ok: res.ok, data: await res.json().catch(() => ({})) };
+  }
+  window.loadAdminLoyalty = async function () {
+    const box = document.getElementById('adminLoyalty');
+    if (!box) return;
+    box.textContent = 'Carregando clientes…';
+    try {
+      const { ok, data } = await adminLoyaltyFetch({ action: 'list' });
+      if (!ok) {
+        box.innerHTML = `<p class="text-amber-300">${esc(data.message || 'Não foi possível listar. A migration de fidelidade já rodou no vitrinegr?')}</p>`;
+        return;
+      }
+      adminLoyaltyCache = data.customers || [];
+      await loadAdminCustomers(adminLoyaltyCache.map((c) => c.user_id));
+      paintAdminLoyalty();
+    } catch (e) { box.textContent = 'Erro de conexão ao listar clientes.'; }
+  };
+  function paintAdminLoyalty() {
+    const box = document.getElementById('adminLoyalty');
+    if (!box) return;
+    if (!adminLoyaltyCache.length) {
+      box.innerHTML = '<p>Nenhum cliente com compra ou saldo ainda.</p>';
+      return;
+    }
+    box.innerHTML = adminLoyaltyCache.map((c) => {
+      const label = adminCustomerLabel(c.user_id);
+      const email = adminCustomersCache[c.user_id]?.email || '';
+      return `<div class="rounded-2xl bg-black/25 border border-white/10 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-sm font-bold text-white truncate">${esc(label)}${email && label !== email ? ` <span class="text-gray-500 font-normal">• ${esc(email)}</span>` : ''}</p>
+            <p class="text-[11px] text-gray-500">${Number(c.orders || 0)} compra(s) paga(s)${c.referral_code ? ` • código ${esc(c.referral_code)}` : ''}</p>
+          </div>
+          <div class="text-right">
+            <p class="text-base font-extrabold text-emerald-300">${formatBRL(Number(c.balance_cents || 0) / 100)}</p>
+            <p class="text-[11px] text-gray-500">${Number(c.points_balance || 0)} pontos</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <input id="creditAmount-${esc(c.user_id)}" type="number" min="0.01" step="0.01" placeholder="Valor R$ (ex.: 10)" class="w-36 bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+          <input id="creditNote-${esc(c.user_id)}" maxlength="200" placeholder="Motivo (opcional)" class="flex-1 min-w-[160px] bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+          <button type="button" onclick="creditCustomerWallet('${esc(c.user_id)}', this)" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Creditar saldo</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  window.creditCustomerWallet = async function (userId, btn) {
+    const amount = Number(document.getElementById('creditAmount-' + userId)?.value || 0);
+    const note = (document.getElementById('creditNote-' + userId)?.value || '').trim();
+    if (!(amount > 0)) { showToast('Informe o valor do crédito em reais.', 'error'); return; }
+    const label = adminCustomerLabel(userId);
+    if (!confirm(`Creditar ${formatBRL(amount)} na carteira de ${label}?`)) return;
+    // Chave por crédito confirmado: clique duplo/retry não duplica.
+    if (!creditKeys[userId]) creditKeys[userId] = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+    if (btn) btn.disabled = true;
+    try {
+      const { ok, data } = await adminLoyaltyFetch({
+        action: 'credit', userId,
+        amountCents: Math.round(amount * 100), note,
+        idempotencyKey: creditKeys[userId],
+      });
+      if (ok) {
+        delete creditKeys[userId];
+        showToast(data.duplicate ? 'Este crédito já tinha sido aplicado.' : `Saldo creditado para ${label}!`, 'success');
+        await loadAdminLoyalty();
+      } else {
+        showToast(data.message || 'Não foi possível creditar agora.', 'error');
+      }
+    } catch (e) { showToast('Erro de conexão ao creditar.', 'error'); }
+    if (btn) btn.disabled = false;
+  };
 
   window.loadAdminReports = async function () {
     const box = document.getElementById('adminReports');
@@ -2682,6 +2953,8 @@
   // Retorno do Mercado Pago: abre Meus pedidos para o cliente ver a entrega.
   document.addEventListener('DOMContentLoaded', () => {
     ensureAdminOrdersTab();
+    captureReferralFromUrl();
+    setTimeout(() => { linkPendingReferral(); refreshLoyalty(); }, 1200);
     window.refreshAccountTopLabel();
     if (isCloudMode && supabaseClient) supabaseClient.auth.onAuthStateChange(() => window.refreshAccountTopLabel());
     renderMarketplaceSections();

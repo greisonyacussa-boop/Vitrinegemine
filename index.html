@@ -584,6 +584,14 @@
         <p id="couponMsg" class="hidden text-xs"></p>
       </div>
 
+      <div id="walletBox" class="hidden space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-3">
+        <label class="flex items-center gap-2.5 text-sm font-semibold text-emerald-200 cursor-pointer">
+          <input id="walletUseCheck" type="checkbox" onchange="toggleWalletUse(this.checked)" class="w-4 h-4 accent-emerald-500" />
+          <span>Usar saldo da carteira: <b id="walletBalanceLabel">R$ 0,00</b></span>
+        </label>
+        <p class="text-[11px] text-gray-400">O saldo entra como desconto e o total nunca fica abaixo de R$ 1,00. Pontos e indicação ficam na aba Fidelidade da sua conta.</p>
+      </div>
+
       <div class="space-y-1.5 text-sm">
         <div class="flex justify-between text-gray-400">
           <span>Subtotal</span>
@@ -594,6 +602,10 @@
             <button type="button" onclick="removeCoupon()" class="ml-1 text-rose-300 underline text-xs">remover</button>
           </span>
           <span id="cartDiscount">− R$ 0,00</span>
+        </div>
+        <div id="cartWalletRow" class="hidden flex justify-between text-emerald-300">
+          <span>Carteira</span>
+          <span id="cartWallet">− R$ 0,00</span>
         </div>
         <div class="flex justify-between text-base font-bold text-white pt-2 border-t border-white/10">
           <span>Total do Pedido</span>
@@ -2695,6 +2707,11 @@
     let appliedCoupon = null;
     try { appliedCoupon = JSON.parse(localStorage.getItem(STORAGE_KEYS.COUPON) || 'null'); } catch (e) { appliedCoupon = null; }
     if (!appliedCoupon || !appliedCoupon.code) appliedCoupon = null;
+    // Fidelidade (carteira/pontos/indicação): exibição aqui, verdade no
+    // servidor. Saldo só aparece logado e com a migration rodada.
+    let loyaltyState = null; // { balanceCents, pointsBalance, referralCode, ledger, referrals }
+    let useWalletInCart = false;
+    try { useWalletInCart = localStorage.getItem('ultraview_use_wallet_v1') === '1'; } catch (e) {}
     const CATALOG_PAGE_SIZE = 24;
     let catalogVisibleCount = CATALOG_PAGE_SIZE;
     let searchDebounceTimer = null;
@@ -3865,6 +3882,8 @@
         document.getElementById('cartTotal').textContent = formatBRL(0);
         const emptyDiscountRow = document.getElementById('cartDiscountRow');
         if (emptyDiscountRow) { emptyDiscountRow.classList.add('hidden'); emptyDiscountRow.classList.remove('flex'); }
+        const emptyWalletRow = document.getElementById('cartWalletRow');
+        if (emptyWalletRow) { emptyWalletRow.classList.add('hidden'); emptyWalletRow.classList.remove('flex'); }
         checkoutBtn.disabled = true;
         clearBtn.classList.add('hidden');
         return;
@@ -3888,7 +3907,7 @@
                 ${thumbHTML}
                 <div class="min-w-0 flex-1">
                   <h4 class="text-sm font-bold text-white truncate">${p.name}</h4>
-                  <p class="text-xs text-gray-400 mt-0.5">${formatBRL(p.price)} cada • ${p.deliveryType === 'api' ? 'Entrega automática via API' : p.deliveryType === 'iptv' ? 'Entrega automática IPTV' : p.deliveryType === 'auto' ? 'Entrega automática' : 'Entrega manual'}</p>
+                  <p class="text-xs text-gray-400 mt-0.5">${formatBRL(p.price)} cada • ${p.deliveryType === 'api' ? 'Entrega automática via API' : p.deliveryType === 'iptv' ? 'Entrega automática IPTV' : p.deliveryType === 'auto' ? 'Entrega automática' : 'Entrega manual'}${item.renewOfItemId ? ' • <b class="text-emerald-300">Renovação do seu acesso atual</b>' : ''}</p>
                   ${p.deliveryType === 'api' ? `<input type="text" placeholder="Link ou usuário (sem @) *" value="${(item.target || '').replace(/"/g, '&quot;')}" oninput="setCartTarget('${p.id}', this.value)" class="w-full mt-1.5 bg-[#0a0a0f] border border-cyan-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400" />` : ''}
                   <p class="text-xs font-bold text-emerald-400 mt-0.5">${formatBRL(subtotal)}</p>
                 </div>
@@ -3927,7 +3946,26 @@
       }
       const couponInput = document.getElementById('couponInput');
       if (couponInput && appliedCoupon && !couponInput.value) couponInput.value = appliedCoupon.code;
-      document.getElementById('cartTotal').textContent = formatBRL((subtotalCents - discountCents) / 100);
+      // Carteira: desconto exibido limitado ao saldo e ao teto que
+      // mantém o total >= R$ 1,00 (servidor recalcula ao pagar).
+      const walletBox = document.getElementById('walletBox');
+      const balanceCents = loyaltyState ? Number(loyaltyState.balanceCents || 0) : 0;
+      if (walletBox) {
+        walletBox.classList.toggle('hidden', !(balanceCents > 0));
+        const label = document.getElementById('walletBalanceLabel');
+        if (label) label.textContent = formatBRL(balanceCents / 100);
+        const check = document.getElementById('walletUseCheck');
+        if (check) check.checked = Boolean(useWalletInCart && balanceCents > 0);
+      }
+      const walletCents = useWalletInCart
+        ? Math.min(balanceCents, Math.max(0, subtotalCents - discountCents - 100)) : 0;
+      const walletRow = document.getElementById('cartWalletRow');
+      if (walletRow) {
+        walletRow.classList.toggle('hidden', !walletCents);
+        walletRow.classList.toggle('flex', Boolean(walletCents));
+        if (walletCents) document.getElementById('cartWallet').textContent = `− ${formatBRL(walletCents / 100)}`;
+      }
+      document.getElementById('cartTotal').textContent = formatBRL((subtotalCents - discountCents - walletCents) / 100);
       checkoutBtn.disabled = false;
       if (appliedCoupon && !discountCents && typeof scheduleCouponRevalidate === 'function') scheduleCouponRevalidate();
       clearBtn.classList.remove('hidden');

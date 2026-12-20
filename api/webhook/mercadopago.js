@@ -122,6 +122,11 @@ module.exports = async (req, res) => {
           method: "PATCH",
           body: JSON.stringify({ status: "cancelled", updated_at: new Date().toISOString() }),
         });
+        // Pagamento recusado/cancelado: reserva da carteira volta ao
+        // saldo do cliente (idempotente no banco).
+        await db("rpc/wallet_release", {
+          method: "POST", body: JSON.stringify({ p_order_id: orderId }),
+        }).catch((err) => logServerError("webhook", "wallet_release", err));
       }
     }
     return send(res, 200, { ok: true });

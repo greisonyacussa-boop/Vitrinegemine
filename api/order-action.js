@@ -7,6 +7,8 @@ const { handleIptvTrial } = require("./_iptv-trial");
 const { handleIptvActivateApp } = require("./_iptv-activate");
 const { canActOnOrder, validateRepay, paymentsSearchUrl, findApprovedPayment } = require("./_orders");
 const { pushConfigured, validSubscription, validPushEndpoint, sendPush, dispatchPendingPush } = require("./_push");
+const { normalizeReferralCode, convertPoints, LOYALTY_ERROR_MESSAGES } = require("./_loyalty");
+const crypto = require("crypto");
 
 // Customer actions on their own pending orders (Meus pedidos):
 //  - cancel: cancels an awaiting_payment order (no stock/delivery effect,
@@ -28,7 +30,7 @@ module.exports = async (req, res) => {
   const body = await readJson(req);
   const action = String(body.action || "");
   const orderId = String(body.orderId || "");
-  if (!["cancel", "pay", "sync", "iptv_trial", "iptv_activate_app", "push_subscribe", "push_unsubscribe", "push_test", "push_dispatch"].includes(action)) {
+  if (!["cancel", "pay", "sync", "iptv_trial", "iptv_activate_app", "push_subscribe", "push_unsubscribe", "push_test", "push_dispatch", "loyalty_convert", "loyalty_link_referral", "loyalty_ensure"].includes(action)) {
     return send(res, 400, { error: "invalid_action" });
   }
 
@@ -97,6 +99,62 @@ module.exports = async (req, res) => {
         } catch (err) { logServerError("push", "test_send", err); }
       }
       return send(res, 200, { ok: true, sent, devices: (subscriptions || []).length });
+    }
+    // Fidelidade: garantir conta/código, vincular indicação do link e
+    // converter pontos em saldo. Tudo no servidor, idempotente.
+    if (action.startsWith("loyalty_")) {
+      try {
+        if (action === "loyalty_ensure") {
+          const account = await db("rpc/loyalty_ensure_account", {
+            method: "POST", body: JSON.stringify({ p_user_id: user.id }),
+          });
+          const row = Array.isArray(account) ? account[0] : account;
+          return send(res, 200, { ok: true, referralCode: (row && row.referral_code) || null,
+            balanceCents: (row && row.balance_cents) || 0,
+            pointsBalance: (row && row.points_balance) || 0 });
+        }
+        if (action === "loyalty_link_referral") {
+          const code = normalizeReferralCode(body.code);
+          if (!code) return send(res, 400, { error: "referral_invalid",
+            message: LOYALTY_ERROR_MESSAGES.referral_invalid });
+          const result = await db("rpc/link_referral", {
+            method: "POST", body: JSON.stringify({ p_user_id: user.id, p_code: code }),
+          });
+          if (result === "linked") return send(res, 200, { ok: true, linked: true });
+          return send(res, 409, { error: result,
+            message: LOYALTY_ERROR_MESSAGES[result] || "Não foi possível vincular a indicação." });
+        }
+        // loyalty_convert: blocos de 100 pontos = R$ 1,00 de saldo.
+        const requested = body.points === undefined || body.points === null
+          ? null : Number(body.points);
+        let account = null;
+        const rows = await db(`loyalty_accounts?user_id=eq.${user.id}&select=points_balance`);
+        account = (rows && rows[0]) || null;
+        const conv = convertPoints(account ? account.points_balance : 0, requested);
+        if (!conv.ok) return send(res, 409, { error: conv.error,
+          message: LOYALTY_ERROR_MESSAGES[conv.error] });
+        const result = await db("rpc/loyalty_convert_points", {
+          method: "POST",
+          body: JSON.stringify({
+            p_user_id: user.id, p_points: conv.pointsUsed,
+            // Chave por conversão confirmada: clique duplo com a mesma
+            // chave não converte duas vezes.
+            p_idempotency_key: `points_convert:${user.id}:${String(body.idempotencyKey || crypto.randomUUID()).slice(0, 64)}`,
+          }),
+        });
+        if (result === "applied" || result === "duplicate") {
+          return send(res, 200, { ok: true, ...conv, duplicate: result === "duplicate" });
+        }
+        return send(res, 409, { error: result,
+          message: LOYALTY_ERROR_MESSAGES[result] || "Não foi possível converter os pontos." });
+      } catch (err) {
+        logServerError("order-action", action, err);
+        if (err && [400, 404].includes(err.status)) {
+          return send(res, 503, { error: "loyalty_migration_pending",
+            message: LOYALTY_ERROR_MESSAGES.loyalty_migration_pending });
+        }
+        return send(res, 502, { error: "loyalty_failed" });
+      }
     }
     if (action === "iptv_trial") return await handleIptvTrial(req, res, user, body);
     if (action === "iptv_activate_app") return await handleIptvActivateApp(req, res, user, body);
@@ -174,6 +232,11 @@ module.exports = async (req, res) => {
         { method: "PATCH", body: JSON.stringify({ status: "cancelled", updated_at: new Date().toISOString() }) }
       );
       if (!rows || !rows.length) return send(res, 409, { error: "order_not_pending" });
+      // Cancelou antes de pagar: reserva da carteira volta ao saldo
+      // (idempotente; pedido sem reserva é ignorado no banco).
+      await db("rpc/wallet_release", {
+        method: "POST", body: JSON.stringify({ p_order_id: orderId }),
+      }).catch((err) => logServerError("order-action", "wallet_release", err));
       // Cancelou antes de pagar: o uso do cupom volta para o cliente.
       if (order.coupon_code) {
         await db("rpc/release_coupon_use", {
