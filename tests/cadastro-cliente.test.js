@@ -44,8 +44,8 @@ test('cartões de Pedidos & Entregas são clicáveis e levam à seção/filtro',
     assert.ok(loja.includes(`'${go}'`), go);
   }
   assert.ok(loja.includes('onclick="adminStatGo('));
-  assert.ok(loja.includes("scrollTo('adminPendingSection')"));
-  assert.ok(loja.includes("scrollTo('adminConversationsSection')"));
+  assert.ok(loja.includes("setAdminOrdersSection('entregas')"));
+  assert.ok(loja.includes("setAdminOrdersSection('conversas')"));
   assert.ok(loja.includes("'awaiting_payment'"));
   assert.ok(loja.includes('cursor-pointer'));
 });

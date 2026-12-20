@@ -624,7 +624,7 @@
       .select('id,user_id,status,total_cents,created_at,order_items(id,product_id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_status,provider_remains,provider_start_count,deliveries(content,created_at))')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
-      .limit(30);
+      .limit(200);
     if (error) { box.textContent = 'Não foi possível carregar seus pedidos.'; return; }
     myOrdersCache = orders || [];
     paintMyOrders();
@@ -1004,7 +1004,7 @@
     panel.id = 'adminTab-orders';
     panel.className = 'hidden space-y-5';
     panel.innerHTML = `
-      <section aria-label="Visão geral de pedidos" class="rounded-3xl border border-white/10 bg-gradient-to-br from-[#151527] to-[#0d1420] p-5 sm:p-6">
+      <section id="adminOverviewSection" aria-label="Pedidos e entregas" class="rounded-3xl border border-white/10 bg-gradient-to-br from-[#151527] to-[#0d1420] p-5 sm:p-6">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="text-lg font-extrabold text-white">Pedidos &amp; Entregas</h3>
@@ -1012,7 +1012,16 @@
           </div>
           <button onclick="renderAdminOrders()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold"><i class="fa-solid fa-rotate-right mr-1.5"></i>Atualizar</button>
         </div>
-        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-5">
+      </section>
+
+      <nav id="adminOrdersSubnav" aria-label="Seções de pedidos e entregas" class="sticky top-[68px] z-30 flex gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[#10101c]/95 backdrop-blur p-2 shadow-lg shadow-black/40">
+        ${[['visao','Visão geral','fa-chart-simple'],['conversas','Conversas','fa-comments'],['pedidos','Pedidos','fa-receipt'],['entregas','Entregas','fa-box-open'],['automacoes','Automações','fa-bolt'],['comunicado','Comunicado','fa-bullhorn']].map(([key,label,icon])=>`
+        <button type="button" data-admin-subtab="${key}" aria-pressed="${key==='visao'}" onclick="setAdminOrdersSection('${key}')" class="admin-subtab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition ${key==='visao' ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/25' : 'bg-white/5 text-gray-300 hover:bg-white/10'}"><i class="fa-solid ${icon} mr-1.5"></i>${label}${key==='conversas' ? ' <span id="adminSubtabUnreadBadge" class="hidden ml-1 text-[10px] font-bold bg-rose-500 text-white rounded-full px-1.5 py-0.5"></span>' : ''}${key==='entregas' ? ' <span id="adminSubtabPendingBadge" class="hidden ml-1 text-[10px] font-bold bg-amber-500 text-black rounded-full px-1.5 py-0.5"></span>' : ''}</button>`).join('')}
+      </nav>
+
+      <section data-admin-subpanel="visao" aria-label="Visão geral de pedidos" class="rounded-3xl border border-white/10 bg-[#10101c] p-5 sm:p-6">
+        <p class="text-xs text-gray-500">Toque num cartão para ir direto à seção certa, sem rolar a tela toda.</p>
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 mt-4">
           ${[['adminStatPending','Entregas aguardando você','fa-box-open','text-amber-300','pending'],['adminStatAwaiting','Aguardando pagamento','fa-clock','text-cyan-300','awaiting'],['adminStatDelivered','Entregues recentes','fa-circle-check','text-emerald-300','delivered'],['adminStatUnread','Mensagens não lidas','fa-comments','text-violet-300','unread']].map(([id,label,icon,color,go])=>`
           <button type="button" onclick="adminStatGo('${go}')" aria-label="Ver ${label}" class="text-left rounded-2xl bg-black/25 border border-white/10 p-4 cursor-pointer hover:border-violet-500/50 hover:bg-black/40 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">
             <span class="flex items-center justify-between text-[11px] font-semibold text-gray-400"><span>${label}</span><i class="fa-solid ${icon} ${color}"></i></span>
@@ -1021,8 +1030,8 @@
         </div>
       </section>
 
-      <div class="grid xl:grid-cols-5 gap-5 items-start">
-        <section id="adminConversationsSection" aria-label="Conversas dos pedidos" class="xl:col-span-3 rounded-3xl border border-white/10 bg-[#10101c] p-5">
+      <div data-admin-subpanel="conversas" class="hidden">
+        <section id="adminConversationsSection" aria-label="Conversas dos pedidos" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div><h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-comments text-violet-400 mr-2"></i>Conversas</h3>
             <p class="text-xs text-gray-500 mt-0.5">Mensagens dos clientes, mais recentes primeiro. Não lidas em destaque.</p></div>
@@ -1040,7 +1049,10 @@
           </div>
         </section>
 
-        <section aria-label="Enviar comunicado" class="xl:col-span-2 rounded-3xl border border-white/10 bg-[#10101c] p-5">
+      </div>
+
+      <div data-admin-subpanel="comunicado" class="hidden">
+        <section aria-label="Enviar comunicado" class="rounded-3xl border border-white/10 bg-[#10101c] p-5 max-w-2xl">
           <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-bullhorn text-cyan-300 mr-2"></i>Enviar comunicado</h3>
           <p class="text-xs text-gray-500 mt-1 mb-4">Chega na aba Notificações do cliente, com selo de novidade.</p>
           <div class="space-y-3">
@@ -1055,32 +1067,34 @@
         </section>
       </div>
 
-      <section id="adminOrdersSection" aria-label="Pedidos recentes" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
+      <section id="adminOrdersSection" data-admin-subpanel="pedidos" aria-label="Pedidos recentes" class="hidden rounded-3xl border border-white/10 bg-[#10101c] p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div><h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-receipt text-emerald-300 mr-2"></i>Pedidos recentes</h3>
           <p class="text-xs text-gray-500 mt-0.5">Filtre por status ou busque pelo produto e código do pedido.</p></div>
           <button onclick="refreshSmmStatus()" class="px-3.5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Atualizar status SMM</button>
         </div>
         <div class="flex flex-col sm:flex-row gap-2.5 mb-4">
-          <input id="adminOrderSearch" oninput="paintAdminOrdersList()" placeholder="Buscar produto ou código do pedido…" class="flex-1 bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-violet-500" />
-          <select id="adminOrderStatus" onchange="paintAdminOrdersList()" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white">
+          <input id="adminOrderSearch" oninput="paintAdminOrdersList(true)" placeholder="Buscar produto, cliente ou código do pedido…" class="flex-1 bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-violet-500" />
+          <select id="adminOrderStatus" onchange="paintAdminOrdersList(true)" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white">
             <option value="">Todos os status</option>
             ${Object.entries(ORDER_STATUS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
           </select>
-          <select id="adminOrderDelivery" onchange="paintAdminOrdersList()" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white">
+          <select id="adminOrderDelivery" onchange="paintAdminOrdersList(true)" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white">
             <option value="">Toda entrega</option><option value="auto">Automática (mensagem)</option><option value="manual">Manual</option><option value="api">API Ggram</option>
           </select>
         </div>
-        <div id="adminOrdersList" class="grid md:grid-cols-2 2xl:grid-cols-3 gap-3 text-sm text-gray-400">Carregando…</div>
+        <div id="adminOrdersList" class="divide-y divide-white/5 rounded-2xl border border-white/10 bg-[#0a0a0f] overflow-hidden text-sm text-gray-400">Carregando…</div>
+        <div id="adminOrdersPager" class="flex flex-wrap items-center justify-between gap-3 mt-4"></div>
       </section>
 
-      <section id="adminPendingSection" aria-label="Entregas pendentes" class="rounded-3xl border border-amber-500/25 bg-[#12101a] p-5">
+      <section id="adminPendingSection" data-admin-subpanel="entregas" aria-label="Entregas pendentes" class="hidden rounded-3xl border border-amber-500/25 bg-[#12101a] p-5">
         <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-box-open text-amber-300 mr-2"></i>Entregas aguardando você</h3>
         <p class="text-xs text-gray-500 mt-1 mb-4">Pedidos pagos esperando envio manual ou reenvio ao provedor.</p>
         <div id="adminPendingDeliveries" class="grid lg:grid-cols-2 gap-3 text-sm text-gray-400">Carregando…</div>
       </section>
 
-      <div class="grid lg:grid-cols-2 gap-5 items-start">
+      <div data-admin-subpanel="automacoes" class="hidden">
+       <div class="grid lg:grid-cols-2 gap-5 items-start">
         <section aria-label="Entrega automática por mensagem" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
           <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-bolt text-emerald-300 mr-2"></i>Entrega automática por mensagem</h3>
           <p class="text-xs text-gray-400 mt-2 leading-relaxed">Produto automático entrega a <b class="text-gray-200">mensagem de resgate</b> escrita no cadastro do produto, e cada venda consome 1 unidade do estoque dele. Para configurar, edite o produto e preencha <b class="text-gray-200">Mensagem de entrega automática (como resgatar)</b>.</p>
@@ -1102,21 +1116,40 @@
           </div>
           <div id="ggramSyncReport" class="text-xs text-gray-400 space-y-1.5 mt-3"></div>
         </section>
+       </div>
       </div>`;
     productsTab.parentElement.appendChild(panel);
   }
 
 
+  let adminOrdersSection = 'visao';
+  window.setAdminOrdersSection = function (section) {
+    adminOrdersSection = section;
+    document.querySelectorAll('[data-admin-subpanel]').forEach((el) => {
+      el.classList.toggle('hidden', el.dataset.adminSubpanel !== section);
+    });
+    document.querySelectorAll('[data-admin-subtab]').forEach((btn) => {
+      const active = btn.dataset.adminSubtab === section;
+      btn.setAttribute('aria-pressed', String(active));
+      btn.classList.toggle('bg-violet-600', active);
+      btn.classList.toggle('text-white', active);
+      btn.classList.toggle('shadow-lg', active);
+      btn.classList.toggle('shadow-violet-600/25', active);
+      btn.classList.toggle('bg-white/5', !active);
+      btn.classList.toggle('text-gray-300', !active);
+    });
+    document.getElementById('adminOrdersSubnav')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   window.adminStatGo = function (go) {
-    const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (go === 'pending') { scrollTo('adminPendingSection'); return; }
-    if (go === 'unread') { scrollTo('adminConversationsSection'); return; }
+    if (go === 'pending') { setAdminOrdersSection('entregas'); return; }
+    if (go === 'unread') { setAdminOrdersSection('conversas'); return; }
     const statusEl = document.getElementById('adminOrderStatus');
     if (statusEl) {
       statusEl.value = go === 'awaiting' ? 'awaiting_payment' : go === 'delivered' ? 'delivered' : '';
-      if (typeof paintAdminOrdersList === 'function') paintAdminOrdersList();
+      if (typeof paintAdminOrdersList === 'function') paintAdminOrdersList(true);
     }
-    scrollTo('adminOrdersSection');
+    setAdminOrdersSection('pedidos');
   };
 
   window.exportOrdersCsv = async function () {
@@ -1153,7 +1186,7 @@
       } catch { /* alerta de saldo é opcional */ }
     }
     const alerts = [];
-    if (pendingCount > 0) alerts.push(`<button onclick="switchAdminTab('orders')" class="w-full text-left p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm">⚠️ <b>${pendingCount}</b> entrega(s) aguardando você em Pedidos & Entregas. Toque para abrir.</button>`);
+    if (pendingCount > 0) alerts.push(`<button onclick="switchAdminTab('orders');setAdminOrdersSection('entregas')" class="w-full text-left p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm">⚠️ <b>${pendingCount}</b> entrega(s) aguardando você em Pedidos & Entregas. Toque para abrir.</button>`);
     if (semMensagem.length) alerts.push(`<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm">⚠️ <b>${semMensagem.length}</b> produto(s) automático(s) sem mensagem de entrega (indisponíveis): ${semMensagem.slice(0, 5).map((p) => esc(p.name)).join(', ')}${semMensagem.length > 5 ? '…' : ''}</div>`);
     if (typeof ggramBalanceCache === 'number') {
       const low = ggramBalanceCache < 10;
@@ -1295,11 +1328,31 @@
     if (typeof pendingCount === 'number') set('adminStatPending', pendingCount);
     set('adminStatAwaiting', adminOrdersCache.filter((o) => o.status === 'awaiting_payment').length);
     set('adminStatDelivered', adminOrdersCache.filter((o) => o.status === 'delivered').length);
-    set('adminStatUnread', adminConvCache.reduce((a, c) => a + (c.unread || 0), 0));
+    const unreadTotal = adminConvCache.reduce((a, c) => a + (c.unread || 0), 0);
+    set('adminStatUnread', unreadTotal);
+    const unreadBadge = document.getElementById('adminSubtabUnreadBadge');
+    if (unreadBadge) { unreadBadge.textContent = unreadTotal; unreadBadge.classList.toggle('hidden', !unreadTotal); }
+    if (typeof pendingCount === 'number') {
+      const pendingBadge = document.getElementById('adminSubtabPendingBadge');
+      if (pendingBadge) { pendingBadge.textContent = pendingCount; pendingBadge.classList.toggle('hidden', !pendingCount); }
+    }
   }
-  window.paintAdminOrdersList = function () {
+  const ADMIN_ORDERS_PAGE_SIZE = 20;
+  let adminOrdersPage = 1;
+  let adminExpandedOrder = null;
+  window.adminOrdersPageGo = function (delta) {
+    adminOrdersPage = Math.max(1, adminOrdersPage + delta);
+    paintAdminOrdersList();
+    document.getElementById('adminOrdersSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  window.toggleAdminOrderDetails = function (orderId) {
+    adminExpandedOrder = adminExpandedOrder === orderId ? null : orderId;
+    paintAdminOrdersList();
+  };
+  window.paintAdminOrdersList = function (resetPage) {
     const box = document.getElementById('adminOrdersList');
     if (!box) return;
+    if (resetPage) { adminOrdersPage = 1; adminExpandedOrder = null; }
     const q = (document.getElementById('adminOrderSearch')?.value || '').trim().toLowerCase();
     const status = document.getElementById('adminOrderStatus')?.value || '';
     const delivery = document.getElementById('adminOrderDelivery')?.value || '';
@@ -1311,24 +1364,52 @@
         && !(o.order_items || []).some((it) => (it.name_snapshot || '').toLowerCase().includes(q))) return false;
       return true;
     });
-    box.innerHTML = list.length ? list.map((o) => `
-      <article class="rounded-2xl border border-white/10 bg-[#0a0a0f] p-4 hover:border-violet-500/40 transition">
-        <div class="flex items-start justify-between gap-2">
-          <div><p class="text-lg font-extrabold text-white">${formatBRL(o.total_cents / 100)}</p>
-          <p class="text-[11px] text-gray-500">Pedido ${esc(o.id.slice(0, 8))} • ${new Date(o.created_at).toLocaleString('pt-BR')}</p></div>
-          <span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full border ${ADMIN_STATUS_BADGE[o.status] || ADMIN_STATUS_BADGE.expired}">${esc(ORDER_STATUS[o.status] || o.status)}</span>
-        </div>
-        <p class="mt-3 text-xs text-violet-300 truncate"><i class="fa-solid fa-user mr-1.5"></i><b>${esc(adminCustomerLabel(o.user_id))}</b>${adminCustomersCache[o.user_id]?.email && adminCustomersCache[o.user_id]?.name ? ` • ${esc(adminCustomersCache[o.user_id].email)}` : ''}${adminCustomersCache[o.user_id]?.phone ? ` • ${esc(adminCustomersCache[o.user_id].phone)}` : ''}</p>
-        <div class="mt-2 space-y-1.5">
-          ${(o.order_items || []).map((it) => `<p class="text-xs text-gray-300"><b class="text-white">${it.quantity}x</b> ${esc(it.name_snapshot)}<span class="block text-[11px] text-gray-500 mt-0.5">${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}${it.delivery_type === 'api' ? ` • ${esc(it.delivery_target || '')}${it.provider_order_id ? ` • provedor #${esc(it.provider_order_id)} (${esc(it.provider_status || '')}${it.provider_remains !== null && it.provider_remains !== undefined ? `, faltam ${esc(it.provider_remains)}` : ''})` : ''}` : ''}</span></p>`).join('')}
-        </div>
-        <button onclick="selectAdminConversation('${o.id}');document.getElementById('adminChatPane')?.scrollIntoView({behavior:'smooth',block:'center'})" class="mt-4 w-full py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold"><i class="fa-solid fa-comments mr-1.5"></i>Conversar com o cliente</button>
-        ${o.status === 'awaiting_payment' ? `<div class="flex gap-2 mt-2">
-          <button onclick="payOrderAgain('${o.id}', this)" class="flex-1 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold">Pagar agora / trocar forma</button>
-          <button onclick="cancelMyOrder('${o.id}', this)" class="py-2.5 px-3.5 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 text-rose-300 text-xs font-semibold">Cancelar</button>
+    const totalPages = Math.max(1, Math.ceil(list.length / ADMIN_ORDERS_PAGE_SIZE));
+    if (adminOrdersPage > totalPages) adminOrdersPage = totalPages;
+    const pageItems = list.slice((adminOrdersPage - 1) * ADMIN_ORDERS_PAGE_SIZE, adminOrdersPage * ADMIN_ORDERS_PAGE_SIZE);
+    box.innerHTML = pageItems.length ? pageItems.map((o) => {
+      const items = o.order_items || [];
+      const first = items[0];
+      const expanded = adminExpandedOrder === o.id;
+      return `
+      <article class="${expanded ? 'bg-violet-500/5' : ''}">
+        <button type="button" onclick="toggleAdminOrderDetails('${o.id}')" aria-expanded="${expanded}"
+          class="w-full text-left px-4 py-3 grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[110px_minmax(0,1fr)_170px_130px_24px] items-center gap-x-3 gap-y-1 hover:bg-white/5 transition">
+          <span class="order-2 sm:order-1 text-right sm:text-left text-sm font-extrabold text-white">${formatBRL(o.total_cents / 100)}</span>
+          <span class="order-1 sm:order-2 min-w-0">
+            <span class="block truncate text-sm font-semibold text-gray-100">${first ? `${first.quantity}x ${esc(first.name_snapshot)}` : 'Pedido'}${items.length > 1 ? ` <span class="text-gray-500">+${items.length - 1} item(ns)</span>` : ''}</span>
+            <span class="block truncate text-[11px] text-violet-300">${esc(adminCustomerLabel(o.user_id))} • ${esc(o.id.slice(0, 8))}</span>
+          </span>
+          <span class="hidden sm:block order-3 text-[11px] text-gray-500">${new Date(o.created_at).toLocaleString('pt-BR')}</span>
+          <span class="order-3 sm:order-4 justify-self-end sm:justify-self-start"><span class="text-[11px] font-bold px-2.5 py-1 rounded-full border ${ADMIN_STATUS_BADGE[o.status] || ADMIN_STATUS_BADGE.expired}">${esc(ORDER_STATUS[o.status] || o.status)}</span></span>
+          <i class="hidden sm:block order-5 fa-solid fa-chevron-${expanded ? 'up' : 'down'} text-gray-500 text-xs justify-self-end"></i>
+        </button>
+        ${expanded ? `
+        <div class="px-4 pb-4 pt-1 border-t border-white/5">
+          <p class="text-xs text-violet-300"><i class="fa-solid fa-user mr-1.5"></i><b>${esc(adminCustomerLabel(o.user_id))}</b>${adminCustomersCache[o.user_id]?.email && adminCustomersCache[o.user_id]?.name ? ` • ${esc(adminCustomersCache[o.user_id].email)}` : ''}${adminCustomersCache[o.user_id]?.phone ? ` • ${esc(adminCustomersCache[o.user_id].phone)}` : ''}</p>
+          <p class="text-[11px] text-gray-500 mt-1">Pedido ${esc(o.id.slice(0, 8))} • ${new Date(o.created_at).toLocaleString('pt-BR')}</p>
+          <div class="mt-2.5 space-y-1.5">
+            ${items.map((it) => `<p class="text-xs text-gray-300"><b class="text-white">${it.quantity}x</b> ${esc(it.name_snapshot)}<span class="block text-[11px] text-gray-500 mt-0.5">${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}${it.delivery_type === 'api' ? ` • ${esc(it.delivery_target || '')}${it.provider_order_id ? ` • provedor #${esc(it.provider_order_id)} (${esc(it.provider_status || '')}${it.provider_remains !== null && it.provider_remains !== undefined ? `, faltam ${esc(it.provider_remains)}` : ''})` : ''}` : ''}</span></p>`).join('')}
+          </div>
+          <div class="flex flex-wrap gap-2 mt-3.5">
+            <button onclick="setAdminOrdersSection('conversas');selectAdminConversation('${o.id}')" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold"><i class="fa-solid fa-comments mr-1.5"></i>Conversar com o cliente</button>
+            ${o.status === 'awaiting_payment' ? `
+            <button onclick="payOrderAgain('${o.id}', this)" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold">Pagar agora / trocar forma</button>
+            <button onclick="cancelMyOrder('${o.id}', this)" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 text-rose-300 text-xs font-semibold">Cancelar</button>` : ''}
+          </div>
         </div>` : ''}
-      </article>`).join('')
-      : '<p class="text-sm text-gray-500 rounded-2xl border border-white/10 bg-[#0a0a0f] p-5 md:col-span-2 2xl:col-span-3">Nenhum pedido neste filtro.</p>';
+      </article>`;
+    }).join('')
+      : '<p class="text-sm text-gray-500 p-5">Nenhum pedido neste filtro.</p>';
+    const pager = document.getElementById('adminOrdersPager');
+    if (pager) {
+      pager.innerHTML = list.length ? `
+        <p class="text-xs text-gray-500">Mostrando ${pageItems.length} de ${list.length} pedido(s) • página ${adminOrdersPage} de ${totalPages}</p>
+        <div class="flex gap-2">
+          <button onclick="adminOrdersPageGo(-1)" ${adminOrdersPage <= 1 ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-40 text-white text-xs font-semibold">Anterior</button>
+          <button onclick="adminOrdersPageGo(1)" ${adminOrdersPage >= totalPages ? 'disabled' : ''} class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-40 text-white text-xs font-semibold">Próxima</button>
+        </div>` : '';
+    }
   };
 
   window.renderAdminOrders = async function () {
