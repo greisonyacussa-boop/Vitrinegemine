@@ -1,6 +1,7 @@
 const { configured, send, db, authUser, readJson, logServerError } = require("./_lib");
 const { smmConfigured, createSmmClient } = require("./_smm");
 const { planImport, planReprice } = require("./_ggram-import");
+const { planImages } = require("./_ggram-images");
 
 // Importação completa dos serviços Ggram como produtos (custo + 200%).
 // Admin-only. preview mostra contagem/exemplos; apply cria; undo apaga os criados.
@@ -14,7 +15,7 @@ module.exports = async (req, res) => {
     const [profile] = await db(`profiles?id=eq.${user.id}&select=is_admin`);
     if (!profile || !profile.is_admin) return send(res, 403, { error: "admin_only" });
     const body = await readJson(req);
-    const mode = ["apply", "undo", "reprice_preview", "reprice_apply", "reprice_undo"].includes(body.mode) ? body.mode : "preview";
+    const mode = ["apply", "undo", "reprice_preview", "reprice_apply", "reprice_undo", "images_preview", "images_apply"].includes(body.mode) ? body.mode : "preview";
 
     if (mode === "undo") {
       const ids = (Array.isArray(body.createdIds) ? body.createdIds : []).slice(0, 2000);
@@ -41,6 +42,30 @@ module.exports = async (req, res) => {
         }
       }
       return send(res, 200, { ok: true, restored });
+    }
+
+    if (mode === "images_preview" || mode === "images_apply") {
+      stage = "load_imported_images";
+      const imported = await db("products?id=like.ggram_*&select=id,name,category,image&limit=2000");
+      const { changes, withImage } = planImages(imported);
+      const byImage = {};
+      for (const c of changes) byImage[c.image] = (byImage[c.image] || 0) + 1;
+      const examples = changes.slice(0, 8);
+      if (mode === "images_preview") {
+        return send(res, 200, { ok: true, mode, total: changes.length, withImage, byImage, examples });
+      }
+      stage = "update_images";
+      const groups = {};
+      for (const c of changes) (groups[c.image] ||= []).push(c.id);
+      let updated = 0;
+      for (const [image, ids] of Object.entries(groups)) {
+        for (let i = 0; i < ids.length; i += 100) {
+          const chunk = ids.slice(i, i + 100).map(encodeURIComponent).join(",");
+          await db(`products?id=in.(${chunk})`, { method: "PATCH", body: JSON.stringify({ image }), prefer: "return=minimal" });
+          updated += Math.min(100, ids.length - i);
+        }
+      }
+      return send(res, 200, { ok: true, mode, updated, withImage, examples });
     }
 
     stage = "provider_services";
