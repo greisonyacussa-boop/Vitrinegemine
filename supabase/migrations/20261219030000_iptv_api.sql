@@ -1,6 +1,8 @@
 -- Entrega automática IPTV via API do painel (wfast/wmanage).
 -- Rode DEPOIS das migrations anteriores, no Supabase vitrinegr.
 -- Seguro rodar de novo; não apaga nada.
+-- IMPORTANTE: cole o arquivo INTEIRO no SQL Editor (até a última linha);
+-- colagem cortada causa erro 42601 unterminated dollar-quoted string.
 --
 -- Produto delivery_type='iptv': admin configura plano/pacote do painel
 -- (iptv_plan_id) e/ou duração em dias + telas. Após pagamento aprovado o
@@ -61,7 +63,7 @@ grant select on public.public_catalog to anon, authenticated;
 -- Fulfilment: item 'iptv' fica provider_pending para o servidor criar o
 -- acesso no painel logo em seguida (trava idempotente), igual ao 'api'.
 create or replace function public.fulfill_paid_order(p_order_id uuid, p_payment_id text)
-returns text language plpgsql security definer set search_path = public as $$
+returns text language plpgsql security definer set search_path = public as $fulfill$
 declare
   v_order public.orders%rowtype;
   v_item public.order_items%rowtype;
@@ -120,6 +122,6 @@ begin
          updated_at = now()
    where id = p_order_id;
   return 'fulfilled';
-end $$;
+end $fulfill$;
 revoke all on function public.fulfill_paid_order(uuid, text) from public, anon, authenticated;
 grant execute on function public.fulfill_paid_order(uuid, text) to service_role;

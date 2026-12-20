@@ -171,5 +171,10 @@ test("fiação: checkout, webhook, sync, config, Admin e migration", () => {
   const migration = read("supabase/migrations/20261219030000_iptv_api.sql");
   assert.match(migration, /delivery_type in \('auto', 'manual', 'api', 'iptv'\)/);
   assert.match(migration, /grant all on public\.products, public\.order_items/);
+  // Delimitador nomeado e equilibrado: colagem cortada no SQL Editor
+  // causou 42601 unterminated dollar-quoted string ao vivo.
+  assert.equal((migration.match(/\$fulfill\$/g) || []).length, 2);
+  assert.doesNotMatch(migration, /\$\$/);
+  assert.match(migration, /end \$fulfill\$;\s*revoke all on function public\.fulfill_paid_order/);
   assert.match(read(".env.example"), /IPTV_API_KEY=/);
 });
