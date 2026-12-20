@@ -14,6 +14,7 @@ module.exports = (req, res) => {
     iptvProvidersConfigured: iptvProvidersConfigured(),
     supabaseUrl: SUPABASE_URL || null,
     supabaseAnonKey: SUPABASE_ANON_KEY || null,
-    supportWhatsapp: process.env.SUPPORT_WHATSAPP || "5521996946520",
+    // Sem contato externo: suporte é só pelo site (chat do pedido e
+    // área do cliente). Nenhum e-mail/WhatsApp sai na config pública.
   });
 };

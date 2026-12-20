@@ -28,7 +28,9 @@ test("vitrine sem checkout WhatsApp, sem senha/chave embutidas, com conta e supo
   assert.ok(!/SUPABASE_(URL|ANON_KEY) = 'https?:/.test(html));
   assert.ok(!html.includes("eyJ"));
   assert.ok(html.includes('id="checkoutOnlineBtn"'));
-  assert.ok(html.includes("Suporte no WhatsApp"));
+  assert.ok(html.includes("Suporte pelo site"));
+  assert.ok(!html.includes("mailto:"));
+  assert.ok(!html.includes("Suporte no WhatsApp"));
   assert.ok(html.includes("openAccount()"));
   assert.ok(html.includes('id="prodDeliveryType"'));
 });

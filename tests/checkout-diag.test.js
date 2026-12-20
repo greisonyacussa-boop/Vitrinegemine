@@ -38,5 +38,5 @@ test("frontend distingue banco, sessão e provedor sem expor detalhe interno", (
   assert.ok(loja.includes("Sua sessão expirou"));
   assert.ok(loja.includes("data.error === 'payment_provider_error'"));
   assert.ok(loja.includes("provedor de pagamento recusou"));
-  assert.ok(loja.includes("suporte no WhatsApp"));
+  assert.ok(loja.includes("chat do pedido"));
 });

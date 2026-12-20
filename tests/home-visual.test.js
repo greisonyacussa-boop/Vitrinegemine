@@ -25,7 +25,7 @@ test('banner principal com logo UltraView e selos de confianca na home', () => {
   assert.ok(fs.existsSync(path.join(root, 'assets/img/logo-ultraview.svg')));
   assert.ok(fs.existsSync(path.join(root, 'assets/img/logo-ultraview-icone.svg')));
   const seals = html.slice(html.indexOf('id="homeTrustSeals"'), html.indexOf('Categorias em destaque'));
-  for (const t of ['Pagamento protegido', 'Mercado Pago', 'Entrega na plataforma', 'Chat do pedido', '(21) 99694-6520']) {
+  for (const t of ['Pagamento protegido', 'Mercado Pago', 'Entrega na plataforma', 'Chat do pedido', 'Suporte na loja']) {
     assert.ok(seals.includes(t), `selo: ${t}`);
   }
   // banner/selos vivem na secao da home (escondida fora dela)
@@ -70,12 +70,13 @@ test('categorias com icone nas abas e na secao Categorias', () => {
   assert.ok(loja.includes('categoryIconClass(c)'), 'secao Categorias com icone');
 });
 
-test('rodape completo com WhatsApp de suporte e links reais', () => {
+test('rodape completo com suporte pelo site e links reais', () => {
   const footer = html.slice(html.indexOf('<footer'));
-  for (const t of ['Suporte no WhatsApp (21) 99694-6520', 'openSupportWhatsApp()', 'Comprar', 'Ajuda',
+  for (const t of ['Suporte pelo site', 'openAccount()', 'Comprar', 'Ajuda',
     'Pagamento e entrega', 'Minha conta e meus pedidos', 'Compra protegida na UltraView', 'footerYear']) {
     assert.ok(footer.includes(t), `rodape: ${t}`);
   }
   assert.ok(footer.includes("selectCategory('IPTV')"), 'link de categoria funciona');
-  assert.ok(footer.includes('WhatsApp é só suporte'), 'WhatsApp nao vira checkout');
+  assert.ok(footer.includes('O suporte é só aqui na loja'), 'suporte so pelo site');
+  assert.ok(!footer.includes('wa.me/') && !footer.includes('mailto:'), 'sem contato externo');
 });
