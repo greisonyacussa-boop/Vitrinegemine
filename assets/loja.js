@@ -205,7 +205,51 @@
     if (prod.deliveryType === 'iptv') return 'Acesso IPTV criado automaticamente após o pagamento, com usuário, senha e vencimento no seu pedido.';
     return 'Entrega manual pela UltraView aqui na plataforma, após a confirmação do pagamento.';
   }
+  // Relacionados: mesma categoria (ou mesma rede/servidor), ativos,
+  // com estoque primeiro. Nunca o próprio produto.
+  function relatedProducts(prod, max = 8) {
+    if (!prod || !Array.isArray(products)) return [];
+    const sameGroup = (p) => {
+      if (p.id === prod.id || !p.active) return false;
+      if ((p.category || '') === (prod.category || '')) return true;
+      try {
+        if (typeof socialNetworkOf === 'function' && socialNetworkOf(prod)
+            && socialNetworkOf(p) === socialNetworkOf(prod)) return true;
+        if (typeof iptvProviderOf === 'function' && iptvProviderOf(prod)
+            && iptvProviderOf(p) === iptvProviderOf(prod)) return true;
+      } catch (e) {}
+      return false;
+    };
+    return products.filter(sameGroup)
+      .sort((a, b) => {
+        const outA = typeof effectiveStock === 'function' && effectiveStock(a) <= 0 ? 1 : 0;
+        const outB = typeof effectiveStock === 'function' && effectiveStock(b) <= 0 ? 1 : 0;
+        return outA - outB || Number(a.price) - Number(b.price);
+      })
+      .slice(0, max);
+  }
+  window.relatedProducts = relatedProducts;
+  function relatedHtml(prod) {
+    const items = relatedProducts(prod);
+    if (!items.length) return '';
+    return `<section class="mt-10 pb-24 sm:pb-0" aria-label="Produtos relacionados">
+      <h5 class="text-lg font-extrabold text-white mb-3">Você também pode gostar</h5>
+      <div class="flex gap-4 overflow-x-auto pb-2">${items.map(sectionCard).join('')}</div>
+    </section>`;
+  }
+  // Coração do detalhe acompanha o toggle sem fechar o modal.
+  let detailProductId = null;
+  window.refreshProductDetailFavorite = function (productId) {
+    if (detailProductId !== productId) return;
+    const btn = document.getElementById('detailFavoriteBtn');
+    if (!btn || typeof isFavorite !== 'function') return;
+    const fav = isFavorite(productId);
+    btn.setAttribute('aria-pressed', String(fav));
+    btn.innerHTML = `<i class="fa-${fav ? 'solid' : 'regular'} fa-heart mr-2"></i>${fav ? 'Salvo nos favoritos' : 'Salvar nos favoritos'}`;
+  };
+
   function renderProductDetail(prod) {
+    detailProductId = prod.id;
     ensureProductModal();
     const modal = document.getElementById('productDetailModal');
     const body = document.getElementById('productDetailBody');
@@ -231,9 +275,11 @@
         <button onclick="addToCart('${prod.id}'); closeProductDetail(); toggleCart(true);" ${out ? 'disabled' : ''}
           class="hidden sm:block mt-7 w-full py-4 rounded-2xl text-base font-bold ${out ? 'bg-white/5 text-gray-500' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
           ${out ? 'Esgotado no momento' : '<i class="fa-solid fa-cart-shopping"></i> Comprar agora'}</button>
+        <button id="detailFavoriteBtn" type="button" onclick="toggleFavorite('${prod.id}')" aria-pressed="${typeof isFavorite === 'function' && isFavorite(prod.id)}" class="mt-3 w-full py-3.5 rounded-2xl bg-white/5 border border-rose-400/30 text-rose-200 text-sm font-semibold"><i class="fa-${typeof isFavorite === 'function' && isFavorite(prod.id) ? 'solid' : 'regular'} fa-heart mr-2"></i>${typeof isFavorite === 'function' && isFavorite(prod.id) ? 'Salvo nos favoritos' : 'Salvar nos favoritos'}</button>
         <button onclick="closeProductDetail()" class="mt-3 w-full py-3.5 rounded-2xl bg-white/5 border border-white/10 text-white text-sm font-semibold">Voltar às compras</button>
       </div>
     </div>
+    ${relatedHtml(prod)}
     <div class="sm:hidden fixed bottom-0 left-0 right-0 z-[76] bg-[#11111b]/95 backdrop-blur border-t border-white/10 p-4 flex items-center gap-3">
       <span class="text-xl font-extrabold text-white">${formatBRL(prod.price)}</span>
       <button onclick="addToCart('${prod.id}'); closeProductDetail(); toggleCart(true);" ${out ? 'disabled' : ''}
@@ -274,7 +320,8 @@
           ${out ? 'Esgotado no momento' : '<i class="fa-solid fa-cart-shopping"></i> Comprar agora'}</button>
         <button onclick="closeProductDetail()" class="mt-3 w-full py-3.5 rounded-2xl bg-white/5 border border-white/10 text-white text-sm font-semibold">Voltar às compras</button>
       </div>
-    </div>`;
+    </div>
+    ${relatedHtml(prod)}`;
   };
 
   // ---------- Modal de conta / Meus pedidos ----------
@@ -424,6 +471,7 @@
           <div id="accountResumo" class="hidden"></div>
           <div id="accountNotificacoes" class="hidden"></div>
           <div id="accountConversas" class="hidden"></div>
+          ${abandonedCartHtml()}
           <div id="accountCompras">
             <div class="flex items-center justify-between mb-3">
               <h4 class="text-2xl font-extrabold text-white">Minhas compras</h4>
@@ -717,12 +765,34 @@
     window.setAccountSection('compras');
     paintMyOrders();
   };
+  // Carrinho abandonado: itens esperando no aparelho aparecem na área
+  // do cliente com atalho para finalizar (sem e-mail/WhatsApp, só site).
+  function abandonedCartHtml() {
+    const items = (typeof cart !== 'undefined' ? cart : [])
+      .map((i) => ({ item: i, prod: products.find((p) => p.id === i.productId && p.active) }))
+      .filter((x) => x.prod);
+    if (!items.length) return '';
+    const totalQty = items.reduce((sum, x) => sum + x.item.qty, 0);
+    const total = items.reduce((sum, x) => sum + Number(x.prod.price) * x.item.qty, 0);
+    const names = items.slice(0, 3).map((x) => esc(x.prod.name)).join(', ')
+      + (items.length > 3 ? ` e mais ${items.length - 3}` : '');
+    return `<div class="mb-5 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4" role="status">
+      <p class="text-sm font-bold text-amber-200"><i class="fa-solid fa-cart-shopping mr-1.5"></i>Você deixou ${totalQty} item(ns) no carrinho</p>
+      <p class="text-xs text-gray-300 mt-1">${names} — total de <b class="text-white">${formatBRL(total)}</b>. Finalize antes que acabe o estoque.</p>
+      <div class="flex flex-wrap gap-2 mt-3">
+        <button type="button" onclick="closeAccount(); toggleCart(true);" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Finalizar compra</button>
+        <button type="button" onclick="clearCart(); openAccount();" class="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-gray-200 text-xs font-semibold">Esvaziar carrinho</button>
+      </div>
+    </div>`;
+  }
+  window.abandonedCartHtml = abandonedCartHtml;
+
   function paintResumo() {
     const el = document.getElementById('accountResumo'); if (!el) return;
     const delivered = myOrdersCache.filter((o)=>o.status==='delivered').length;
     const pending = myOrdersCache.filter((o)=>o.status==='awaiting_payment').length;
     const cards = [['Compras',myOrdersCache.length,'todos'],['Entregues',delivered,'delivered'],['Aguardando pagamento',pending,'awaiting_payment']];
-    el.innerHTML = `<h4 class="text-2xl font-extrabold text-white mb-5">Resumo</h4><div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    el.innerHTML = `${abandonedCartHtml()}<h4 class="text-2xl font-extrabold text-white mb-5">Resumo</h4><div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       ${cards.map(([l,v,s])=>`<button type="button" onclick="openPurchases('${s}')" aria-label="Ver ${l.toLowerCase()} em Compras" class="text-left cursor-pointer bg-[#0a0a0f] border border-white/10 hover:border-violet-500/50 hover:bg-violet-500/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 rounded-2xl p-6 transition"><p class="text-4xl font-extrabold text-white">${v}</p><p class="text-sm text-gray-400 mt-1">${l}</p></button>`).join('')}</div>
       <p class="text-base text-gray-400 mt-6">Suas entregas e conversas ficam aqui na plataforma, em Compras e Conversas. Toque num cartão para ver os pedidos.</p>`;
   }
@@ -917,8 +987,9 @@
     const out = typeof effectiveStock === 'function' && effectiveStock(p) <= 0;
     const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-32 object-cover" onerror="this.style.display='none'" />`
       : `<div class="w-full h-32 bg-gradient-to-br from-violet-600/30 to-cyan-600/20 flex items-center justify-center text-violet-300 text-3xl"><i class="fa-solid fa-bolt"></i></div>`;
-    return `<article class="min-w-[220px] max-w-[220px] bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden hover:border-violet-500/40 transition">
-      <div class="cursor-pointer" onclick="openProductDetailById('${p.id}')" title="Ver produto" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductDetailById('${p.id}')}">${img}</div><div class="p-3.5">
+    return `<article class="relative min-w-[220px] max-w-[220px] bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden hover:border-violet-500/40 transition">
+      <div class="cursor-pointer" onclick="openProductDetailById('${p.id}')" title="Ver produto" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductDetailById('${p.id}')}">${img}</div>
+      <div class="absolute top-2 right-2">${typeof favoriteButtonHtml === 'function' ? favoriteButtonHtml(p) : ''}</div><div class="p-3.5">
       <p class="text-[10px] text-cyan-300 font-semibold">${esc(p.category || '')}</p>
       <h3 class="text-sm font-bold text-white leading-snug line-clamp-2 min-h-[2.5rem] cursor-pointer hover:text-violet-300" onclick="openProductDetailById('${p.id}')" title="Ver produto">${esc(p.name)}</h3>
       <p class="text-[11px] text-gray-500 mt-1">UltraView • entrega na plataforma</p>
@@ -951,6 +1022,92 @@
       .from('profiles').select('is_admin').eq('id', user.id).maybeSingle();
     if (error) console.error('[loja] falha ao verificar perfil admin:', error.code || '', error.message || error);
     isAdminAuthenticated = Boolean(data?.is_admin);
+  };
+
+  // ---------- Cupom no carrinho (validado no servidor) ----------
+  function couponMsg(text, ok) {
+    const el = document.getElementById('couponMsg');
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = text ? `text-xs ${ok ? 'text-emerald-300' : 'text-rose-300'}` : 'hidden text-xs';
+  }
+  function saveAppliedCoupon(value) {
+    appliedCoupon = value;
+    try {
+      if (value) localStorage.setItem('ultraview_coupon_v1', JSON.stringify(value));
+      else localStorage.removeItem('ultraview_coupon_v1');
+    } catch (e) {}
+  }
+  async function validateCouponCode(code) {
+    const res = await fetch('/api/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'validate_coupon',
+        couponCode: code,
+        items: cart.map((i) => ({ id: i.productId, quantity: i.qty })),
+      }),
+    });
+    return { ok: res.ok, data: await res.json().catch(() => ({})) };
+  }
+  window.applyCoupon = async function () {
+    const input = document.getElementById('couponInput');
+    const code = String(input?.value || '').trim().toUpperCase();
+    if (!code) { couponMsg('Digite o código do cupom.', false); return; }
+    if (!cart.length) { couponMsg('Adicione um produto ao carrinho primeiro.', false); return; }
+    const btn = document.getElementById('couponApplyBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Validando…'; }
+    try {
+      const { ok, data } = await validateCouponCode(code);
+      if (!ok || !data.ok) {
+        saveAppliedCoupon(null);
+        couponMsg(data.message || 'Cupom inválido para este carrinho.', false);
+        renderCart();
+        return;
+      }
+      saveAppliedCoupon({
+        code: data.code, discountCents: data.discountCents,
+        subtotalCents: data.subtotalCents, totalCents: data.totalCents,
+      });
+      couponMsg(`Cupom ${data.code} aplicado: − ${formatBRL(data.discountCents / 100)} 🎉`, true);
+      renderCart();
+    } catch (e) {
+      couponMsg('Erro de conexão ao validar o cupom. Tente de novo.', false);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Aplicar'; }
+    }
+  };
+  window.removeCoupon = function () {
+    saveAppliedCoupon(null);
+    const input = document.getElementById('couponInput');
+    if (input) input.value = '';
+    couponMsg('Cupom removido.', true);
+    renderCart();
+  };
+  // Carrinho mudou com cupom aplicado: revalida (debounce) para o total
+  // exibido continuar batendo com o que o servidor vai cobrar.
+  let couponRevalidateTimer = null;
+  window.scheduleCouponRevalidate = function () {
+    if (!appliedCoupon) return;
+    clearTimeout(couponRevalidateTimer);
+    couponRevalidateTimer = setTimeout(async () => {
+      if (!appliedCoupon) return;
+      if (!cart.length) { saveAppliedCoupon(null); renderCart(); return; }
+      try {
+        const { ok, data } = await validateCouponCode(appliedCoupon.code);
+        if (!ok || !data.ok) {
+          saveAppliedCoupon(null);
+          couponMsg(data.message || 'O cupom não vale mais para este carrinho e foi removido.', false);
+        } else {
+          saveAppliedCoupon({
+            code: data.code, discountCents: data.discountCents,
+            subtotalCents: data.subtotalCents, totalCents: data.totalCents,
+          });
+          couponMsg(`Cupom ${data.code} aplicado: − ${formatBRL(data.discountCents / 100)} 🎉`, true);
+        }
+      } catch (e) { /* mantém exibição; checkout recalcula no servidor */ }
+      renderCart();
+    }, 500);
   };
 
   // ---------- Checkout online ----------
@@ -989,11 +1146,14 @@
         },
         body: JSON.stringify({
           items: cart.map((i) => ({ id: i.productId, quantity: i.qty, target: i.target || null })),
+          couponCode: appliedCoupon ? appliedCoupon.code : null,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.checkoutUrl) {
-        const msg = data.error === 'out_of_stock'
+        const msg = String(data.error || '').startsWith('coupon_')
+          ? (data.message || 'Cupom inválido para este carrinho. Confira e tente de novo.')
+          : data.error === 'out_of_stock'
           ? `Sem estoque para: ${data.product || 'um item do carrinho'}`
           : data.error === 'delivery_message_missing'
             ? `Produto automático indisponível no momento: ${data.product || ''}`
@@ -1012,10 +1172,16 @@
             : data.error === 'store_not_configured'
               ? 'Pagamento online em configuração. O suporte é pelo chat do pedido.'
               : 'Não foi possível gerar o pagamento. Tente de novo; se continuar, fale pelo chat do pedido na sua conta.';
+        if (String(data.error || '').startsWith('coupon_')) {
+          saveAppliedCoupon(null);
+          couponMsg(msg, false);
+          renderCart();
+        }
         showToast(msg, 'error');
         return;
       }
       cart = [];
+      saveAppliedCoupon(null);
       saveCart();
       updateCartBadge();
       window.location.href = data.checkoutUrl;
@@ -1054,7 +1220,7 @@
       </section>
 
       <nav id="adminOrdersSubnav" aria-label="Seções de pedidos e entregas" class="sticky top-[68px] z-30 flex gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[#10101c]/95 backdrop-blur p-2 shadow-lg shadow-black/40">
-        ${[['visao','Visão geral','fa-chart-simple'],['conversas','Conversas','fa-comments'],['pedidos','Pedidos','fa-receipt'],['entregas','Entregas','fa-box-open'],['automacoes','Automações','fa-bolt'],['comunicado','Comunicado','fa-bullhorn']].map(([key,label,icon])=>`
+        ${[['visao','Visão geral','fa-chart-simple'],['conversas','Conversas','fa-comments'],['pedidos','Pedidos','fa-receipt'],['entregas','Entregas','fa-box-open'],['automacoes','Automações','fa-bolt'],['cupons','Cupons','fa-ticket'],['comunicado','Comunicado','fa-bullhorn']].map(([key,label,icon])=>`
         <button type="button" data-admin-subtab="${key}" aria-pressed="${key==='visao'}" onclick="setAdminOrdersSection('${key}')" class="admin-subtab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition ${key==='visao' ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/25' : 'bg-white/5 text-gray-300 hover:bg-white/10'}"><i class="fa-solid ${icon} mr-1.5"></i>${label}${key==='conversas' ? ' <span id="adminSubtabUnreadBadge" class="hidden ml-1 text-[10px] font-bold bg-rose-500 text-white rounded-full px-1.5 py-0.5"></span>' : ''}${key==='entregas' ? ' <span id="adminSubtabPendingBadge" class="hidden ml-1 text-[10px] font-bold bg-amber-500 text-black rounded-full px-1.5 py-0.5"></span>' : ''}</button>`).join('')}
       </nav>
 
@@ -1103,6 +1269,42 @@
               <textarea id="broadcastBody" rows="5" maxlength="2000" placeholder="Mensagem que o cliente recebe na aba Notificações" class="mt-1.5 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-violet-500"></textarea></label>
             <button onclick="adminSendBroadcast(this)" class="w-full px-4 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold transition"><i class="fa-solid fa-paper-plane mr-2"></i>Enviar comunicado</button>
           </div>
+        </section>
+      </div>
+
+
+      <div data-admin-subpanel="cupons" class="hidden">
+        <section aria-label="Cupons de desconto" class="rounded-3xl border border-white/10 bg-[#10101c] p-5 max-w-3xl">
+          <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-ticket text-emerald-300 mr-2"></i>Cupons de desconto</h3>
+          <p class="text-xs text-gray-500 mt-1 mb-4">O cliente digita o código no carrinho. O desconto é calculado no servidor e o total nunca fica abaixo de R$ 1,00. Cada uso conta ao gerar o pedido; se o cliente cancelar antes de pagar, o uso volta.</p>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <label class="block text-xs font-semibold text-gray-300">Código *
+              <input id="couponCode" maxlength="32" placeholder="Ex.: NATAL10" autocapitalize="characters" class="mt-1.5 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-white uppercase focus:outline-none focus:border-emerald-500" /></label>
+            <label class="block text-xs font-semibold text-gray-300">Tipo de desconto *
+              <select id="couponType" class="mt-1.5 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-emerald-500">
+                <option value="percent">Percentual (%)</option>
+                <option value="fixed">Valor fixo (R$)</option>
+              </select></label>
+            <label class="block text-xs font-semibold text-gray-300">Desconto * <span class="text-gray-500 font-normal">(ex.: 10 = 10% ou R$ 10)</span>
+              <input id="couponValue" type="number" min="0" step="0.01" placeholder="10" class="mt-1.5 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" /></label>
+            <label class="block text-xs font-semibold text-gray-300">Compra mínima (R$, opcional)
+              <input id="couponMin" type="number" min="0" step="0.01" placeholder="Ex.: 50" class="mt-1.5 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" /></label>
+            <label class="block text-xs font-semibold text-gray-300">Teto do desconto (R$, opcional)
+              <input id="couponCap" type="number" min="0" step="0.01" placeholder="Ex.: 30" class="mt-1.5 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" /></label>
+            <label class="block text-xs font-semibold text-gray-300">Limite de usos (opcional)
+              <input id="couponMaxUses" type="number" min="1" step="1" placeholder="Ex.: 100" class="mt-1.5 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" /></label>
+            <label class="block text-xs font-semibold text-gray-300">Vale a partir de (opcional)
+              <input id="couponStarts" type="datetime-local" class="mt-1.5 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" /></label>
+            <label class="block text-xs font-semibold text-gray-300">Vale até (opcional)
+              <input id="couponEnds" type="datetime-local" class="mt-1.5 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-3 text-sm text-white focus:outline-none focus:border-emerald-500" /></label>
+          </div>
+          <button onclick="adminSaveCoupon(this)" class="mt-4 w-full px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition"><i class="fa-solid fa-ticket mr-2"></i>Salvar cupom</button>
+          <p id="adminCouponMsg" class="hidden text-xs mt-3"></p>
+          <div class="flex items-center justify-between mt-6 mb-3">
+            <h4 class="text-sm font-extrabold text-white">Cupons criados</h4>
+            <button onclick="loadAdminCoupons()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Atualizar</button>
+          </div>
+          <div id="adminCouponsList" class="space-y-2 text-sm text-gray-400">Toque em Atualizar para listar.</div>
         </section>
       </div>
 
@@ -1212,6 +1414,7 @@
       btn.classList.toggle('text-gray-300', !active);
     });
     document.getElementById('adminOrdersSubnav')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (section === 'cupons' && typeof loadAdminCoupons === 'function') loadAdminCoupons();
   };
 
   window.adminStatGo = function (go) {
@@ -1268,6 +1471,99 @@
     box.innerHTML = alerts.join('');
   }
 
+
+  // ---- Admin: cupons ----
+  async function adminCouponsFetch(payload) {
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const token = sessionData?.session?.access_token || '';
+    const res = await fetch('/api/admin?action=coupons', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+    return { ok: res.ok, status: res.status, data: await res.json().catch(() => ({})) };
+  }
+  function adminCouponMsg(text, ok) {
+    const el = document.getElementById('adminCouponMsg');
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = text ? `text-xs mt-3 ${ok ? 'text-emerald-300' : 'text-rose-300'}` : 'hidden text-xs mt-3';
+  }
+  function couponSummary(c) {
+    const discount = c.discount_type === 'percent'
+      ? `${Number(c.discount_value)}% OFF`
+      : `${formatBRL(Number(c.discount_value) / 100)} OFF`;
+    const parts = [discount];
+    if (c.min_subtotal_cents) parts.push(`mín. ${formatBRL(c.min_subtotal_cents / 100)}`);
+    if (c.max_discount_cents) parts.push(`teto ${formatBRL(c.max_discount_cents / 100)}`);
+    parts.push(c.max_uses ? `usos ${c.used_count || 0}/${c.max_uses}` : `usos ${c.used_count || 0}`);
+    if (c.ends_at) parts.push(`até ${new Date(c.ends_at).toLocaleString('pt-BR')}`);
+    return parts.join(' • ');
+  }
+  window.loadAdminCoupons = async function () {
+    const box = document.getElementById('adminCouponsList');
+    if (!box) return;
+    box.textContent = 'Carregando cupons…';
+    try {
+      const { ok, data } = await adminCouponsFetch({ action: 'list' });
+      if (!ok) {
+        box.innerHTML = `<span class="text-rose-300">${esc(data.message || 'Não foi possível listar os cupons. Rode a migration de cupons no Supabase vitrinegr.')}</span>`;
+        return;
+      }
+      const coupons = data.coupons || [];
+      box.innerHTML = coupons.length ? coupons.map((c) => `
+        <div class="rounded-xl bg-black/25 border border-white/10 p-3 flex flex-wrap items-center gap-2 justify-between">
+          <span><b class="text-white">${esc(c.code)}</b> ${c.active ? '<span class="text-emerald-300 text-xs font-bold">ativo</span>' : '<span class="text-gray-500 text-xs font-bold">pausado</span>'}<br/><span class="text-xs text-gray-400">${esc(couponSummary(c))}</span></span>
+          <span class="flex gap-2">
+            <button onclick="adminToggleCoupon('${esc(c.code)}', ${c.active ? 'false' : 'true'})" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">${c.active ? 'Pausar' : 'Ativar'}</button>
+            <button onclick="adminDeleteCoupon('${esc(c.code)}')" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-xs font-bold">Excluir</button>
+          </span>
+        </div>`).join('')
+        : 'Nenhum cupom criado ainda. Crie o primeiro acima, ex.: NATAL10 com 10%.';
+    } catch (e) {
+      box.innerHTML = '<span class="text-rose-300">Erro de conexão ao listar cupons.</span>';
+    }
+  };
+  window.adminSaveCoupon = async function (btn) {
+    const value = (id) => document.getElementById(id)?.value.trim() || '';
+    const type = value('couponType') || 'percent';
+    const rawValue = Number(value('couponValue').replace(',', '.'));
+    const toCents = (v) => (v === '' ? null : Math.round(Number(v.replace(',', '.')) * 100));
+    const coupon = {
+      code: value('couponCode').toUpperCase(),
+      discountType: type,
+      discountValue: type === 'fixed' ? Math.round(rawValue * 100) : rawValue,
+      minSubtotalCents: toCents(value('couponMin')),
+      maxDiscountCents: toCents(value('couponCap')),
+      maxUses: value('couponMaxUses') === '' ? null : Number(value('couponMaxUses')),
+      startsAt: value('couponStarts') ? new Date(value('couponStarts')).toISOString() : null,
+      endsAt: value('couponEnds') ? new Date(value('couponEnds')).toISOString() : null,
+      active: true,
+    };
+    btn.disabled = true;
+    try {
+      const { ok, data } = await adminCouponsFetch({ action: 'save', coupon });
+      if (!ok) {
+        adminCouponMsg(data.message || 'Não foi possível salvar. Confira os campos e a migration de cupons no vitrinegr.', false);
+        return;
+      }
+      adminCouponMsg(`Cupom ${coupon.code} salvo ✅ Divulgue o código para os clientes digitarem no carrinho.`, true);
+      loadAdminCoupons();
+    } catch (e) {
+      adminCouponMsg('Erro de conexão ao salvar o cupom.', false);
+    } finally { btn.disabled = false; }
+  };
+  window.adminToggleCoupon = async function (code, active) {
+    const { ok, data } = await adminCouponsFetch({ action: 'toggle', code, active });
+    adminCouponMsg(ok ? `Cupom ${code} ${active ? 'ativado' : 'pausado'}.` : (data.message || 'Não foi possível alterar o cupom.'), ok);
+    if (ok) loadAdminCoupons();
+  };
+  window.adminDeleteCoupon = async function (code) {
+    if (!confirm(`Excluir o cupom ${code}? Quem tiver o código não consegue mais usar.`)) return;
+    const { ok, data } = await adminCouponsFetch({ action: 'delete', code });
+    adminCouponMsg(ok ? `Cupom ${code} excluído.` : (data.message || 'Não foi possível excluir o cupom.'), ok);
+    if (ok) loadAdminCoupons();
+  };
 
   window.adminSendBroadcast = async function (btn) {
     const target = document.getElementById('broadcastTarget')?.value || '';
