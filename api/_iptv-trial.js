@@ -6,7 +6,8 @@ async function handleIptvTrial(req, res, user, body, deps = {}) {
   const dbImpl = deps.dbImpl || db;
   const providerId = String(body.provider || "wmanage").toLowerCase();
   if (!["wmanage", "granorbit"].includes(providerId)) return send(res, 400, { error: "invalid_provider" });
-  if (providerId === "granorbit" && !(deps.env || process.env).GRANORBIT_TRIAL_PATH) {
+  // Granorbit não tem rota de teste nas rotas principais: link do painel.
+  if (providerId === "granorbit") {
     return send(res, 200, { ok: true, mode: "link", url: GRANORBIT_TRIAL_URL });
   }
   let existing;

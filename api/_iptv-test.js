@@ -22,11 +22,12 @@ module.exports = async (req, res) => {
       return send(res, 502, {
         error: "iptv_test_failed",
         kind: result.kind || null,
+        stage: result.stage || null,
         status: result.status || null,
         message: String(result.error || "").slice(0, 300),
       });
     }
-    return send(res, 200, { ok: true, provider: provider.id, providerName: provider.name, plans: result.plans, totalCustomers: result.totalCustomers ?? null });
+    return send(res, 200, { ok: true, provider: provider.id, providerName: provider.name, plans: result.plans, totalCustomers: result.totalCustomers ?? null, note: result.note || null });
   } catch (err) {
     logServerError("iptv", "test_connection", err);
     return send(res, 500, { error: "iptv_test_failed" });

@@ -136,10 +136,10 @@ function pick(obj, keys) {
 
 // Extrai acesso de formatos variados de resposta do painel.
 function parseAccess(data) {
-  const root = (data && (data.data || data.client || data.user || data.access)) || data || {};
+  const root = (data && (data.cliente || data.data?.cliente || data.data || data.client || data.user || data.access)) || data || {};
   const username = pick(root, ["username", "user", "login", "usuario"]);
   const password = pick(root, ["password", "pass", "senha"]);
-  const expires = pick(root, ["expDate", "exp_date", "expires_at", "expire_at", "expiration", "vencimento", "valid_until"]);
+  const expires = pick(root, ["expDate", "exp_date", "expires_at", "expire_at", "expiration", "vencimento", "valid_until", "expira_em", "data_vencimento", "expires"]);
   const id = pick(root, ["id", "client_id", "user_id"]);
   const url = pick(root, ["url", "server", "dns", "host", "playlist_url", "m3u_url"]);
   if (!username && !password) return null;
@@ -300,43 +300,124 @@ function createWmanageClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths, auth
 
 // Registro de adaptadores: novo servidor = nova entrada aqui com
 // listPlans/createClient/renewClient; checkout e entrega não mudam.
-// Adaptador Granorbit (painel.granorbit.com): Bearer token, base exclusiva
-// do painel. A documentação fica atrás do login da revenda, então as rotas
-// são configuráveis por variável (GRANORBIT_CLIENTS_PATH etc.) e os padrões
-// abaixo seguem o padrão REST /api/clientes — CONFIRMAR em "Rotas
-// principais"/documentação do painel antes de vender. Teste de conexão
-// mostra o HTTP real para validar sem criar cliente.
+// Adaptador Granorbit (painel.granorbit.com), rotas confirmadas no print
+// de "Rotas principais" do painel: GET /api/me, GET /api/planos,
+// GET /api/servidores, POST /api/clientes {plan_id, username?, password?,
+// nome?, whatsapp?, email?, max_conexoes?, observacoes?},
+// POST /api/clientes/:id/renovar {plan_id?}. Respostas {ok:true,...} ou
+// {ok:false, erro}. Não há rota de teste listada: o teste grátis Granorbit
+// continua pelo link do painel. Token só em IPTV_GRANORBIT_API_KEY.
+function granorbitPlanDays(plan) {
+  if (!plan || typeof plan !== "object") return null;
+  const direct = Number(pick(plan, ["duration_days", "dias", "duracao_dias", "days", "duration"]));
+  if (Number.isFinite(direct) && direct > 0) return Math.round(direct);
+  const months = Number(pick(plan, ["meses", "months", "duracao_meses"]));
+  if (Number.isFinite(months) && months > 0) return Math.round(months * 30);
+  const name = String(pick(plan, ["nome", "name", "title"]) || "").toLowerCase();
+  const d = name.match(/(\d+)\s*dias?/); if (d) return Number(d[1]);
+  const m = name.match(/(\d+)\s*(?:mes|mês|meses)/); if (m) return Number(m[1]) * 30;
+  if (/anual|12\s*meses|1\s*ano/.test(name)) return 365;
+  if (/semestral|6\s*meses/.test(name)) return 180;
+  if (/trimestral|3\s*meses/.test(name)) return 90;
+  if (/bimestral|2\s*meses/.test(name)) return 60;
+  if (/mensal|1\s*(?:mes|mês)/.test(name)) return 30;
+  return null;
+}
+function normalizeGranorbitPlans(data) {
+  const list = Array.isArray(data) ? data
+    : Array.isArray(data && data.planos) ? data.planos
+    : Array.isArray(data && data.data) ? data.data
+    : Array.isArray(data && data.data && data.data.planos) ? data.data.planos
+    : Array.isArray(data && data.items) ? data.items : [];
+  return list.slice(0, 100).map((pl) => ({
+    id: String(pick(pl, ["id", "plan_id", "plano_id"]) ?? ""),
+    name: String(pick(pl, ["nome", "name", "title"]) ?? ""),
+    durationDays: granorbitPlanDays(pl),
+    price: pick(pl, ["preco", "price", "valor", "creditos", "custo"]),
+  })).filter((pl) => pl.id);
+}
+// Casa o plano do painel pela duração do produto; sem casamento exato,
+// erro claro (nunca chuta plano de outra duração/custo).
+function pickGranorbitPlan(plans, durationDays, planId) {
+  const list = Array.isArray(plans) ? plans : [];
+  if (planId) {
+    const byId = list.find((pl) => String(pl.id) === String(planId));
+    return byId || { id: String(planId) };
+  }
+  const days = Number(durationDays);
+  const exact = list.filter((pl) => Number(pl.durationDays) === days);
+  if (exact.length) return exact[0];
+  return null;
+}
 function createGranorbitClient(opts = {}) {
-  const env = opts.env || process.env;
   const key = opts.apiKey || "";
   const base = (opts.apiUrl || "https://painel.granorbit.com").replace(/\/$/, "");
   const doFetch = opts.fetchImpl || fetch;
-  const paths = {
-    plans: (opts.paths && opts.paths.plans) || env.GRANORBIT_PLANS_PATH || "/api/clientes?limite=1",
-    clients: (opts.paths && opts.paths.clients) || env.GRANORBIT_CLIENTS_PATH || "/api/clientes",
-    renew: (opts.paths && opts.paths.renew) || env.GRANORBIT_RENEW_PATH || "/api/clientes/{id}/renovar",
-  };
-  async function call(method, path, body) {
-    if (!key) return { ok: false, kind: "not_configured", error: "Token Granorbit não configurado na Vercel" };
+  const timeout = opts.timeoutMs || PROVIDER_TIMEOUT_MS;
+  async function call(stage, method, path, body) {
+    if (!key) return { ok: false, kind: "not_configured", stage, error: "Token Granorbit não configurado na Vercel (IPTV_GRANORBIT_API_KEY)" };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
     let res;
     try {
-      res = await doFetch(`${base}${path}`, { method, headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${key}` }, body: body ? JSON.stringify(body) : undefined });
-    } catch { return { ok: false, kind: "uncertain", error: "Falha de rede no Granorbit; conferir manualmente antes de reenviar" }; }
+      res = await doFetch(`${base}${path}`, { method, headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${key}` }, body: body ? JSON.stringify(body) : undefined, signal: controller.signal });
+    } catch (err) {
+      return { ok: false, kind: "uncertain", stage, error: err && err.name === "AbortError" ? "Timeout no Granorbit; conferir manualmente antes de reenviar" : "Falha de rede no Granorbit; conferir manualmente antes de reenviar" };
+    } finally { clearTimeout(timer); }
     let data = null; try { data = await res.json(); } catch { data = null; }
-    if (!res.ok) return { ok: false, kind: res.status >= 500 ? "uncertain" : "provider_error", status: res.status, error: (data && (data.error || data.message)) || `Granorbit recusou (HTTP ${res.status}); conferir rota na documentação do painel` };
-    if (!data || typeof data !== "object") return { ok: false, kind: "uncertain", error: "Resposta inesperada do Granorbit; conferir manualmente" };
-    if (data.success === false || data.error) return { ok: false, kind: "provider_error", error: String(data.error || data.message || "Granorbit recusou") };
-    return { ok: true, data };
+    const erro = data && (data.erro || data.error || data.message) ? String(data.erro || data.error || data.message).slice(0, 200) : null;
+    if (!res.ok || (data && data.ok === false)) {
+      return { ok: false, kind: res.status >= 500 ? "uncertain" : "provider_error", stage, status: res.status, error: erro || `Granorbit recusou (HTTP ${res.status})` };
+    }
+    if (!data || typeof data !== "object") return { ok: false, kind: "uncertain", stage, status: res.status, error: "Resposta inesperada do Granorbit; conferir manualmente" };
+    return { ok: true, data, status: res.status };
+  }
+  async function fetchPlans() {
+    const r = await call("planos", "GET", "/api/planos");
+    if (!r.ok) return r;
+    return { ok: true, plans: normalizeGranorbitPlans(r.data) };
+  }
+  async function resolvePlan(durationDays, planId) {
+    if (planId && !durationDays) return { ok: true, plan: { id: String(planId) } };
+    const r = await fetchPlans();
+    if (!r.ok) return r;
+    const plan = pickGranorbitPlan(r.plans, durationDays, planId);
+    if (!plan) {
+      const available = r.plans.map((pl) => `${pl.name || pl.id}${pl.durationDays ? ` (${pl.durationDays}d)` : ""}`).join(", ") || "nenhum";
+      return { ok: false, kind: "provider_error", stage: "plan_match", error: `Nenhum plano Granorbit de ${durationDays} dias no painel. Planos disponíveis: ${available}. Ajuste o plano no painel ou a duração do produto.` };
+    }
+    return { ok: true, plan };
   }
   return {
-    listPlans: async () => { const r = await call("GET", paths.plans); return r.ok ? { ok: true, plans: [], note: "Granorbit conectado; conferir IDs de plano na documentação do painel" } : r; },
-    createClient: ({ planId, durationDays, connections, whatsapp, notes }) => call("POST", paths.clients, { plano_id: planId ? Number(planId) : undefined, dias: durationDays || undefined, telas: Number(connections) || 1, whatsapp: whatsapp || undefined, observacoes: notes || undefined }),
-    renewClient: ({ clientId, durationDays }) => call("POST", paths.renew.replace("{id}", encodeURIComponent(String(clientId))), { dias: durationDays || undefined }),
-    // Sem rota de teste confirmada na doc fechada: só usa API se
-    // GRANORBIT_TRIAL_PATH estiver configurada; senão o front usa o link.
-    createTrial: env.GRANORBIT_TRIAL_PATH
-      ? ({ whatsapp, notes } = {}) => call("POST", env.GRANORBIT_TRIAL_PATH, { teste: true, telas: 1, whatsapp: whatsapp || undefined, observacoes: notes || undefined })
-      : null,
+    // Teste de conexão: /api/me prova o token; /api/planos lista IDs.
+    listPlans: async () => {
+      const me = await call("me", "GET", "/api/me");
+      if (!me.ok) return me;
+      const r = await fetchPlans();
+      if (!r.ok) return r;
+      return { ok: true, plans: r.plans, note: "Granorbit conectado via /api/me; planos de /api/planos" };
+    },
+    createClient: async ({ planId, durationDays, connections, whatsapp, email, nome, notes }) => {
+      const resolved = await resolvePlan(durationDays, planId);
+      if (!resolved.ok) return resolved;
+      return call("clientes_create", "POST", "/api/clientes", {
+        plan_id: Number(resolved.plan.id) || resolved.plan.id,
+        nome: nome || undefined, whatsapp: whatsapp || undefined, email: email || undefined,
+        max_conexoes: Number(connections) || 1, observacoes: notes || undefined,
+      });
+    },
+    renewClient: async ({ clientId, durationDays, planId }) => {
+      let resolvedPlanId = planId || null;
+      if (!resolvedPlanId && durationDays) {
+        const resolved = await resolvePlan(durationDays, null);
+        if (!resolved.ok) return resolved;
+        resolvedPlanId = resolved.plan.id;
+      }
+      return call("clientes_renovar", "POST", `/api/clientes/${encodeURIComponent(String(clientId))}/renovar`,
+        resolvedPlanId ? { plan_id: Number(resolvedPlanId) || resolvedPlanId } : {});
+    },
+    // Sem rota de teste nas rotas principais: teste segue pelo link.
+    createTrial: null,
   };
 }
 const IPTV_ADAPTERS = { wmanage: createWmanageClient, granorbit: createGranorbitClient };
@@ -434,7 +515,7 @@ async function sendIptvItem(item, { dbImpl = db, client = null, customer = {}, e
       delivery_status: uncertain ? "provider_uncertain" : "provider_error",
       provider_error: result.ok
         ? "Painel respondeu sem usuário/senha reconhecíveis; conferir manualmente antes de reenviar"
-        : String(result.error || "Erro do painel IPTV"),
+        : `[${result.stage || "provider"}${result.status ? ` HTTP ${result.status}` : ""}] ${String(result.error || "Erro do painel IPTV")}`.slice(0, 400),
     }),
   });
   await recomputeOrderStatus(current.order_id, dbImpl);
@@ -472,6 +553,9 @@ module.exports = {
   WAREZ_APPS,
   formatExpiryBR,
   createIptvClient,
+  granorbitPlanDays,
+  normalizeGranorbitPlans,
+  pickGranorbitPlan,
   sendIptvItem,
   processIptvItems,
 };
