@@ -57,7 +57,7 @@ test("Nexus 0 não vira 1 no checkout, no adaptador nem ao editar produto", () =
 
 test("endpoint admin, desativação dos antigos e botão na Automações", () => {
   const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
-  const api = read("api/iptv-products.js");
+  const api = read("api/_iptv-products-handler.js");
   const loja = read("assets/loja.js");
   assert.match(api, /admin_only/);
   assert.match(api, /ignore-duplicates/);

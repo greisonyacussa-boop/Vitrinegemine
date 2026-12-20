@@ -6,7 +6,7 @@ const { createSmmClient } = require("../api/_smm");
 
 const index = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 const loja = fs.readFileSync(path.join(__dirname, "..", "assets", "loja.js"), "utf8");
-const balanceApi = fs.readFileSync(path.join(__dirname, "..", "api", "admin-balance.js"), "utf8");
+const balanceApi = fs.readFileSync(path.join(__dirname, "..", "api", "_admin-balance.js"), "utf8");
 
 test("admin: seleção múltipla e barra de ações em massa", () => {
   assert.match(index, /adminSelected/);
@@ -47,7 +47,7 @@ test("admin: alertas de pendentes, sem mensagem e saldo Ggram", () => {
   assert.match(loja, /renderAdminAlerts/);
   assert.match(loja, /entrega\(s\) aguardando você/);
   assert.match(loja, /Saldo Ggram baixo/);
-  assert.match(loja, /\/api\/admin-balance/);
+  assert.match(loja, /\/api\/admin\?action=balance/);
 });
 
 test("admin: exportar produtos e pedidos em CSV", () => {
