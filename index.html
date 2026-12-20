@@ -405,7 +405,14 @@
       <div id="categoryTabs" class="flex items-center gap-2 overflow-x-auto pb-1.5 sm:pb-0">
         <!-- Renderizado dinamicamente via JS -->
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-3 flex-wrap justify-start sm:justify-end">
+        <div class="flex items-center gap-1.5 text-xs sm:text-sm text-gray-400" aria-label="Filtrar por faixa de preço">
+          <span class="whitespace-nowrap">Preço</span>
+          <input id="priceMinInput" type="number" min="0" step="1" inputmode="decimal" placeholder="Mín." aria-label="Preço mínimo em reais" oninput="setPriceFilterFromInputs()" class="w-20 bg-[#13131f] border border-white/10 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-gray-200 focus:outline-none focus:border-violet-500" />
+          <span aria-hidden="true">–</span>
+          <input id="priceMaxInput" type="number" min="0" step="1" inputmode="decimal" placeholder="Máx." aria-label="Preço máximo em reais" oninput="setPriceFilterFromInputs()" class="w-20 bg-[#13131f] border border-white/10 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-gray-200 focus:outline-none focus:border-violet-500" />
+          <button id="priceClearBtn" type="button" onclick="clearPriceFilter()" class="hidden px-2.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-gray-300 hover:text-white" title="Limpar filtro de preço">Limpar</button>
+        </div>
         <label class="flex items-center gap-2 text-xs sm:text-sm text-gray-400 whitespace-nowrap">Ordenar
           <select id="catalogSort" onchange="setCatalogSort(this.value)" aria-label="Ordenar produtos" class="bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs sm:text-sm text-gray-200 focus:outline-none focus:border-violet-500">
             <option value="relevancia">Relevância</option>
@@ -454,6 +461,9 @@
         </div>
       </div>
     </div>
+
+    <!-- Comparação de planos IPTV Warez x Granorbit (só na aba IPTV) -->
+    <div id="iptvCompareSection" class="hidden mb-8" aria-label="Comparar planos IPTV"></div>
 
     <!-- Destaques / mais procurados (preenchido pela loja) -->
     <div id="marketplaceSections"></div>
@@ -1291,6 +1301,7 @@
       COUPON: 'ultraview_coupon_v1',
       SORT: 'ultraview_catalog_sort_v1',
       THEME: 'ultraview_theme_v1',
+      RECENT: 'ultraview_recently_viewed_v1',
     };
 
     const CATEGORIES = [
@@ -2702,6 +2713,9 @@
     let favorites = new Set();
     try { favorites = new Set(JSON.parse(localStorage.getItem(STORAGE_KEYS.FAVORITES) || '[]')); } catch (e) { favorites = new Set(); }
     let showFavoritesOnly = false;
+    let priceMin = null;
+    let priceMax = null;
+    let priceFilterTimer = null;
     // Cupom aplicado no carrinho (validado no servidor; aqui é só exibição,
     // o checkout recalcula tudo a partir dos preços do banco).
     let appliedCoupon = null;
@@ -3060,6 +3074,97 @@
       return arr;
     }
     window.sortCatalog = sortCatalog;
+
+    // ---------- Descoberta: faixa de preço + vistos recentemente ----------
+    // Faixa inválida não trava a vitrine: negativo/vazio vira "sem limite"
+    // e mínimo maior que máximo é invertido.
+    function normalizePriceRange(min, max) {
+      const clean = (v) => {
+        if (v === null || v === undefined || v === '') return null;
+        const n = Number(String(v).replace(',', '.'));
+        return Number.isFinite(n) && n >= 0 ? n : null;
+      };
+      let lo = clean(min);
+      let hi = clean(max);
+      if (lo !== null && hi !== null && lo > hi) { const t = lo; lo = hi; hi = t; }
+      return { min: lo, max: hi };
+    }
+    function matchesPriceRange(product, min, max) {
+      const range = normalizePriceRange(min, max);
+      const price = Number(product && product.price);
+      if (!Number.isFinite(price)) return false;
+      if (range.min !== null && price < range.min) return false;
+      if (range.max !== null && price > range.max) return false;
+      return true;
+    }
+    function priceFilterActive() { return priceMin !== null || priceMax !== null; }
+    function syncPriceFilterInputs() {
+      const minEl = document.getElementById('priceMinInput');
+      const maxEl = document.getElementById('priceMaxInput');
+      const clearBtn = document.getElementById('priceClearBtn');
+      if (minEl && document.activeElement !== minEl) minEl.value = priceMin === null ? '' : priceMin;
+      if (maxEl && document.activeElement !== maxEl) maxEl.value = priceMax === null ? '' : priceMax;
+      if (clearBtn) clearBtn.classList.toggle('hidden', !priceFilterActive());
+    }
+    function setPriceFilter(min, max) {
+      const range = normalizePriceRange(min, max);
+      priceMin = range.min;
+      priceMax = range.max;
+      catalogVisibleCount = CATALOG_PAGE_SIZE;
+      syncPriceFilterInputs();
+      renderStoreProducts();
+    }
+    function setPriceFilterFromInputs() {
+      clearTimeout(priceFilterTimer);
+      priceFilterTimer = setTimeout(() => {
+        setPriceFilter(
+          document.getElementById('priceMinInput')?.value,
+          document.getElementById('priceMaxInput')?.value);
+      }, 350);
+    }
+    function clearPriceFilter() {
+      clearTimeout(priceFilterTimer);
+      const minEl = document.getElementById('priceMinInput');
+      const maxEl = document.getElementById('priceMaxInput');
+      if (minEl) minEl.value = '';
+      if (maxEl) maxEl.value = '';
+      setPriceFilter(null, null);
+    }
+    if (typeof window !== 'undefined') {
+      window.normalizePriceRange = normalizePriceRange;
+      window.matchesPriceRange = matchesPriceRange;
+    }
+
+    // Vistos recentemente: só ids neste aparelho, mais recente primeiro,
+    // sem repetir e com teto. Produto que saiu do ar some na renderização.
+    function pushRecentlyViewed(list, productId, max = 12) {
+      const id = String(productId || '');
+      if (!id) return Array.isArray(list) ? [...list] : [];
+      const clean = (Array.isArray(list) ? list : []).map(String).filter((x) => x && x !== id);
+      return [id, ...clean].slice(0, Math.max(1, max));
+    }
+    function recentlyViewedIds() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECENT) || '[]');
+        return Array.isArray(parsed) ? parsed.map(String).filter(Boolean).slice(0, 12) : [];
+      } catch (e) { return []; }
+    }
+    function recordRecentlyViewed(productId) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.RECENT,
+          JSON.stringify(pushRecentlyViewed(recentlyViewedIds(), productId)));
+      } catch (e) {}
+    }
+    function clearRecentlyViewed() {
+      try { localStorage.removeItem(STORAGE_KEYS.RECENT); } catch (e) {}
+      if (typeof renderMarketplaceSections === 'function') renderMarketplaceSections();
+    }
+    if (typeof window !== 'undefined') {
+      window.pushRecentlyViewed = pushRecentlyViewed;
+      window.recentlyViewedIds = recentlyViewedIds;
+      window.recordRecentlyViewed = recordRecentlyViewed;
+      window.clearRecentlyViewed = clearRecentlyViewed;
+    }
     function favoriteButtonHtml(p, extraClass) {
       const fav = isFavorite(p.id);
       return `<button type="button" onclick="event.stopPropagation(); toggleFavorite('${p.id}')" aria-pressed="${fav}" aria-label="${fav ? 'Remover dos favoritos' : 'Salvar nos favoritos'}" title="${fav ? 'Remover dos favoritos' : 'Salvar nos favoritos'}" class="${extraClass || ''} w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border ${fav ? 'border-rose-400/60 text-rose-400' : 'border-white/20 text-gray-300 hover:text-rose-300'} flex items-center justify-center transition active:scale-90"><i class="fa-${fav ? 'solid' : 'regular'} fa-heart"></i></button>`;
@@ -3352,6 +3457,100 @@
       }).join('');
     }
 
+    // ---------- Comparar planos IPTV: Warez x Granorbit ----------
+    // Agrupa pelo mesmo período e nº de telas e mostra total + preço por
+    // mês lado a lado. Duração/telas vêm dos campos do produto; nome é
+    // só reserva para produto antigo sem campo preenchido.
+    function iptvPlanMonths(p) {
+      const days = Number(p && p.iptvDurationDays);
+      if (days > 0) return Math.max(1, Math.round(days / 30));
+      const name = socialNorm(p && p.name);
+      if (name.includes('bimestral')) return 2;
+      if (name.includes('trimestral')) return 3;
+      if (name.includes('semestral')) return 6;
+      if (name.includes('anual')) return 12;
+      if (name.includes('mensal')) return 1;
+      const m = name.match(/(\d+)\s*(dias|dia)\b/);
+      if (m) return Math.max(1, Math.round(Number(m[1]) / 30));
+      return null;
+    }
+    function iptvPlanConnections(p) {
+      const n = Number(p && p.iptvConnections);
+      if (n > 0) return n;
+      const m = socialNorm(p && p.name).match(/(\d+)\s*telas?\b/);
+      return m ? Number(m[1]) : 1;
+    }
+    function buildIptvComparison(list) {
+      const groups = new Map();
+      for (const p of (Array.isArray(list) ? list : [])) {
+        if (!p || !p.active) continue;
+        const provider = iptvProviderOf(p);
+        if (provider !== 'wmanage' && provider !== 'granorbit') continue;
+        const months = iptvPlanMonths(p);
+        const price = Number(p.price);
+        if (!months || !(price > 0)) continue;
+        const connections = iptvPlanConnections(p);
+        const key = months + '|' + connections;
+        if (!groups.has(key)) groups.set(key, { months, connections, wmanage: null, granorbit: null });
+        const row = groups.get(key);
+        const entry = { product: p, total: price, perMonth: price / months };
+        if (!row[provider] || entry.total < row[provider].total) row[provider] = entry;
+      }
+      return [...groups.values()]
+        .map((row) => ({
+          ...row,
+          cheaper: row.wmanage && row.granorbit
+            ? (row.wmanage.perMonth < row.granorbit.perMonth ? 'wmanage'
+              : row.granorbit.perMonth < row.wmanage.perMonth ? 'granorbit' : null)
+            : null,
+        }))
+        .sort((a, b) => a.months - b.months || a.connections - b.connections);
+    }
+    if (typeof window !== 'undefined') {
+      window.buildIptvComparison = buildIptvComparison;
+      window.iptvPlanMonths = iptvPlanMonths;
+    }
+    function iptvCompareCell(entry, isCheaper) {
+      if (!entry) return '<span class="text-gray-500">—</span>';
+      const safeId = String(entry.product.id).replace(/[^a-zA-Z0-9_-]/g, '');
+      return `<div class="space-y-1">
+          <p class="text-base font-extrabold text-white">${formatBRL(entry.total)}</p>
+          <p class="text-[11px] text-gray-400">${formatBRL(entry.perMonth)}/mês</p>
+          ${isCheaper ? '<span class="inline-block text-[10px] font-extrabold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded-full">Menor preço/mês</span>' : ''}
+          <button type="button" onclick="openProductDetailById('${safeId}')" class="block text-[11px] font-bold text-cyan-300 hover:text-cyan-200">Ver plano</button>
+        </div>`;
+    }
+    function renderIptvCompare() {
+      const box = document.getElementById('iptvCompareSection');
+      if (!box) return;
+      const show = selectedCategory === 'IPTV' && !searchQuery && !showFavoritesOnly;
+      const rows = show ? buildIptvComparison(products) : [];
+      if (!rows.length) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const periodLabel = (m) => m === 1 ? 'Mensal' : m === 2 ? 'Bimestral' : m === 3 ? 'Trimestral'
+        : m === 6 ? 'Semestral' : m === 12 ? 'Anual' : m + ' meses';
+      box.classList.remove('hidden');
+      box.innerHTML = `<section class="rounded-2xl bg-[#13131f] border border-white/10 p-4 sm:p-5" aria-label="Comparativo Warez e Granorbit">
+        <h2 class="text-lg font-extrabold text-white">Comparar planos IPTV</h2>
+        <p class="text-xs text-gray-400 mt-1">Mesmo período e telas, com o preço por mês para comparar sem fazer conta. Granorbit precisa de aplicativo já ativo ou gratuito, como o XCIPTV.</p>
+        <div class="overflow-x-auto mt-4">
+          <table class="w-full min-w-[560px] text-left text-sm">
+            <thead><tr class="text-[11px] uppercase tracking-wide text-gray-500 border-b border-white/10">
+              <th class="py-2 pr-3">Plano</th><th class="py-2 pr-3">Warez</th><th class="py-2">Granorbit</th>
+            </tr></thead>
+            <tbody>${rows.map((row) => `<tr class="border-b border-white/5 align-top">
+              <td class="py-3 pr-3"><p class="font-bold text-white">${periodLabel(row.months)}</p><p class="text-[11px] text-gray-400">${row.connections} ${row.connections === 1 ? 'tela' : 'telas'}</p></td>
+              <td class="py-3 pr-3">${iptvCompareCell(row.wmanage, row.cheaper === 'wmanage')}</td>
+              <td class="py-3">${iptvCompareCell(row.granorbit, row.cheaper === 'granorbit')}</td>
+            </tr>`).join('')}</tbody>
+          </table>
+        </div>
+      </section>`;
+    }
+
     // Busca fácil da vitrine: sem acento, termos em qualquer ordem,
     // sinônimos comuns, quantidades em vários formatos (10 mil, 10k,
     // 10.000 e 10000 são a mesma coisa) e tolerância a erro de digitação
@@ -3540,6 +3739,9 @@
       selectedIptvProvider = 'todos';
       selectedSocialNetwork = 'todos';
       handleSearch('');
+      priceMin = null;
+      priceMax = null;
+      syncPriceFilterInputs();
       renderCategoryTabs();
       renderStoreProducts();
     }
@@ -3624,7 +3826,7 @@
       const emptyState = document.getElementById('emptyState');
       const iptvBanner = document.getElementById('iptvTestBanner');
 
-      const isHomeView = selectedCategory === 'Todos' && !searchQuery && !showFavoritesOnly;
+      const isHomeView = selectedCategory === 'Todos' && !searchQuery && !showFavoritesOnly && !priceFilterActive();
       const marketplace = document.getElementById('marketplaceSections');
       if (marketplace) marketplace.classList.toggle('hidden', !isHomeView);
       const homeTop = document.getElementById('homeTopCategories');
@@ -3632,6 +3834,8 @@
       const catalogTitle = document.getElementById('catalogTitle');
       renderIptvServerTabs();
       renderSocialNetworkTabs();
+      renderIptvCompare();
+      syncPriceFilterInputs();
       if (catalogTitle) catalogTitle.textContent = showFavoritesOnly ? 'Meus favoritos' : searchQuery ? 'Resultados da busca' : (selectedCategory === 'Todos' ? 'Catálogo completo' : (selectedCategory === 'IPTV' && selectedIptvProvider !== 'todos' ? `IPTV • ${iptvProviderLabel(selectedIptvProvider)}` : (selectedCategory === 'Redes Sociais' && selectedSocialNetwork !== 'todos' ? `Redes Sociais • ${socialNetworkLabel(selectedSocialNetwork)}` : selectedCategory)));
       if (iptvBanner) {
         iptvBanner.classList.toggle('hidden', !shouldShowIptvTestBanner(selectedCategory, searchQuery));
@@ -3646,7 +3850,8 @@
         const matchesProvider = selectedCategory !== 'IPTV' || selectedIptvProvider === 'todos' || iptvProviderOf(p) === selectedIptvProvider;
         const matchesNetwork = selectedCategory !== 'Redes Sociais' || selectedSocialNetwork === 'todos' || socialNetworkOf(p) === selectedSocialNetwork;
         const matchesFavorite = !showFavoritesOnly || favorites.has(p.id);
-        return matchesCat && matchesProvider && matchesNetwork && matchesFavorite;
+        const matchesPrice = matchesPriceRange(p, priceMin, priceMax);
+        return matchesCat && matchesProvider && matchesNetwork && matchesFavorite && matchesPrice;
       });
       let filtered = searchQuery
         ? inCategory.filter((p) => productMatchesSearch(p, searchQuery))
@@ -3675,7 +3880,7 @@
         if (emptyTitle) emptyTitle.textContent = showFavoritesOnly ? 'Nenhum favorito ainda' : 'Nenhum produto encontrado';
         if (emptyText) emptyText.textContent = showFavoritesOnly
           ? 'Toque no coração de um produto para salvar aqui e achar rapidinho depois.'
-          : 'Tente buscar por outro termo ou selecione outra categoria.';
+          : (priceFilterActive() ? 'Nenhum produto nessa faixa de preço. Amplie os valores ou limpe o filtro de preço.' : 'Tente buscar por outro termo ou selecione outra categoria.');
         emptyState.classList.remove('hidden');
         return;
       }
@@ -5063,6 +5268,13 @@ create policy "Leitura publica settings" on public.store_settings for select usi
       updateFavBadge();
       renderStoreProducts();
       updateCartBadge();
+      // Link direto de produto compartilhado: /?produto=<id> abre o detalhe.
+      const sharedId = new URLSearchParams(window.location.search).get('produto');
+      if (sharedId && typeof openProductDetailById === 'function') {
+        const shared = products.find((p) => p.id === sharedId && p.active);
+        if (shared) openProductDetailById(shared.id);
+        else showToast('Este produto não está mais à venda na loja.', 'info');
+      }
     });
   </script>
   <script src="assets/loja.js"></script>
