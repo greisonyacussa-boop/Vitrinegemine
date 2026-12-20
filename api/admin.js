@@ -10,6 +10,7 @@ const HANDLERS = {
   coupons: require("./_admin-coupons"),
   security: require("./_admin-security"),
   reports: require("./_admin-reports"),
+  loyalty: require("./_admin-loyalty"),
   "iptv-test": require("./_iptv-test"),
   "iptv-providers": require("./_iptv-providers"),
   "iptv-products": require("./_iptv-products-handler"),

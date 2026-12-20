@@ -206,6 +206,15 @@ function accessMessage(name, access, providerId = "wmanage") {
   return lines.join("\n");
 }
 
+// Mensagem de renovação: mesmo usuário/senha de sempre, vencimento novo.
+function renewalMessage(name, access, providerId = "wmanage") {
+  const lines = [`✅ Seu acesso IPTV foi renovado: ${name || "IPTV"}`];
+  if (access.username) lines.push(`👤 Usuário: ${access.username} (o mesmo de sempre)`);
+  if (access.expiresAt) lines.push(`Novo vencimento: ${formatExpiryBR(access.expiresAt)}`);
+  lines.push("", "Não precisa trocar nada no aplicativo: o mesmo usuário e senha continuam valendo. Qualquer dúvida, fale com a UltraView no chat do pedido.");
+  return lines.join("\n");
+}
+
 function createWmanageClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths, authHeader } = {}) {
   const key = apiKey !== undefined ? apiKey : IPTV_API_KEY;
   const base = (apiUrl || IPTV_API_URL).replace(/\/$/, "");
@@ -483,20 +492,65 @@ async function sendIptvItem(item, { dbImpl = db, client = null, customer = {}, e
   const qty = Math.max(1, Number(current.quantity) || 1);
   const days = Number(current.iptv_duration_days) > 0
     ? Number(current.iptv_duration_days) * qty : null;
-  const result = await client.createClient({
-    planId: current.iptv_plan_id || null,
-    packageIptv: current.iptv_package_iptv || null,
-    packageP2p: current.iptv_package_p2p || null,
-    durationDays: days,
-    connections: Number(current.iptv_connections) || 1,
-    accessNexus: current.iptv_access_nexus ?? 1,
-    whatsapp: customer.whatsapp || null,
-    notes: `UltraView pedido ${current.order_id}`,
-  });
+  // Renovação em um clique: item ligado a um acesso já entregue chama o
+  // renew do painel no MESMO cliente, sem criar usuário novo. O acesso
+  // original precisa ser do mesmo servidor; sem id no painel, cai para
+  // a fila manual com motivo (nunca cria outro acesso sem querer).
+  let renewOf = null;
+  if (current.renew_of_item_id) {
+    const rows = await dbImpl(
+      `order_items?id=eq.${current.renew_of_item_id}` +
+      "&select=id,iptv_provider_id,provider_order_id,iptv_username,delivery_status"
+    ).catch(() => []);
+    renewOf = (Array.isArray(rows) && rows[0]) || null;
+    const sameProvider = renewOf
+      && String(renewOf.iptv_provider_id || "wmanage") === String(current.iptv_provider_id || "wmanage");
+    if (!renewOf || !sameProvider || !renewOf.provider_order_id) {
+      await dbImpl(`order_items?id=eq.${current.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ delivery_status: "provider_error", provider_error: "Renovação sem acesso original válido no mesmo servidor; conferir manualmente antes de reenviar" }),
+      });
+      await recomputeOrderStatus(current.order_id, dbImpl);
+      return { sent: false, uncertain: false, error: "iptv_renew_target_missing" };
+    }
+  }
+  const result = renewOf
+    ? await client.renewClient({
+        clientId: renewOf.provider_order_id,
+        durationDays: days,
+        planId: current.iptv_plan_id || null,
+      })
+    : await client.createClient({
+        planId: current.iptv_plan_id || null,
+        packageIptv: current.iptv_package_iptv || null,
+        packageP2p: current.iptv_package_p2p || null,
+        durationDays: days,
+        connections: Number(current.iptv_connections) || 1,
+        accessNexus: current.iptv_access_nexus ?? 1,
+        whatsapp: customer.whatsapp || null,
+        notes: `UltraView pedido ${current.order_id}`,
+      });
 
-  const access = result.ok ? parseAccess(result.data) : null;
+  let access = result.ok ? parseAccess(result.data) : null;
+  if (result.ok && renewOf && !access) {
+    // Painel confirmou a renovação sem devolver o acesso: vale o
+    // usuário original, vencimento novo se a resposta trouxer.
+    const root = (result.data && (result.data.cliente || result.data.data || result.data)) || {};
+    const expires = pick(root, ["expDate", "exp_date", "expires_at", "vencimento", "valid_until", "expira_em", "data_vencimento", "expires"]);
+    access = {
+      id: String(renewOf.provider_order_id),
+      username: renewOf.iptv_username || null,
+      password: null,
+      expiresAt: expires !== null ? String(expires) : null,
+      url: null,
+    };
+  }
   if (result.ok && access) {
-    const content = accessMessage(current.name_snapshot, access, current.iptv_provider_id || "wmanage");
+    if (renewOf && !access.username) access.username = renewOf.iptv_username || null;
+    if (renewOf && !access.id) access.id = String(renewOf.provider_order_id);
+    const content = renewOf
+      ? renewalMessage(current.name_snapshot, access, current.iptv_provider_id || "wmanage")
+      : accessMessage(current.name_snapshot, access, current.iptv_provider_id || "wmanage");
     await dbImpl("deliveries", {
       method: "POST",
       body: JSON.stringify({ order_item_id: current.id, content }),
@@ -540,10 +594,20 @@ async function sendIptvItem(item, { dbImpl = db, client = null, customer = {}, e
 
 async function processIptvItems(orderId, deps = {}) {
   const dbImpl = deps.dbImpl || db;
-  const items = await dbImpl(
-    `order_items?order_id=eq.${orderId}&delivery_type=eq.iptv&delivery_status=eq.provider_pending` +
-      "&select=id,order_id,name_snapshot,quantity,iptv_provider_id,iptv_plan_id,iptv_duration_days,iptv_connections"
-  );
+  let items;
+  try {
+    items = await dbImpl(
+      `order_items?order_id=eq.${orderId}&delivery_type=eq.iptv&delivery_status=eq.provider_pending` +
+        "&select=id,order_id,name_snapshot,quantity,iptv_provider_id,iptv_plan_id,iptv_duration_days,iptv_connections,renew_of_item_id"
+    );
+  } catch (err) {
+    // Migration de fidelidade pendente: entrega normal, sem renovação.
+    if (!err || ![400, 404].includes(err.status)) throw err;
+    items = await dbImpl(
+      `order_items?order_id=eq.${orderId}&delivery_type=eq.iptv&delivery_status=eq.provider_pending` +
+        "&select=id,order_id,name_snapshot,quantity,iptv_provider_id,iptv_plan_id,iptv_duration_days,iptv_connections"
+    );
+  }
   const results = [];
   for (const item of Array.isArray(items) ? items : []) {
     results.push(await sendIptvItem(item, deps));
@@ -568,6 +632,7 @@ module.exports = {
   parseAccess,
   parsePlans,
   accessMessage,
+  renewalMessage,
   WAREZ_APPS,
   formatExpiryBR,
   createIptvClient,

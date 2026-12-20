@@ -5,6 +5,7 @@ const { buildPreference } = require("./_preference");
 const { normalizeCouponCode, computeCouponDiscount, COUPON_ERROR_MESSAGES } = require("./_coupon");
 const { notifyOrderCreated, dispatchPendingPush } = require("./_push");
 const { checkRateLimit, sendRateLimited, clientIp } = require("./_rate-limit");
+const { walletUseCents, LOYALTY_ERROR_MESSAGES } = require("./_loyalty");
 
 // Tentativa de cupom tem limite por IP (e por conta, quando logado):
 // código de cupom não pode ser adivinhado testando sem parar.
@@ -67,9 +68,14 @@ module.exports = async (req, res) => {
     const id = String((it && it.id) || "").trim();
     const qty = Math.min(10, Math.max(1, Number(it && it.quantity) || 1));
     if (/^[A-Za-z0-9_-]{1,80}$/.test(id)) {
-      const prev = wanted.get(id) || { qty: 0, target: null };
+      const prev = wanted.get(id) || { qty: 0, target: null, renewOfItemId: null };
       prev.qty += qty;
       if (it && it.target) prev.target = String(it.target);
+      // Renovação IPTV em um clique: item antigo entregue que este
+      // pedido renova (validado no servidor antes de gravar).
+      if (it && /^[0-9a-f-]{36}$/i.test(String(it.renewOfItemId || ""))) {
+        prev.renewOfItemId = String(it.renewOfItemId);
+      }
       wanted.set(id, prev);
     }
   }
@@ -190,7 +196,72 @@ module.exports = async (req, res) => {
       discountCents = result.discountCents;
       couponCode = result.code;
     }
-    const totalCents = subtotalCents - discountCents;
+    // Renovação IPTV: o acesso original precisa ser do próprio
+    // cliente, já entregue, do mesmo servidor do produto comprado.
+    // Qualquer divergência recusa o pedido inteiro (nunca cria outro
+    // acesso achando que renovou).
+    for (const p of products) {
+      const renewOfItemId = wanted.get(p.id).renewOfItemId;
+      if (!renewOfItemId) continue;
+      if (p.delivery_type !== "iptv") {
+        return send(res, 409, { error: "iptv_renew_invalid", product: p.name,
+          message: "Renovação só vale para produto IPTV." });
+      }
+      stage = "iptv_renew_validate";
+      let original = null;
+      try {
+        const rows = await db(
+          `order_items?id=eq.${renewOfItemId}` +
+          "&select=id,order_id,delivery_type,delivery_status,iptv_provider_id,provider_order_id,orders(user_id)"
+        );
+        original = (rows && rows[0]) || null;
+      } catch (err) {
+        if (err && [400, 404].includes(err.status)) {
+          return send(res, 503, { error: "loyalty_migration_pending",
+            message: LOYALTY_ERROR_MESSAGES.loyalty_migration_pending });
+        }
+        throw err;
+      }
+      const ownerId = original && original.orders && original.orders.user_id;
+      const sameProvider = original
+        && String(original.iptv_provider_id || "wmanage") === String(p.iptv_provider_id || "wmanage");
+      if (!original || ownerId !== user.id || original.delivery_type !== "iptv"
+          || original.delivery_status !== "delivered" || !original.provider_order_id
+          || !sameProvider) {
+        return send(res, 409, { error: "iptv_renew_invalid", product: p.name,
+          message: "Não foi possível renovar este acesso. Confira em Compras ou fale pelo chat do pedido." });
+      }
+      p.renew_of_item_id = renewOfItemId;
+    }
+    // Carteira: saldo lido no servidor; o uso é limitado ao saldo e ao
+    // teto que mantém o total >= R$ 1,00. A reserva atômica acontece
+    // depois de criar o pedido (wallet_reserve), igual ao cupom.
+    let walletCents = 0;
+    const afterCouponCents = subtotalCents - discountCents;
+    if (body.useWallet) {
+      stage = "wallet_validate";
+      let account = null;
+      try {
+        const rows = await db(`loyalty_accounts?user_id=eq.${user.id}&select=balance_cents`);
+        account = (rows && rows[0]) || null;
+      } catch (err) {
+        if (err && [400, 404].includes(err.status)) {
+          return send(res, 503, { error: "loyalty_migration_pending",
+            message: LOYALTY_ERROR_MESSAGES.loyalty_migration_pending });
+        }
+        throw err;
+      }
+      walletCents = walletUseCents({
+        balanceCents: account ? account.balance_cents : 0,
+        requestedCents: body.walletCents,
+        totalBeforeWalletCents: afterCouponCents,
+      });
+      if (walletCents <= 0) {
+        return send(res, 409, { error: "wallet_insufficient",
+          message: LOYALTY_ERROR_MESSAGES.wallet_insufficient });
+      }
+    }
+    const totalCents = afterCouponCents - walletCents;
     stage = "create_order";
     const [order] = await db("orders", {
       method: "POST",
@@ -204,6 +275,7 @@ module.exports = async (req, res) => {
           discount_cents: discountCents,
           subtotal_cents: subtotalCents,
         } : {}),
+        ...(walletCents > 0 ? { wallet_cents: walletCents } : {}),
       }),
     });
     orderIdForCleanup = order.id;
@@ -227,6 +299,7 @@ module.exports = async (req, res) => {
         iptv_package_iptv: p.delivery_type === "iptv" ? (p.iptv_package_iptv || null) : null,
         iptv_package_p2p: p.delivery_type === "iptv" ? (p.iptv_package_p2p || null) : null,
         iptv_access_nexus: p.delivery_type === "iptv" ? (p.iptv_access_nexus ?? 1) : null,
+        renew_of_item_id: p.renew_of_item_id || null,
       }));
     try {
       await db("order_items", { method: "POST", body: JSON.stringify(orderItemRows) });
@@ -234,7 +307,7 @@ module.exports = async (req, res) => {
       if (!err || ![400, 404].includes(err.status)) throw err;
       await db("order_items", {
         method: "POST",
-        body: JSON.stringify(orderItemRows.map(({ iptv_provider_id, ...rest }) => rest)),
+        body: JSON.stringify(orderItemRows.map(({ iptv_provider_id, renew_of_item_id, ...rest }) => rest)),
       });
     }
 
@@ -263,6 +336,38 @@ module.exports = async (req, res) => {
       couponClaimed = true;
     }
 
+    let walletReserved = false;
+    if (walletCents > 0) {
+      // Reserva atômica: saldo sai do disponível já; duas compras
+      // simultâneas não gastam o mesmo real.
+      stage = "wallet_reserve";
+      let reserved = null;
+      try {
+        reserved = await db("rpc/wallet_reserve", {
+          method: "POST",
+          body: JSON.stringify({
+            p_user_id: user.id, p_order_id: order.id, p_amount_cents: walletCents,
+          }),
+        });
+      } catch (err) {
+        logServerError("checkout", stage, err);
+      }
+      if (reserved !== "applied") {
+        await db(`orders?id=eq.${order.id}`, {
+          method: "PATCH", body: JSON.stringify({ status: "cancelled" }),
+        }).catch(() => {});
+        if (couponClaimed) {
+          await db("rpc/release_coupon_use", {
+            method: "POST", body: JSON.stringify({ p_code: couponCode }),
+          }).catch(() => {});
+          couponClaimed = false;
+        }
+        return send(res, 409, { error: "wallet_insufficient",
+          message: LOYALTY_ERROR_MESSAGES.wallet_insufficient });
+      }
+      walletReserved = true;
+    }
+
     stage = "mp_preference";
     const origin = baseUrl(req);
     const prefRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
@@ -271,7 +376,7 @@ module.exports = async (req, res) => {
         Authorization: `Bearer ${MP_TOKEN}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(buildPreference({ products, wanted, orderId: order.id, origin, user, discountCents })),
+      body: JSON.stringify(buildPreference({ products, wanted, orderId: order.id, origin, user, discountCents: discountCents + walletCents })),
     });
     const pref = await prefRes.json().catch(() => ({}));
     if (!prefRes.ok) {
@@ -292,6 +397,12 @@ module.exports = async (req, res) => {
         }).catch(() => {});
         couponClaimed = false;
       }
+      if (walletReserved) {
+        await db("rpc/wallet_release", {
+          method: "POST", body: JSON.stringify({ p_order_id: order.id }),
+        }).catch(() => {});
+        walletReserved = false;
+      }
       return send(res, 502, { error: "payment_provider_error" });
     }
     stage = "save_preference";
@@ -308,9 +419,16 @@ module.exports = async (req, res) => {
     await dispatchPendingPush().catch((err) => logServerError("push", "checkout_dispatch", err));
     const testMode = await detectMpTestMode();
     const checkoutUrl = chooseCheckoutUrl(pref, testMode);
-    return send(res, 200, { orderId: order.id, checkoutUrl, couponCode, discountCents, totalCents });
+    return send(res, 200, { orderId: order.id, checkoutUrl, couponCode, discountCents, walletCents, totalCents });
   } catch (err) {
     logServerError("checkout", stage, err);
+    if (orderIdForCleanup) {
+      // Reserva da carteira volta se a cobrança não foi gerada
+      // (wallet_release é idempotente e ignora pedido sem reserva).
+      await db("rpc/wallet_release", {
+        method: "POST", body: JSON.stringify({ p_order_id: orderIdForCleanup }),
+      }).catch(() => {});
+    }
     if (couponClaimed && couponCodeForCleanup) {
       // Cobrança não foi entregue ao cliente: devolve o uso do cupom.
       await db("rpc/release_coupon_use", {
