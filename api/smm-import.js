@@ -1,6 +1,6 @@
 const { configured, send, db, authUser, readJson, logServerError } = require("./_lib");
 const { smmConfigured, createSmmClient } = require("./_smm");
-const { planImport, planReprice } = require("./_ggram-import");
+const { planImport, planReprice, planCleanup } = require("./_ggram-import");
 const { planImages } = require("./_ggram-images");
 const { planFixImages } = require("./_product-images");
 
@@ -16,7 +16,7 @@ module.exports = async (req, res) => {
     const [profile] = await db(`profiles?id=eq.${user.id}&select=is_admin`);
     if (!profile || !profile.is_admin) return send(res, 403, { error: "admin_only" });
     const body = await readJson(req);
-    const mode = ["apply", "undo", "reprice_preview", "reprice_apply", "reprice_undo", "images_preview", "images_apply", "fix_images_preview", "fix_images_apply"].includes(body.mode) ? body.mode : "preview";
+    const mode = ["apply", "undo", "reprice_preview", "reprice_apply", "reprice_undo", "images_preview", "images_apply", "fix_images_preview", "fix_images_apply", "cleanup_preview", "cleanup_apply", "cleanup_undo"].includes(body.mode) ? body.mode : "preview";
 
     if (mode === "undo") {
       const ids = (Array.isArray(body.createdIds) ? body.createdIds : []).slice(0, 2000);
@@ -94,10 +94,40 @@ module.exports = async (req, res) => {
       return send(res, 200, { ok: true, mode, updated, kept, unchanged, examples });
     }
 
+    if (mode === "cleanup_undo") {
+      const ids = (Array.isArray(body.hiddenIds) ? body.hiddenIds : []).slice(0, 2000)
+        .filter((id) => String(id).startsWith("ggram_"));
+      let restored = 0;
+      for (let i = 0; i < ids.length; i += 100) {
+        const chunk = ids.slice(i, i + 100).map(encodeURIComponent).join(",");
+        await db(`products?id=in.(${chunk})`, { method: "PATCH", body: JSON.stringify({ active: true }), prefer: "return=minimal" });
+        restored += Math.min(100, ids.length - i);
+      }
+      return send(res, 200, { ok: true, restored });
+    }
+
     stage = "provider_services";
     const servicesResult = await createSmmClient().listServices();
     if (!servicesResult.ok || !Array.isArray(servicesResult.data)) {
       return send(res, 502, { error: "provider_services_failed" });
+    }
+    if (mode === "cleanup_preview" || mode === "cleanup_apply") {
+      stage = "load_imported_cleanup";
+      const imported = await db("products?id=like.ggram_*&select=id,name,price,active,smm_service_id,smm_quantity&limit=2000");
+      const { changes, kept, skipped } = planCleanup(imported, servicesResult.data);
+      const examples = changes.slice(0, 10);
+      if (mode === "cleanup_preview") {
+        return send(res, 200, { ok: true, mode, total: changes.length, kept, skipped, examples });
+      }
+      stage = "hide_weird";
+      const hiddenIds = changes.map((c) => c.id);
+      let hidden = 0;
+      for (let i = 0; i < hiddenIds.length; i += 100) {
+        const chunk = hiddenIds.slice(i, i + 100).map(encodeURIComponent).join(",");
+        await db(`products?id=in.(${chunk})`, { method: "PATCH", body: JSON.stringify({ active: false }), prefer: "return=minimal" });
+        hidden += Math.min(100, hiddenIds.length - i);
+      }
+      return send(res, 200, { ok: true, mode, hidden, hiddenIds, kept, skipped, examples });
     }
     if (mode === "reprice_preview" || mode === "reprice_apply") {
       stage = "load_imported";
@@ -124,7 +154,7 @@ module.exports = async (req, res) => {
 
     stage = "load_existing";
     const existing = await db("products?select=smm_service_id,smm_quantity&limit=2000");
-    const { plan, skippedExcluded, skippedDuplicate } = planImport(servicesResult.data, existing);
+    const { plan, skippedExcluded, skippedDuplicate, skippedWeird } = planImport(servicesResult.data, existing);
     const byCategory = {};
     for (const p of plan) byCategory[p.category] = (byCategory[p.category] || 0) + 1;
     const examples = plan.slice(0, 8).map((p) => ({
@@ -132,7 +162,7 @@ module.exports = async (req, res) => {
     }));
 
     if (mode === "preview") {
-      return send(res, 200, { ok: true, mode, total: plan.length, byCategory, examples, skippedExcluded, skippedDuplicate });
+      return send(res, 200, { ok: true, mode, total: plan.length, byCategory, examples, skippedExcluded, skippedDuplicate, skippedWeird });
     }
 
     stage = "insert_products";
@@ -142,7 +172,7 @@ module.exports = async (req, res) => {
       const inserted = await db("products", { method: "POST", body: JSON.stringify(chunk) });
       for (const row of Array.isArray(inserted) ? inserted : []) createdIds.push(row.id);
     }
-    return send(res, 200, { ok: true, mode, created: createdIds.length, createdIds, byCategory, skippedExcluded, skippedDuplicate });
+    return send(res, 200, { ok: true, mode, created: createdIds.length, createdIds, byCategory, skippedExcluded, skippedDuplicate, skippedWeird });
   } catch (err) {
     logServerError("smm-import", stage, err);
     return send(res, 502, {

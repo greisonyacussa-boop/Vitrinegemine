@@ -1115,6 +1115,9 @@
             <button onclick="repriceGgramImported('reprice_preview')" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">Reajustar importados (tabela antiga)</button>
             <button id="ggramRepriceApplyBtn" onclick="repriceGgramImported('reprice_apply')" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar reajuste</button>
             <button id="ggramRepriceUndoBtn" onclick="undoGgramReprice()" class="hidden px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer reajuste</button>
+            <button onclick="cleanupGgramImported('cleanup_preview')" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold">Limpar importados estranhos</button>
+            <button id="ggramCleanupApplyBtn" onclick="cleanupGgramImported('cleanup_apply')" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar limpeza (ocultar)</button>
+            <button id="ggramCleanupUndoBtn" onclick="undoGgramCleanup()" class="hidden px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer limpeza</button>
             <button id="ggramImportUndoBtn" onclick="undoGgramImport()" class="hidden px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer importação</button>
             <button id="ggramUndoBtn" onclick="undoGgramSync()" class="hidden px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer última sincronização</button>
           </div>
@@ -1590,7 +1593,7 @@
     const cats = Object.entries(data.byCategory || {}).map(([c, n]) => `${esc(c)}: ${n}`).join(' • ');
     if (box) box.innerHTML = `<p><b class="text-gray-200">${data.total} produtos</b> serão criados (preço = custo + 200%, mínimo R$ 4,90). ${cats}</p>` +
       (data.examples || []).map((e) => `<p>${esc(e.name)} — custo R$ ${Number(e.cost).toFixed(2)} → venda R$ ${Number(e.price).toFixed(2)}</p>`).join('') +
-      `<p>Ignorados: ${data.skippedExcluded || 0} internos/excluídos, ${data.skippedDuplicate || 0} já existentes.</p>`;
+      `<p>Ignorados: ${data.skippedExcluded || 0} internos/excluídos, ${data.skippedDuplicate || 0} já existentes, ${data.skippedWeird || 0} estranhos (nome sem rede/tipo ou preço absurdo).</p>`;
   };
   window.undoGgramImport = async function () {
     if (!ggramCreatedIds?.length) return;
@@ -1649,6 +1652,36 @@
     ggramRepricePrevious = null;
     document.getElementById('ggramRepriceUndoBtn')?.classList.add('hidden');
     showToast('Reajuste desfeito, preços anteriores restaurados.', 'success');
+  };
+
+  let ggramHiddenIds = null;
+  window.cleanupGgramImported = async function (mode) {
+    const box = document.getElementById('ggramSyncReport');
+    if (box) box.textContent = mode === 'cleanup_apply' ? 'Ocultando importados estranhos…' : 'Conferindo importados estranhos…';
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const res = await fetch('/api/smm-import', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData?.session?.access_token || ''}` }, body: JSON.stringify({ mode }) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { if (box) box.innerHTML = `<span class="text-red-300">Não foi possível limpar (${esc(data.error || 'erro')}${data.stage ? ' • ' + esc(data.stage) : ''}).</span>`; return; }
+    if (mode === 'cleanup_apply') {
+      ggramHiddenIds = data.hiddenIds || [];
+      document.getElementById('ggramCleanupUndoBtn')?.classList.toggle('hidden', !ggramHiddenIds.length);
+      document.getElementById('ggramCleanupApplyBtn')?.classList.add('hidden');
+      showToast(`${data.hidden} importado(s) estranhos ocultados!`, 'success');
+      if (box) box.textContent = `${data.hidden} produtos estranhos ocultados da loja (não apagados). ${data.kept || 0} importados normais mantidos.`;
+      return;
+    }
+    document.getElementById('ggramCleanupApplyBtn')?.classList.toggle('hidden', !data.total);
+    if (box) box.innerHTML = `<p><b class="text-gray-200">${data.total} importados estranhos</b> serão ocultados (sem apagar): nome sem rede/tipo, preço acima de R$ 200 ou custo unitário absurdo. ${data.kept || 0} normais ficam.</p>` +
+      (data.examples || []).map((e) => `<p>${esc(e.name)} — R$ ${Number(e.price).toFixed(2)} (${esc((e.reasons || []).join(', '))})</p>`).join('');
+  };
+  window.undoGgramCleanup = async function () {
+    if (!ggramHiddenIds?.length) return;
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const res = await fetch('/api/smm-import', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData?.session?.access_token || ''}` }, body: JSON.stringify({ mode: 'cleanup_undo', hiddenIds: ggramHiddenIds }) });
+    if (!res.ok) { showToast('Não foi possível desfazer a limpeza.', 'error'); return; }
+    ggramHiddenIds = null;
+    document.getElementById('ggramCleanupUndoBtn')?.classList.add('hidden');
+    showToast('Limpeza desfeita, produtos voltaram a aparecer.', 'success');
   };
 
   window.adminSendManual = async function (orderItemId) {

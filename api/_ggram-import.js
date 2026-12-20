@@ -3,6 +3,8 @@ const { imageFor } = require("./_ggram-images");
 const EXCLUDED_CATEGORY = /private|ban|interno|nao trocar|não trocar|outros/i;
 const MARKUP = 3; // custo + 200%
 const MIN_PRICE = 4.9;
+const MAX_PRICE = 200;
+const MAX_UNIT_COST = 0.5; // R$ por unidade; acima disso é rate estranha/código interno
 
 function norm(t) {
   return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -37,19 +39,51 @@ function targetHint(service) {
   if (/visualiz|view|reprodu|play|story|live/.test(t)) return "Informe o link do vídeo/publicação no campo do pedido. Conteúdo precisa estar público durante a entrega.";
   return "Informe o link ou usuário (sem @) no campo do pedido. Perfil/conteúdo precisa estar público durante a entrega.";
 }
+
+const NETWORK_WORDS = ["instagram","tiktok","youtube","facebook","twitter","telegram","kwai","twitch","threads","spotify","kwai","pinterest","linkedin","discord","whatsapp"];
+const TYPE_WORDS = ["seguidor","curtida","comentario","visualiz","inscrito","membro","compartilh","reacao","salvamento","reprodu","play","story","stories","live","voto","assinante","view","like","follower","subscriber","comment","share","save","ouvinte","stream","acesso","conta","premium","canal","grupo","pagina","perfil","reel","video","foto","post"];
+function isRecognizableName(name) {
+  const t = norm(name).replace(/^[\d.,\s]+/, "");
+  const words = t.split(/[^a-z]+/).filter(Boolean);
+  if (words.length < 2) return false;
+  return NETWORK_WORDS.some((w) => t.includes(w)) || TYPE_WORDS.some((w) => t.includes(w));
+}
+function weirdReasons(product, service) {
+  const reasons = [];
+  if (!isRecognizableName(product.name)) reasons.push("nome sem rede/tipo reconhecível");
+  if (Number(product.price) > MAX_PRICE) reasons.push(`preço acima de R$ ${MAX_PRICE}`);
+  const quantity = Number(product.smm_quantity) || 0;
+  if (service && Number(service.rate) / 1000 > MAX_UNIT_COST) reasons.push("custo unitário absurdo");
+  else if (!service && quantity > 0 && Number(product.price) / quantity > 2) reasons.push("preço por unidade absurdo");
+  return reasons;
+}
+function planCleanup(products, services) {
+  const byId = new Map((services || []).map((s) => [String(s.service), s]));
+  const changes = []; let kept = 0, skipped = 0;
+  for (const prod of products || []) {
+    if (!String(prod.id || "").startsWith("ggram_")) { skipped += 1; continue; }
+    if (prod.active === false) { skipped += 1; continue; }
+    const reasons = weirdReasons(prod, byId.get(String(prod.smm_service_id)));
+    if (!reasons.length) { kept += 1; continue; }
+    changes.push({ id: prod.id, name: prod.name, price: Number(prod.price), reasons });
+  }
+  return { changes, kept, skipped };
+}
 function planImport(services, existingProducts) {
   const existing = new Set((existingProducts || [])
     .filter((p) => p.smm_service_id)
     .map((p) => `${p.smm_service_id}:${p.smm_quantity}`));
   const plan = [];
-  let skippedExcluded = 0, skippedDuplicate = 0;
+  let skippedExcluded = 0, skippedDuplicate = 0, skippedWeird = 0;
   for (const service of services || []) {
     if (!service || !service.service || EXCLUDED_CATEGORY.test(service.category || "") || EXCLUDED_CATEGORY.test(service.name || "")) {
       skippedExcluded += 1; continue;
     }
+    if (!isRecognizableName(service.name)) { skippedWeird += 1; continue; }
     for (const quantity of packagesFor(service)) {
       if (existing.has(`${service.service}:${quantity}`)) { skippedDuplicate += 1; continue; }
       const { cost, price } = priceFor(service, quantity);
+      if (price > MAX_PRICE || Number(service.rate) / 1000 > MAX_UNIT_COST) { skippedWeird += 1; continue; }
       plan.push({
         id: `ggram_${service.service}_${quantity}`,
         name: `${quantity.toLocaleString("pt-BR")} ${String(service.name).trim()}`.slice(0, 180),
@@ -64,7 +98,7 @@ function planImport(services, existingProducts) {
       });
     }
   }
-  return { plan, skippedExcluded, skippedDuplicate };
+  return { plan, skippedExcluded, skippedDuplicate, skippedWeird };
 }
 // Tabela antiga dele por quantidade do pacote.
 const TABLE = [[100,10],[250,20],[500,35],[1000,60]];
@@ -98,4 +132,4 @@ function planReprice(products, services) {
   }
   return { changes, unchanged, skipped };
 }
-module.exports = { planImport, packagesFor, priceFor, networkOf, MIN_PRICE, MARKUP, tablePrice, repriceFor, planReprice };
+module.exports = { planImport, packagesFor, priceFor, networkOf, MIN_PRICE, MARKUP, MAX_PRICE, isRecognizableName, weirdReasons, planCleanup, tablePrice, repriceFor, planReprice };
