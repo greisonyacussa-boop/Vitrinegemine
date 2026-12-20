@@ -979,6 +979,7 @@
     let storeConfigured = false;
     let smmConfigured = false;
     let iptvConfigured = false;
+    let iptvProvidersConfigured = {};
     let supportWhatsapp = '5521996946520';
 
     async function initStoreConfig() {
@@ -991,6 +992,7 @@
         storeConfigured = Boolean(cfg.configured);
         smmConfigured = Boolean(cfg.smmConfigured);
         iptvConfigured = Boolean(cfg.iptvConfigured);
+        iptvProvidersConfigured = cfg.iptvProvidersConfigured || {};
         if (cfg.supportWhatsapp) supportWhatsapp = String(cfg.supportWhatsapp).replace(/\D/g, '');
         isCloudMode = Boolean(
           SUPABASE_URL.startsWith('https://') &&
@@ -2527,7 +2529,14 @@
         return smmConfigured && p.smmServiceId && p.smmQuantity ? 10 : 0;
       }
       if (p.deliveryType === 'iptv') {
-        return iptvConfigured && p.iptvPlanId && p.iptvPackageIptv && p.iptvPackageP2p && p.iptvDurationDays ? 10 : 0;
+        // Por servidor: Granorbit não usa plano/pacotes do Warez, só a
+        // duração. Estoque manual não conta (criadores põem 999).
+        const providerId = String(p.iptvProviderId || 'wmanage').toLowerCase();
+        const configured = providerId in iptvProvidersConfigured
+          ? Boolean(iptvProvidersConfigured[providerId]) : iptvConfigured;
+        if (!configured || !(Number(p.iptvDurationDays) > 0)) return 0;
+        if (providerId === 'granorbit') return 10;
+        return p.iptvPlanId && p.iptvPackageIptv && p.iptvPackageP2p ? 10 : 0;
       }
       return Number(p.stock || 0);
     }

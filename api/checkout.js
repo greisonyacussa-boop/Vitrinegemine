@@ -80,7 +80,7 @@ module.exports = async (req, res) => {
         return send(res, 409, { error: "iptv_not_configured", product: p.name });
       }
       p.iptv_provider_id = provider.id;
-      if (!iptvProductReady(p)) {
+      if (!iptvProductReady(p, provider)) {
         return send(res, 409, { error: "iptv_product_unconfigured", product: p.name });
       }
     }
