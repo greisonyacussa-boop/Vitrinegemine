@@ -6,6 +6,7 @@ const { buildPreference } = require("./_preference");
 const { handleIptvTrial } = require("./_iptv-trial");
 const { handleIptvActivateApp } = require("./_iptv-activate");
 const { canActOnOrder, validateRepay, paymentsSearchUrl, findApprovedPayment } = require("./_orders");
+const { pushConfigured, validSubscription, validPushEndpoint, sendPush, dispatchPendingPush } = require("./_push");
 
 // Customer actions on their own pending orders (Meus pedidos):
 //  - cancel: cancels an awaiting_payment order (no stock/delivery effect,
@@ -27,11 +28,76 @@ module.exports = async (req, res) => {
   const body = await readJson(req);
   const action = String(body.action || "");
   const orderId = String(body.orderId || "");
-  if (!["cancel", "pay", "sync", "iptv_trial", "iptv_activate_app"].includes(action)) {
+  if (!["cancel", "pay", "sync", "iptv_trial", "iptv_activate_app", "push_subscribe", "push_unsubscribe", "push_test", "push_dispatch"].includes(action)) {
     return send(res, 400, { error: "invalid_action" });
   }
 
   try {
+    // Push neste aparelho (cliente e admin): assinar, desassinar,
+    // testar e despachar notificações pendentes. Reaproveita esta
+    // função para não estourar o limite de funções do plano Hobby.
+    if (action.startsWith("push_")) {
+      if (!pushConfigured()) {
+        return send(res, 503, { error: "push_not_configured", stage: "vapid_config", message: "Notificações push em ativação: faltam as chaves VAPID na Vercel." });
+      }
+      if (action === "push_dispatch") {
+        const result = await dispatchPendingPush();
+        return send(res, 200, { ok: true, ...result });
+      }
+      if (action === "push_subscribe") {
+        const subscription = validSubscription(body.subscription);
+        if (!subscription) return send(res, 400, { error: "invalid_subscription", stage: "validate_subscription", message: "Assinatura de notificação inválida neste aparelho." });
+        try {
+          await db("push_subscriptions?on_conflict=endpoint", {
+            method: "POST",
+            prefer: "resolution=merge-duplicates,return=minimal",
+            body: JSON.stringify({
+              user_id: user.id,
+              endpoint: subscription.endpoint,
+              p256dh: subscription.p256dh,
+              auth: subscription.auth,
+              user_agent: String(body.userAgent || "").slice(0, 300) || null,
+              updated_at: new Date().toISOString(),
+            }),
+          });
+        } catch (err) {
+          logServerError("push", "subscribe", err);
+          return send(res, 502, { error: "push_subscribe_failed", stage: "save_subscription", status: err.status || null, message: "Não foi possível salvar este aparelho. A migration de push já foi rodada no vitrinegr?" });
+        }
+        return send(res, 200, { ok: true });
+      }
+      if (action === "push_unsubscribe") {
+        const endpoint = validPushEndpoint(body.endpoint);
+        if (!endpoint) return send(res, 400, { error: "invalid_subscription" });
+        await db(`push_subscriptions?user_id=eq.${user.id}&endpoint=eq.${encodeURIComponent(endpoint)}`, { method: "DELETE" })
+          .catch((err) => logServerError("push", "unsubscribe", err));
+        return send(res, 200, { ok: true });
+      }
+      // push_test: direto para os aparelhos do próprio usuário.
+      let subscriptions = [];
+      try {
+        subscriptions = await db(`push_subscriptions?user_id=eq.${user.id}&select=id,endpoint,p256dh,auth&limit=20`);
+      } catch (err) {
+        logServerError("push", "test_list", err);
+        return send(res, 502, { error: "push_test_failed", stage: "list_subscriptions", status: err.status || null, message: "Não foi possível listar seus aparelhos. A migration de push já foi rodada no vitrinegr?" });
+      }
+      let sent = 0;
+      for (const subscription of subscriptions || []) {
+        try {
+          const result = await sendPush(subscription, {
+            title: "UltraView",
+            body: "Teste de notificação: pedido, entrega, chat e comunicado chegam assim, mesmo com o site fechado.",
+            url: "/?notificacoes=1",
+            tag: "ultraview-teste",
+          });
+          if (result.ok) sent += 1;
+          else if (result.gone) {
+            await db(`push_subscriptions?id=eq.${subscription.id}`, { method: "DELETE" }).catch(() => {});
+          } else logServerError("push", "test_rejected", { status: result.status });
+        } catch (err) { logServerError("push", "test_send", err); }
+      }
+      return send(res, 200, { ok: true, sent, devices: (subscriptions || []).length });
+    }
     if (action === "iptv_trial") return await handleIptvTrial(req, res, user, body);
     if (action === "iptv_activate_app") return await handleIptvActivateApp(req, res, user, body);
     if (action === "sync") {
@@ -79,6 +145,7 @@ module.exports = async (req, res) => {
           try { await processIptvItems(order.id); } catch (err) {
             logServerError("order-action", "sync_iptv", err);
           }
+          await dispatchPendingPush().catch((err) => logServerError("push", "sync_dispatch", err));
           updated += 1;
         }
       }

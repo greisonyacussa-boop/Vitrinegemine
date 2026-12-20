@@ -1,0 +1,19 @@
+{
+  "name": "UltraView Digital Store",
+  "short_name": "UltraView",
+  "description": "Produtos digitais com entrega na plataforma: streaming, IA, IPTV, redes sociais e licenças.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0f",
+  "theme_color": "#0a0a0f",
+  "icons": [
+    {
+      "src": "/assets/img/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

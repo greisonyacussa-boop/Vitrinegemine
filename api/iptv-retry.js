@@ -1,4 +1,5 @@
 const { configured, send, readJson, db, authUser } = require("./_lib");
+const { dispatchPendingPush } = require("./_push");
 const { sendIptvItem } = require("./_iptv");
 
 // Reenvio manual (só admin) de item IPTV que caiu para a fila manual.
@@ -36,6 +37,7 @@ module.exports = async (req, res) => {
     );
     if (!Array.isArray(reset) || !reset.length) return send(res, 409, { error: "not_retryable" });
     const result = await sendIptvItem(reset[0]);
+    await dispatchPendingPush().catch(() => {});
     return send(res, 200, { ok: Boolean(result.sent), uncertain: Boolean(result.uncertain) });
   } catch (err) {
     return send(res, 500, { error: "retry_failed" });
