@@ -929,14 +929,7 @@
       <section class="mb-8"><h2 class="text-lg font-extrabold text-white mb-3">Categorias</h2>
       <div class="flex gap-2.5 overflow-x-auto pb-2">${cats.map((c)=>`<button onclick="selectCategory('${esc(c)}');document.getElementById('categoryTabs').scrollIntoView({behavior:'smooth',block:'center'})" class="shrink-0 px-4 py-3 rounded-2xl bg-[#13131f] border border-white/10 hover:border-violet-500/40 text-left"><span class="block text-sm font-bold text-white">${esc(c)}</span><span class="text-[11px] text-gray-500">${active.filter((p)=>p.category===c).length} produto(s)</span></button>`).join('')}</div></section>
       ${row('Em destaque', featured.length?featured:popular.slice(0,6))}
-      ${row('Mais procurados', popular)}
-      <section class="mb-8 rounded-2xl bg-gradient-to-r from-[#161627] to-[#122029] border border-violet-500/30 p-5">
-        <h2 class="text-base font-extrabold text-white">Compra protegida na UltraView</h2>
-        <div class="grid sm:grid-cols-3 gap-3 mt-3 text-xs text-gray-300">
-          <p><b class="text-white">1. Você paga online</b><br>Pix, cartão ou boleto pelo Mercado Pago.</p>
-          <p><b class="text-white">2. Entrega na plataforma</b><br>Automática na hora ou manual em Meus pedidos.</p>
-          <p><b class="text-white">3. Chat do pedido</b><br>Fale com a UltraView dentro da sua compra.</p>
-        </div></section>`;
+      ${row('Mais procurados', popular)}`;
   };
 
   // ---------- Admin flag (perfil com is_admin) ----------
