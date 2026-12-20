@@ -2886,6 +2886,177 @@
       }).join('');
     }
 
+    // Busca fácil da vitrine: sem acento, termos em qualquer ordem,
+    // sinônimos comuns, quantidades em vários formatos (10 mil, 10k,
+    // 10.000 e 10000 são a mesma coisa) e tolerância a erro de digitação
+    // (seguindores, instagran, letra trocada ou faltando) para qualquer
+    // produto. Se nada casar, a vitrine mostra os produtos mais próximos.
+    const SEARCH_SYNONYMS = {
+      insta: 'instagram', ig: 'instagram', instagran: 'instagram',
+      tt: 'tiktok', tik: 'tiktok', tok: 'tiktok',
+      yt: 'youtube', you: 'youtube', tube: 'youtube',
+      face: 'facebook', fb: 'facebook',
+      zap: 'whatsapp', whats: 'whatsapp', wpp: 'whatsapp',
+      seguidor: 'seguidor', seguidores: 'seguidor', follower: 'seguidor', followers: 'seguidor', seg: 'seguidor',
+      curtida: 'curtida', curtidas: 'curtida', like: 'curtida', likes: 'curtida',
+      visualizacao: 'visualizacao', visualizacoes: 'visualizacao', view: 'visualizacao', views: 'visualizacao', visual: 'visualizacao',
+      inscrito: 'inscrito', inscritos: 'inscrito', subscriber: 'inscrito', subscribers: 'inscrito', subs: 'inscrito',
+      comentario: 'comentario', comentarios: 'comentario', comment: 'comentario', comments: 'comentario',
+      compartilhamento: 'compartilhamento', compartilhamentos: 'compartilhamento', share: 'compartilhamento', shares: 'compartilhamento',
+      brasileiro: 'brasileiro', brasileiros: 'brasileiro', brasileira: 'brasileiro', brasileiras: 'brasileiro', brasil: 'brasileiro', br: 'brasileiro',
+      mundial: 'mundial', mundiais: 'mundial', internacional: 'mundial', internacionais: 'mundial', global: 'mundial',
+      mensal: 'mensal', mes: 'mensal', meses: 'mensal',
+      anual: 'anual', ano: 'anual', anos: 'anual',
+      vitalicio: 'vitalicio', vitalicia: 'vitalicio', lifetime: 'vitalicio', permanente: 'vitalicio',
+      tela: 'tela', telas: 'tela', screen: 'tela', screens: 'tela',
+      licenca: 'licenca', licencas: 'licenca', license: 'licenca',
+      premium: 'premium', premiun: 'premium',
+      gratis: 'gratis', gratuito: 'gratis', gratuita: 'gratis', free: 'gratis',
+      teste: 'teste', test: 'teste',
+      aplicativo: 'app', aplicativos: 'app', apps: 'app',
+      jogo: 'game', jogos: 'game', games: 'game',
+      filme: 'filme', filmes: 'filme', serie: 'serie', series: 'serie',
+      canal: 'canal', canais: 'canal',
+      conta: 'conta', contas: 'conta',
+      plano: 'plano', planos: 'plano', pacote: 'pacote', pacotes: 'pacote',
+    };
+    const SEARCH_STOPWORDS = new Set(['de', 'da', 'do', 'das', 'dos', 'para', 'pra', 'pro', 'com', 'e', 'o', 'a', 'os', 'as', 'um', 'uma', 'em', 'no', 'na', 'por', 'ao', 'the', 'of']);
+    const SEARCH_MULTIPLIERS = { k: 1000, mil: 1000, milhao: 1000000, milhoes: 1000000, mi: 1000000, m: 1000000 };
+
+    function searchNorm(t) {
+      return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    }
+    // Token canônico: sinônimo, plural simples e grafias equivalentes.
+    function searchCanonToken(token) {
+      let t = searchNorm(token).replace(/[^a-z0-9]/g, '');
+      if (!t) return '';
+      if (SEARCH_SYNONYMS[t]) return SEARCH_SYNONYMS[t];
+      t = t.replace(/ph/g, 'f').replace(/y/g, 'i');
+      if (SEARCH_SYNONYMS[t]) return SEARCH_SYNONYMS[t];
+      if (t.length > 4 && t.endsWith('coes')) t = `${t.slice(0, -4)}cao`;
+      else if (t.length > 5 && t.endsWith('es')) t = t.slice(0, -2);
+      else if (t.length > 3 && t.endsWith('s')) t = t.slice(0, -1);
+      return SEARCH_SYNONYMS[t] || t;
+    }
+    // Quebra o texto em tokens canônicos, juntando quantidades:
+    // "10 mil", "10k", "10.000", "10,5 mil" e "10000" viram "10000"/"10500".
+    function searchTokens(text) {
+      const raw = searchNorm(text)
+        .replace(/(\d)[.,](\d{3})\b/g, '$1$2')
+        .replace(/(\d)[.,](\d{3})\b/g, '$1$2')
+        .split(/[^a-z0-9.,]+/)
+        .filter(Boolean);
+      const tokens = [];
+      for (let i = 0; i < raw.length; i += 1) {
+        const part = raw[i];
+        const attached = part.match(/^(\d+(?:[.,]\d+)?)(k|m|mi|mil|milhao|milhoes)$/);
+        if (attached) {
+          tokens.push(String(Math.round(parseFloat(attached[1].replace(',', '.')) * SEARCH_MULTIPLIERS[attached[2]])));
+          continue;
+        }
+        if (/^\d+(?:[.,]\d+)?$/.test(part)) {
+          const next = raw[i + 1];
+          if (next && SEARCH_MULTIPLIERS[next]) {
+            tokens.push(String(Math.round(parseFloat(part.replace(',', '.')) * SEARCH_MULTIPLIERS[next])));
+            i += 1;
+          } else {
+            tokens.push(String(Math.round(parseFloat(part.replace(',', '.')))));
+          }
+          continue;
+        }
+        if (SEARCH_MULTIPLIERS[part] && part !== 'm') continue; // "mil" solto não filtra
+        const canon = searchCanonToken(part);
+        if (canon && !SEARCH_STOPWORDS.has(canon)) tokens.push(canon);
+      }
+      return tokens;
+    }
+    // Distância de edição com transposição (letra trocada conta 1).
+    function searchEditDistance(a, b, limit) {
+      if (Math.abs(a.length - b.length) > limit) return limit + 1;
+      let prev2 = null;
+      let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+      for (let i = 1; i <= a.length; i += 1) {
+        const cur = [i];
+        let rowMin = i;
+        for (let j = 1; j <= b.length; j += 1) {
+          let cost = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+          if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+            cost = Math.min(cost, prev2[j - 2] + 1);
+          }
+          cur.push(cost);
+          if (cost < rowMin) rowMin = cost;
+        }
+        if (rowMin > limit) return limit + 1;
+        prev2 = prev;
+        prev = cur;
+      }
+      return prev[b.length];
+    }
+    function searchTokenMatches(queryToken, hayToken) {
+      if (queryToken === hayToken) return true;
+      const qNum = /^\d+$/.test(queryToken);
+      const hNum = /^\d+$/.test(hayToken);
+      if (qNum || hNum) return false; // número só casa exato: 10 não é 10000
+      if (queryToken.length >= 3 && hayToken.startsWith(queryToken)) return true;
+      if (hayToken.length >= 3 && queryToken.startsWith(hayToken)) return true;
+      if (queryToken.length < 4) return false;
+      const limit = queryToken.length >= 8 ? 2 : 1;
+      return searchEditDistance(queryToken, hayToken, limit) <= limit;
+    }
+    function productSearchTokens(p) {
+      const parts = [p.name, p.description, p.category, p.badge];
+      const network = typeof socialNetworkOf === 'function' ? socialNetworkOf(p) : null;
+      if (network) parts.push(socialNetworkLabel(network));
+      if (p.category && searchNorm(p.category).trim() === 'redes sociais') parts.push('redes sociais');
+      const provider = typeof iptvProviderOf === 'function' ? iptvProviderOf(p) : null;
+      if (provider) parts.push(iptvProviderLabel(provider), provider);
+      if (p.smmQuantity) parts.push(String(p.smmQuantity));
+      if (p.iptvConnections) parts.push(`${p.iptvConnections} tela`);
+      if (p.iptvDurationDays) parts.push(`${p.iptvDurationDays} dias`);
+      return [...new Set(parts.flatMap((part) => searchTokens(part || '')))];
+    }
+    function productMatchesSearch(p, query) {
+      const queryTokens = searchTokens(query);
+      if (queryTokens.length === 0) return true;
+      const hayTokens = productSearchTokens(p);
+      return queryTokens.every((qt) => hayTokens.some((ht) => searchTokenMatches(qt, ht)));
+    }
+    // Semelhança 0..1 de um token da busca com o melhor token do produto.
+    function searchTokenScore(queryToken, hayTokens) {
+      let best = 0;
+      for (const ht of hayTokens) {
+        if (queryToken === ht) return 1;
+        const qNum = /^\d+$/.test(queryToken);
+        const hNum = /^\d+$/.test(ht);
+        if (qNum || hNum) continue;
+        if (queryToken.length >= 3 && (ht.startsWith(queryToken) || queryToken.startsWith(ht))) {
+          best = Math.max(best, 0.9);
+          continue;
+        }
+        if (queryToken.length < 4) continue;
+        const limit = queryToken.length >= 9 ? 3 : 2;
+        const dist = searchEditDistance(queryToken, ht, limit);
+        if (dist <= limit) best = Math.max(best, 1 - dist / Math.max(queryToken.length, ht.length));
+      }
+      return best;
+    }
+    // Quando nada casa, os produtos mais próximos da busca (nunca zero à toa).
+    function closestSearchProducts(list, query, max = 24) {
+      const queryTokens = searchTokens(query);
+      if (queryTokens.length === 0) return [];
+      return list
+        .map((p) => {
+          const hayTokens = productSearchTokens(p);
+          const scores = queryTokens.map((qt) => searchTokenScore(qt, hayTokens));
+          const avg = scores.reduce((sum, s) => sum + s, 0) / scores.length;
+          return { p, avg, best: Math.max(...scores) };
+        })
+        .filter((entry) => entry.best >= 0.6 && entry.avg >= 0.45)
+        .sort((a, b) => b.avg - a.avg || b.best - a.best || String(a.p.name).localeCompare(String(b.p.name)))
+        .slice(0, max)
+        .map((entry) => entry.p);
+    }
+
     function handleSearch(val) {
       document.getElementById('searchInputDesktop').value = val;
       document.getElementById('searchInputMobile').value = val;
@@ -2995,35 +3166,46 @@
         }
       }
 
-      const filtered = products.filter((p) => {
+      const inCategory = products.filter((p) => {
         if (!p.active) return false;
         const prodCat = (p.category || '').trim().toLowerCase();
         const selCat = (selectedCategory || '').trim().toLowerCase();
         const matchesCat = selCat === 'todos' || prodCat === selCat
           || (selCat === 'redes sociais' && isSocialProduct(p));
-        const matchesSearch =
-          !searchQuery ||
-          (p.name || '').toLowerCase().includes(searchQuery) ||
-          (p.description || '').toLowerCase().includes(searchQuery) ||
-          prodCat.includes(searchQuery) ||
-          socialNorm(socialNetworkLabel(socialNetworkOf(p))).includes(socialNorm(searchQuery));
         const matchesProvider = selectedCategory !== 'IPTV' || selectedIptvProvider === 'todos' || iptvProviderOf(p) === selectedIptvProvider;
         const matchesNetwork = selectedCategory !== 'Redes Sociais' || selectedSocialNetwork === 'todos' || socialNetworkOf(p) === selectedSocialNetwork;
-        return matchesCat && matchesSearch && matchesProvider && matchesNetwork;
+        return matchesCat && matchesProvider && matchesNetwork;
       });
+      let filtered = searchQuery
+        ? inCategory.filter((p) => productMatchesSearch(p, searchQuery))
+        : inCategory;
+      // Nada exato (erro de digitação maior, palavra a mais): mostra os
+      // produtos mais próximos em vez de uma tela vazia.
+      let showingClosest = false;
+      if (searchQuery && filtered.length === 0) {
+        const closest = closestSearchProducts(inCategory, searchQuery);
+        if (closest.length > 0) {
+          filtered = closest;
+          showingClosest = true;
+          if (catalogTitle) catalogTitle.textContent = 'Resultados mais próximos da busca';
+        }
+      }
 
       document.getElementById('productCountLabel').textContent = filtered.length;
+      const moreLabel = document.getElementById('catalogMoreLabel');
 
       if (filtered.length === 0) {
         grid.innerHTML = '';
+        if (moreLabel) moreLabel.textContent = '';
         emptyState.classList.remove('hidden');
         return;
       }
 
       emptyState.classList.add('hidden');
       const visible = filtered.slice(0, catalogVisibleCount);
-      const moreLabel = document.getElementById('catalogMoreLabel');
-      if (moreLabel) moreLabel.textContent = filtered.length > visible.length ? `Mostrando ${visible.length} de ${filtered.length} produtos — role para carregar mais` : '';
+      if (moreLabel) moreLabel.textContent = showingClosest
+        ? 'Não achamos exatamente isso — mostrando os produtos mais próximos.'
+        : (filtered.length > visible.length ? `Mostrando ${visible.length} de ${filtered.length} produtos — role para carregar mais` : '');
       grid.innerHTML = visible
         .map((p) => {
           const isOut = effectiveStock(p) <= 0;
@@ -3475,7 +3657,7 @@
       const fNoMsg = document.getElementById('adminFilterNoMessage')?.checked;
 
       const list = products.filter((p) =>
-        (!query || p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query)) &&
+        (!query || productMatchesSearch(p, query)) &&
         (!fCat || p.category === fCat) &&
         (!fDel || (p.deliveryType || 'manual') === fDel) &&
         (!fNoMsg || (p.deliveryType === 'auto' && !p.hasDeliveryMessage))
