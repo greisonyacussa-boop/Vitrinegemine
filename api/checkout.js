@@ -2,6 +2,28 @@ const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl, logServerEr
 const { smmConfigured, normalizeTarget, providerQuantity } = require("./_smm");
 const { iptvProductReady, loadIptvProvider, providerReady } = require("./_iptv");
 const { buildPreference } = require("./_preference");
+const { normalizeCouponCode, computeCouponDiscount, COUPON_ERROR_MESSAGES } = require("./_coupon");
+
+// Cupom pelo código (service role; a tabela não é pública). Migration
+// pendente vira coupon_unavailable, nunca desconto inventado.
+async function loadCoupon(rawCode) {
+  const code = normalizeCouponCode(rawCode);
+  if (!code) return { error: "coupon_not_found" };
+  try {
+    const rows = await db(`coupons?code=eq.${encodeURIComponent(code)}&select=*`);
+    return { code, coupon: (rows && rows[0]) || null };
+  } catch (err) {
+    if (err && [400, 404].includes(err.status)) return { error: "coupon_unavailable", status: err.status };
+    throw err;
+  }
+}
+function couponError(res, result) {
+  return send(res, result.error === "coupon_unavailable" ? 503 : 409, {
+    error: result.error,
+    message: COUPON_ERROR_MESSAGES[result.error] || "Cupom inválido.",
+    ...(result.minSubtotalCents ? { minSubtotalCents: result.minSubtotalCents } : {}),
+  });
+}
 
 // Creates an order from the cart and a Mercado Pago Checkout Pro preference.
 // Prices always come from the database, never from the browser.
@@ -9,6 +31,10 @@ module.exports = async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
   if (!configured()) return send(res, 503, { error: "store_not_configured" });
 
+  const body = await readJson(req);
+  // Validar cupom no carrinho não exige login (só confere o código que o
+  // cliente já tem); gerar o pedido continua exigindo conta.
+  const isValidateCoupon = body.action === "validate_coupon";
   let user;
   try {
     user = await authUser(req);
@@ -16,9 +42,7 @@ module.exports = async (req, res) => {
     logServerError("checkout", "auth", err);
     return send(res, 502, { error: "auth_error" });
   }
-  if (!user) return send(res, 401, { error: "login_required" });
-
-  const body = await readJson(req);
+  if (!user && !isValidateCoupon) return send(res, 401, { error: "login_required" });
   const items = Array.isArray(body.items) ? body.items : [];
   const wanted = new Map();
   for (const it of items) {
@@ -33,10 +57,31 @@ module.exports = async (req, res) => {
   }
   if (!wanted.size) return send(res, 400, { error: "empty_cart" });
 
+  if (isValidateCoupon) {
+    try {
+      const ids = [...wanted.keys()].join(",");
+      const rows = await db(`products?id=in.(${ids})&active=eq.true&select=id,price`);
+      if (!rows || rows.length !== wanted.size) return send(res, 409, { error: "product_unavailable" });
+      const subtotalCents = rows.reduce(
+        (sum, r) => sum + Math.round(Number(r.price) * 100) * wanted.get(r.id).qty, 0);
+      const loaded = await loadCoupon(body.couponCode);
+      if (loaded.error) return couponError(res, loaded);
+      const result = computeCouponDiscount(loaded.coupon, subtotalCents);
+      if (!result.ok) return couponError(res, result);
+      return send(res, 200, { ok: true, ...result });
+    } catch (err) {
+      logServerError("checkout", "validate_coupon", err);
+      return send(res, 502, { error: "database_error" });
+    }
+  }
+
   // Stage tracking for safe diagnostics: on failure the server log says
   // exactly which step broke (see logServerError), while the customer only
   // gets a generic, specific-enough error code.
   let stage = "load_products";
+  let orderIdForCleanup = null;
+  let couponCodeForCleanup = null;
+  let couponClaimed = false;
   try {
     const ids = [...wanted.keys()].join(",");
     const productCols = "id,name,price,stock,delivery_type,delivery_message,smm_provider_url,smm_service_id,smm_quantity,smm_min_quantity,smm_max_quantity,iptv_plan_id,iptv_package_iptv,iptv_package_p2p,iptv_duration_days,iptv_connections,iptv_access_nexus";
@@ -102,13 +147,39 @@ module.exports = async (req, res) => {
     if (products.some((p) => !(p.price_cents > 0))) {
       return send(res, 409, { error: "product_unavailable" });
     }
-    const totalCents = products.reduce(
+    const subtotalCents = products.reduce(
       (sum, p) => sum + p.price_cents * wanted.get(p.id).qty, 0);
+    // Cupom validado no servidor, sobre os preços do banco. Total final
+    // nunca abaixo de R$ 1,00 (regra em _coupon.js).
+    let discountCents = 0;
+    let couponCode = null;
+    if (body.couponCode) {
+      stage = "coupon_validate";
+      const loaded = await loadCoupon(body.couponCode);
+      if (loaded.error) return couponError(res, loaded);
+      const result = computeCouponDiscount(loaded.coupon, subtotalCents);
+      if (!result.ok) return couponError(res, result);
+      discountCents = result.discountCents;
+      couponCode = result.code;
+    }
+    const totalCents = subtotalCents - discountCents;
     stage = "create_order";
     const [order] = await db("orders", {
       method: "POST",
-      body: JSON.stringify({ user_id: user.id, total_cents: totalCents }),
+      body: JSON.stringify({
+        user_id: user.id,
+        total_cents: totalCents,
+        // Colunas do cupom só quando há cupom: sem cupom o checkout
+        // continua funcionando mesmo antes da migration rodar.
+        ...(couponCode ? {
+          coupon_code: couponCode,
+          discount_cents: discountCents,
+          subtotal_cents: subtotalCents,
+        } : {}),
+      }),
     });
+    orderIdForCleanup = order.id;
+    couponCodeForCleanup = couponCode;
     stage = "create_order_items";
     const orderItemRows = products.map((p) => ({
         order_id: order.id,
@@ -139,6 +210,31 @@ module.exports = async (req, res) => {
       });
     }
 
+    if (couponCode) {
+      // Reserva atômica do uso: limite não estoura em compra simultânea.
+      stage = "coupon_claim";
+      let claimed = null;
+      try {
+        claimed = await db("rpc/claim_coupon_use", {
+          method: "POST",
+          body: JSON.stringify({ p_code: couponCode }),
+        });
+      } catch (err) {
+        logServerError("checkout", stage, err);
+        await db(`orders?id=eq.${order.id}`, {
+          method: "PATCH", body: JSON.stringify({ status: "cancelled" }),
+        }).catch(() => {});
+        return couponError(res, { error: "coupon_unavailable" });
+      }
+      if (!claimed || !claimed.length) {
+        await db(`orders?id=eq.${order.id}`, {
+          method: "PATCH", body: JSON.stringify({ status: "cancelled" }),
+        }).catch(() => {});
+        return couponError(res, { error: "coupon_exhausted" });
+      }
+      couponClaimed = true;
+    }
+
     stage = "mp_preference";
     const origin = baseUrl(req);
     const prefRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
@@ -147,7 +243,7 @@ module.exports = async (req, res) => {
         Authorization: `Bearer ${MP_TOKEN}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(buildPreference({ products, wanted, orderId: order.id, origin, user })),
+      body: JSON.stringify(buildPreference({ products, wanted, orderId: order.id, origin, user, discountCents })),
     });
     const pref = await prefRes.json().catch(() => ({}));
     if (!prefRes.ok) {
@@ -162,6 +258,12 @@ module.exports = async (req, res) => {
         method: "PATCH",
         body: JSON.stringify({ status: "cancelled" }),
       }).catch(() => {});
+      if (couponClaimed) {
+        await db("rpc/release_coupon_use", {
+          method: "POST", body: JSON.stringify({ p_code: couponCode }),
+        }).catch(() => {});
+        couponClaimed = false;
+      }
       return send(res, 502, { error: "payment_provider_error" });
     }
     stage = "save_preference";
@@ -174,9 +276,20 @@ module.exports = async (req, res) => {
     // trusting the prefix. Failure falls back to production init_point.
     const testMode = await detectMpTestMode();
     const checkoutUrl = chooseCheckoutUrl(pref, testMode);
-    return send(res, 200, { orderId: order.id, checkoutUrl });
+    return send(res, 200, { orderId: order.id, checkoutUrl, couponCode, discountCents, totalCents });
   } catch (err) {
     logServerError("checkout", stage, err);
+    if (couponClaimed && couponCodeForCleanup) {
+      // Cobrança não foi entregue ao cliente: devolve o uso do cupom.
+      await db("rpc/release_coupon_use", {
+        method: "POST", body: JSON.stringify({ p_code: couponCodeForCleanup }),
+      }).catch(() => {});
+      if (orderIdForCleanup) {
+        await db(`orders?id=eq.${orderIdForCleanup}`, {
+          method: "PATCH", body: JSON.stringify({ status: "cancelled" }),
+        }).catch(() => {});
+      }
+    }
     // Supabase/PostgREST failures carry an upstream status; anything else
     // (network, unexpected) stays generic. No internal detail leaves here.
     if (err && err.status) return send(res, 502, { error: "database_error" });

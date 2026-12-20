@@ -86,9 +86,18 @@ module.exports = async (req, res) => {
     }
 
     if (!/^[0-9a-f-]{36}$/i.test(orderId)) return send(res, 400, { error: "invalid_order" });
-    const [order] = await db(
-      `orders?id=eq.${orderId}&select=id,user_id,status,total_cents`
-    );
+    let order;
+    try {
+      [order] = await db(
+        `orders?id=eq.${orderId}&select=id,user_id,status,total_cents,coupon_code,discount_cents`
+      );
+    } catch (err) {
+      // Migration de cupons pendente: segue sem as colunas novas.
+      if (!err || ![400, 404].includes(err.status)) throw err;
+      [order] = await db(
+        `orders?id=eq.${orderId}&select=id,user_id,status,total_cents`
+      );
+    }
     if (!order || order.user_id !== user.id) return send(res, 404, { error: "order_not_found" });
     if (!canActOnOrder(order, user.id)) return send(res, 409, { error: "order_not_pending" });
 
@@ -98,6 +107,12 @@ module.exports = async (req, res) => {
         { method: "PATCH", body: JSON.stringify({ status: "cancelled", updated_at: new Date().toISOString() }) }
       );
       if (!rows || !rows.length) return send(res, 409, { error: "order_not_pending" });
+      // Cancelou antes de pagar: o uso do cupom volta para o cliente.
+      if (order.coupon_code) {
+        await db("rpc/release_coupon_use", {
+          method: "POST", body: JSON.stringify({ p_code: order.coupon_code }),
+        }).catch((err) => logServerError("order-action", "coupon_release", err));
+      }
       return send(res, 200, { ok: true, status: "cancelled" });
     }
 
@@ -118,12 +133,16 @@ module.exports = async (req, res) => {
     const prefProducts = items.map((it) => ({
       id: it.product_id, name: it.name_snapshot, price_cents: it.price_cents,
     }));
+    // Repagar mantém o desconto do cupom: itens são o preço cheio do
+    // snapshot, total_cents do pedido já é o valor com desconto.
+    const itemsSubtotal = items.reduce((sum, it) => sum + it.price_cents * it.quantity, 0);
+    const discountCents = Math.max(0, itemsSubtotal - Number(order.total_cents || 0));
     const wanted = new Map(items.map((it) => [it.product_id, { qty: it.quantity }]));
     const prefRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
       method: "POST",
       headers: { Authorization: `Bearer ${MP_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify(buildPreference({
-        products: prefProducts, wanted, orderId, origin: baseUrl(req), user,
+        products: prefProducts, wanted, orderId, origin: baseUrl(req), user, discountCents,
       })),
     });
     const pref = await prefRes.json().catch(() => ({}));

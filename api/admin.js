@@ -7,6 +7,7 @@ const { send } = require("./_lib");
 const HANDLERS = {
   balance: require("./_admin-balance"),
   customers: require("./_admin-customers"),
+  coupons: require("./_admin-coupons"),
   "iptv-test": require("./_iptv-test"),
   "iptv-providers": require("./_iptv-providers"),
   "iptv-products": require("./_iptv-products-handler"),
