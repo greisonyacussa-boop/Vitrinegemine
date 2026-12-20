@@ -1,4 +1,5 @@
 // Importação completa Ggram -> produtos da loja, preço custo + 200% (3x).
+const { imageFor } = require("./_ggram-images");
 const EXCLUDED_CATEGORY = /private|ban|interno|nao trocar|não trocar|outros/i;
 const MARKUP = 3; // custo + 200%
 const MIN_PRICE = 4.9;
@@ -54,7 +55,7 @@ function planImport(services, existingProducts) {
         name: `${quantity.toLocaleString("pt-BR")} ${String(service.name).trim()}`.slice(0, 180),
         category: networkOf(service),
         description: `${service.name}. Entrega automática pela plataforma após a confirmação do pagamento. ${targetHint(service)}`,
-        price, base_price: price, stock: 999, active: true,
+        price, base_price: price, stock: 999, active: true, image: imageFor(service.name, networkOf(service)),
         delivery_type: "api", smm_provider_url: "https://ggram.me/api/v2",
         smm_service_id: Number(service.service), smm_quantity: quantity,
         smm_min_quantity: Number(service.min) || null,
