@@ -622,7 +622,7 @@
     const box = document.getElementById('myOrders');
     const { data: orders, error } = await supabaseClient
       .from('orders')
-      .select('id,user_id,status,total_cents,created_at,order_items(id,product_id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_status,provider_remains,provider_start_count,deliveries(content,created_at))')
+      .select('id,user_id,status,total_cents,created_at,order_items(id,product_id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_status,provider_remains,provider_start_count,iptv_provider_id,provider_order_id,deliveries(content,created_at))')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(200);
@@ -829,6 +829,7 @@
       <div class="flex items-center justify-between mb-3"><h3 class="text-2xl font-extrabold text-white">Conversa do pedido</h3>
       <button onclick="closeOrderChat()" class="w-8 h-8 rounded-lg bg-white/5 text-gray-400"><i class="fa-solid fa-xmark"></i></button></div>
       <div id="chatMessages" class="flex-1 overflow-y-auto space-y-3 pr-2 text-base bg-[#0a0a0f]/60 border border-white/5 rounded-2xl p-4 sm:p-6">Carregando…</div>
+      <div id="iptvActivateBox"></div>
       <form onsubmit="sendOrderChat(event)" class="flex gap-3 mt-4">
         <input id="chatInput" maxlength="2000" placeholder="Escreva sua mensagem…" class="flex-1 bg-[#0a0a0f] border border-white/10 rounded-2xl px-5 py-4 text-base text-white focus:outline-none focus:border-violet-500" />
         <button class="px-7 rounded-2xl bg-violet-600 hover:bg-violet-500 text-white text-base font-semibold">Enviar</button>
@@ -836,7 +837,7 @@
     document.body.appendChild(div);
   }
   window.openOrderChat = async function (orderId) {
-    ensureChatModal(); chatOrderId = orderId; markChatSeen(orderId);
+    ensureChatModal(); chatOrderId = orderId; markChatSeen(orderId); renderIptvActivateBox(orderId);
     const m=document.getElementById('chatModal'); m.classList.remove('hidden'); m.classList.add('flex');
     await loadChat(); clearInterval(chatTimer); chatTimer=setInterval(loadChat, 8000);
   };
@@ -848,7 +849,9 @@
     if (order) (order.order_items||[]).forEach((it)=>(it.deliveries||[]).forEach((d)=>system.push({sender_role:'system',content:`Entrega liberada: ${d.content}`,created_at:d.created_at})));
     const { data, error } = await supabaseClient.from('order_messages').select('sender_role,content,created_at').eq('order_id',chatOrderId).order('created_at',{ascending:true}).limit(200);
     if (error) { box.innerHTML='<p class="text-amber-300 text-xs">Chat em ativação: rode o SQL do chat no Supabase (arquivo da migration) para liberar.</p>' + system.map(chatBubble).join(''); return; }
-    const all=[...(data||[]),...system].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+    const msgs=data||[];
+    const freshSystem=system.filter((d)=>!msgs.some((m)=>m.sender_role==='system' && (m.content===d.content || d.content.endsWith(m.content) || m.content.endsWith(d.content.replace(/^Entrega liberada: /,'')))));
+    const all=[...msgs,...freshSystem].sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
     box.innerHTML = all.length ? all.map(chatBubble).join('') : '<p class="text-gray-400 text-xs">Nenhuma mensagem ainda. Fale com a UltraView por aqui.</p>';
     box.scrollTop = box.scrollHeight;
   }
@@ -859,6 +862,37 @@
       <p class="text-[10px] opacity-70 font-semibold">${label} • ${new Date(m.created_at).toLocaleString('pt-BR')}</p>
       <p class="text-xs whitespace-pre-wrap break-all">${esc(m.content)}</p></div></div>`;
   }
+  function renderIptvActivateBox(orderId) {
+    const box=document.getElementById('iptvActivateBox'); if(!box) return;
+    const order=myOrdersCache.find((o)=>o.id===orderId);
+    const warez=order && (order.order_items||[]).some((it)=>it.delivery_type==='iptv' && it.delivery_status==='delivered' && (!it.iptv_provider_id || it.iptv_provider_id==='wmanage'));
+    if(!warez){ box.innerHTML=''; return; }
+    const apps=['Max Player','BrasilIPTV','HDPlayer','SeePlayer','Flex Player'];
+    box.innerHTML=`<form onsubmit="activateIptvApp(event)" class="mt-4 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 p-4 space-y-2">
+      <p class="text-sm font-bold text-cyan-200">Ativar aplicativo na TV</p>
+      <p class="text-xs text-gray-300">Abra o app na TV, escolha ele abaixo e informe o MAC/código do dispositivo (e a device key, se o app mostrar).</p>
+      <div class="grid sm:grid-cols-2 gap-2">
+        <select id="iptvApp" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white">${apps.map((a)=>`<option>${a}</option>`).join('')}</select>
+        <input id="iptvMac" required maxlength="80" placeholder="MAC / código do dispositivo" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+        <input id="iptvDeviceKey" maxlength="64" placeholder="Device key (se o app mostrar)" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+        <input id="iptvTvModel" maxlength="80" placeholder="Modelo da TV (opcional)" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+      </div>
+      <button class="px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-sm font-bold">Ativar aplicativo</button>
+    </form>`;
+  }
+  window.activateIptvApp = async function (e) {
+    e.preventDefault();
+    const user=await currentUser(); if(!user){ showToast('Entre na sua conta para ativar.','error'); return; }
+    const session=await supabaseClient.auth.getSession();
+    const token=session && session.data && session.data.session && session.data.session.access_token;
+    try {
+      const res=await fetch('/api/order-action',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({action:'iptv_activate_app',orderId:chatOrderId,app:document.getElementById('iptvApp').value,mac:document.getElementById('iptvMac').value.trim(),deviceKey:document.getElementById('iptvDeviceKey').value.trim(),tvModel:document.getElementById('iptvTvModel').value.trim()})});
+      const data=await res.json().catch(()=>({}));
+      if(!res.ok){ showToast(data.detail||'Não foi possível solicitar a ativação. Confira MAC/device key ou avise no chat.','error'); return; }
+      showToast('Ativação solicitada! Deixe o app aberto e aguarde alguns minutos.','success');
+      await loadChat();
+    } catch(err){ showToast('Falha ao solicitar ativação. Tente de novo.','error'); }
+  };
   window.sendOrderChat = async function (e) {
     e.preventDefault();
     const input=document.getElementById('chatInput'); const content=input.value.trim(); if(!content) return;

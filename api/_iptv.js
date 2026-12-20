@@ -168,13 +168,26 @@ function parsePlans(data) {
   })).filter((p) => p.id || p.name);
 }
 
-function accessMessage(name, access) {
+const WAREZ_APPS = ["Max Player", "BrasilIPTV", "HDPlayer", "SeePlayer", "Flex Player"];
+function formatExpiryBR(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value || "");
+  return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(d) + " (horário de Brasília)";
+}
+function accessMessage(name, access, providerId = "wmanage") {
   const lines = [`✅ Seu acesso IPTV foi liberado: ${name || "IPTV"}`];
-  if (access.username) lines.push(`Usuário: ${access.username}`);
-  if (access.password) lines.push(`Senha: ${access.password}`);
+  if (access.username) lines.push(`👤 Usuário: ${access.username}`);
+  if (access.password) lines.push(`🔒 Senha: ${access.password}`);
   if (access.url) lines.push(`Servidor/DNS: ${access.url}`);
-  if (access.expiresAt) lines.push(`Vencimento: ${access.expiresAt}`);
-  lines.push("Guarde esses dados e não compartilhe. Qualquer dúvida, fale com a UltraView no chat do pedido.");
+  if (access.expiresAt) lines.push(`Vencimento: ${formatExpiryBR(access.expiresAt)}`);
+  if (String(providerId).toLowerCase() === "granorbit") {
+    lines.push("", "📺 Como usar: este servidor não tem apps parceiros. Use um app já ativo na sua TV ou um app grátis como o XCIPTV, cadastrando usuário e senha acima.");
+  } else {
+    lines.push("", "📺 Aplicativos disponíveis via ativação com lista:", ...WAREZ_APPS.map((a) => `• ${a}`),
+      "Alguns aplicativos podem não estar disponíveis no modelo da sua TV; se necessário, tente as outras sugestões.",
+      "", "Para ativar: abra o app escolhido na TV e, neste chat do pedido, use o formulário Ativar aplicativo informando o app, o MAC/código do dispositivo e a device key se o app mostrar. A ativação é solicitada automaticamente pela API e processada em segundo plano; se preferir, informe também o modelo da TV aqui no chat.");
+  }
+  lines.push("", "Guarde esses dados e não compartilhe. Qualquer dúvida, fale com a UltraView no chat do pedido.");
   return lines.join("\n");
 }
 
@@ -262,6 +275,16 @@ function createWmanageClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths, auth
     renewClient: ({ clientId, durationDays }) =>
       call("PATCH", p.renew.replace("{id}", encodeURIComponent(String(clientId))), {
         days: durationDays || undefined,
+      }),
+    // Ativação de app parceiro (doc: GET /app-activations/apps +
+    // POST /lines/active/app/xstream, processamento assíncrono).
+    listApps: () => call("GET", "/app-activations/apps"),
+    activateApp: ({ nameApp, mac, namePlaylist, clientId, deviceKey }) =>
+      call("POST", "/lines/active/app/xstream", {
+        nameApp: String(nameApp), mac: String(mac),
+        namePlaylist: String(namePlaylist || "UltraView").slice(0, 30),
+        id_user: Number(clientId),
+        deviceKey: deviceKey ? String(deviceKey).slice(0, 64) : undefined,
       }),
     // Rota própria de teste da doc (POST /lines/test), não /lines/v2:
     // package_p2p é ObjectId do enum, nunca o nome do país.
@@ -376,7 +399,7 @@ async function sendIptvItem(item, { dbImpl = db, client = null, customer = {}, e
 
   const access = result.ok ? parseAccess(result.data) : null;
   if (result.ok && access) {
-    const content = accessMessage(current.name_snapshot, access);
+    const content = accessMessage(current.name_snapshot, access, current.iptv_provider_id || "wmanage");
     await dbImpl("deliveries", {
       method: "POST",
       body: JSON.stringify({ order_item_id: current.id, content }),
@@ -446,6 +469,8 @@ module.exports = {
   parseAccess,
   parsePlans,
   accessMessage,
+  WAREZ_APPS,
+  formatExpiryBR,
   createIptvClient,
   sendIptvItem,
   processIptvItems,
