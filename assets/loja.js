@@ -1903,3 +1903,36 @@
     }
   });
 })();
+
+  // Teste grátis IPTV por servidor: na aba Warez o banner cria o teste
+  // pela API (cliente logado, 1 por cliente); Granorbit/Todos mantém o
+  // link de teste atual do painel.
+  function iptvTrialProvider() {
+    try { return typeof selectedIptvProvider !== 'undefined' ? selectedIptvProvider : 'todos'; } catch { return 'todos'; }
+  }
+  function updateIptvTrialBanner() {
+    const banner = document.getElementById('iptvTestBanner');
+    if (!banner) return;
+    const provider = iptvTrialProvider();
+    const strong = banner.querySelector('strong');
+    const span = banner.querySelector('a span');
+    if (strong) strong.textContent = provider === 'wmanage' ? 'Teste Grátis Warez' : provider === 'granorbit' ? 'Teste Automático Granorbit' : 'Teste Automático';
+    if (span) span.textContent = provider === 'wmanage' ? 'Teste Grátis Warez (Gerar Agora)' : provider === 'granorbit' ? 'Teste Automático Granorbit (Gerar Agora)' : 'Teste Automático (Gerar Agora)';
+  }
+  document.addEventListener('click', async (event) => {
+    const tab = event.target.closest && event.target.closest('#iptvServerTabs button');
+    if (tab) setTimeout(updateIptvTrialBanner, 0);
+    const link = event.target.closest && event.target.closest('#iptvTestBanner a');
+    if (!link || iptvTrialProvider() !== 'wmanage') return;
+    event.preventDefault();
+    const { data } = supabaseClient ? await supabaseClient.auth.getSession() : { data: {} };
+    if (!data || !data.session) { openAccount(); showToast('Entre na sua conta para gerar o teste grátis Warez.', 'info'); return; }
+    showToast('Gerando seu teste grátis Warez...', 'info');
+    try {
+      const res = await fetch('/api/order-action', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify({ action: 'iptv_trial', provider: 'wmanage' }) });
+      const out = await res.json().catch(() => ({}));
+      if (res.ok && out.content) { showToast('Teste criado! Acesso salvo em Compras.', 'success'); openAccount(); }
+      else if (out.error === 'trial_already_used') { showToast('Você já usou o teste grátis Warez. Veja em Compras.', 'info'); openAccount(); }
+      else showToast('Não foi possível gerar o teste agora. Tente de novo ou chame no suporte.', 'error');
+    } catch { showToast('Não foi possível gerar o teste agora.', 'error'); }
+  });

@@ -263,6 +263,13 @@ function createWmanageClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths, auth
       call("PATCH", p.renew.replace("{id}", encodeURIComponent(String(clientId))), {
         days: durationDays || undefined,
       }),
+    createTrial: ({ whatsapp, notes } = {}) =>
+      call("POST", p.clients, {
+        isTrial: 1, country: "Brasil", planId: 2,
+        package_iptv: 30, package_p2p: "BRASIL",
+        access_iptv: 1, access_nexus: 0,
+        whatsapp: whatsapp || undefined, notes: notes || undefined,
+      }),
   };
 }
 
@@ -300,6 +307,11 @@ function createGranorbitClient(opts = {}) {
     listPlans: async () => { const r = await call("GET", paths.plans); return r.ok ? { ok: true, plans: [], note: "Granorbit conectado; conferir IDs de plano na documentação do painel" } : r; },
     createClient: ({ planId, durationDays, connections, whatsapp, notes }) => call("POST", paths.clients, { plano_id: planId ? Number(planId) : undefined, dias: durationDays || undefined, telas: Number(connections) || 1, whatsapp: whatsapp || undefined, observacoes: notes || undefined }),
     renewClient: ({ clientId, durationDays }) => call("POST", paths.renew.replace("{id}", encodeURIComponent(String(clientId))), { dias: durationDays || undefined }),
+    // Sem rota de teste confirmada na doc fechada: só usa API se
+    // GRANORBIT_TRIAL_PATH estiver configurada; senão o front usa o link.
+    createTrial: env.GRANORBIT_TRIAL_PATH
+      ? ({ whatsapp, notes } = {}) => call("POST", env.GRANORBIT_TRIAL_PATH, { teste: true, telas: 1, whatsapp: whatsapp || undefined, observacoes: notes || undefined })
+      : null,
   };
 }
 const IPTV_ADAPTERS = { wmanage: createWmanageClient, granorbit: createGranorbitClient };
