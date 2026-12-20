@@ -1,0 +1,16 @@
+<svg width="400" height="100" viewBox="0 0 400 100" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="iconGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00A8FF" />
+      <stop offset="100%" stop-color="#00FF9D" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(20, 20)">
+    <circle cx="30" cy="30" r="25" fill="none" stroke="url(#iconGradient)" stroke-width="6" />
+    <circle cx="30" cy="30" r="8" fill="url(#iconGradient)" />
+    <path d="M 30 5 L 30 -5" stroke="url(#iconGradient)" stroke-width="4" stroke-linecap="round" />
+  </g>
+  <text x="100" y="65" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="bold" fill="#FFFFFF" letter-spacing="2">
+    Ultra<tspan fill="url(#iconGradient)">View</tspan>
+  </text>
+</svg>

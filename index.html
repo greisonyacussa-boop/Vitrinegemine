@@ -95,9 +95,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
         <!-- Logo UltraView -->
         <a href="#" onclick="resetFilters(); return false;" class="flex items-center gap-2.5 group">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-violet-600/30 group-hover:scale-105 transition-transform">
-            <i class="fa-solid fa-bolt text-white text-lg"></i>
-          </div>
+          <img src="/assets/img/logo-ultraview-icone.svg" alt="UltraView" width="40" height="40" class="w-10 h-10 rounded-xl bg-[#13131f] border border-white/10 p-1 shadow-lg shadow-cyan-500/20 group-hover:scale-105 transition-transform" />
           <div class="flex flex-col">
             <span id="headerBrandName" class="text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-violet-200 to-cyan-300 bg-clip-text text-transparent">
               UltraView
@@ -168,11 +166,45 @@
   <!-- ==================== SEÇÃO HERO COMPACTA ==================== -->
   <section id="homeTopCategories" class="relative hero-glow border-b border-white/5">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-      <!-- Mini Banner: Top 3 Categorias Mais Vendidas -->
+      <!-- Banner principal UltraView -->
+      <div id="homeBanner" class="relative overflow-hidden rounded-3xl border border-violet-500/30 bg-gradient-to-br from-violet-600/25 via-[#13131f] to-cyan-600/20 px-5 py-6 sm:px-8 sm:py-9 mb-6 shadow-2xl">
+        <div class="relative z-10 max-w-2xl">
+          <img src="/assets/img/logo-ultraview.svg" alt="UltraView" width="200" height="50" class="h-10 sm:h-12 w-auto" />
+          <h1 class="text-2xl sm:text-4xl font-extrabold text-white leading-tight mt-4">Produtos digitais com entrega direto na plataforma</h1>
+          <p class="text-sm sm:text-base text-gray-300 mt-2 leading-relaxed">IPTV, IAs premium, redes sociais, licenças e streaming. Pague online pelo Mercado Pago e receba em Meus pedidos, com chat de suporte dentro da compra.</p>
+          <div class="flex flex-col sm:flex-row gap-2.5 mt-5">
+            <button type="button" onclick="document.getElementById('catalogTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });" class="px-5 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-600 hover:from-violet-500 hover:to-cyan-500 text-white text-sm font-bold shadow-lg shadow-violet-600/25 transition active:scale-[0.98]"><i class="fa-solid fa-store mr-2"></i>Ver o catálogo</button>
+            <button type="button" onclick="selectCategory('IPTV'); document.getElementById('categoryTabs').scrollIntoView({ behavior: 'smooth', block: 'center' });" class="px-5 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white text-sm font-bold transition active:scale-[0.98]"><i class="fa-solid fa-tv mr-2 text-cyan-300"></i>Teste IPTV grátis</button>
+          </div>
+        </div>
+        <img src="/assets/img/logo-ultraview-icone.svg" alt="" aria-hidden="true" width="220" height="220" class="hidden md:block absolute -right-6 top-1/2 -translate-y-1/2 w-56 h-56 opacity-25 pointer-events-none" />
+      </div>
+
+      <!-- Selos de confiança -->
+      <div id="homeTrustSeals" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-7" aria-label="Como funciona a compra na UltraView">
+        <div class="flex items-start gap-2.5 rounded-2xl bg-[#13131f] border border-white/10 px-3.5 py-3">
+          <i class="fa-solid fa-lock text-emerald-400 mt-0.5"></i>
+          <p class="text-xs leading-snug text-gray-400"><b class="block text-white text-[13px]">Pagamento protegido</b>Pix, cartão ou boleto pelo Mercado Pago</p>
+        </div>
+        <div class="flex items-start gap-2.5 rounded-2xl bg-[#13131f] border border-white/10 px-3.5 py-3">
+          <i class="fa-solid fa-bolt text-cyan-300 mt-0.5"></i>
+          <p class="text-xs leading-snug text-gray-400"><b class="block text-white text-[13px]">Entrega na plataforma</b>Automática na hora ou manual em Meus pedidos</p>
+        </div>
+        <div class="flex items-start gap-2.5 rounded-2xl bg-[#13131f] border border-white/10 px-3.5 py-3">
+          <i class="fa-solid fa-comments text-violet-300 mt-0.5"></i>
+          <p class="text-xs leading-snug text-gray-400"><b class="block text-white text-[13px]">Chat do pedido</b>Suporte dentro da sua compra, sem sair da loja</p>
+        </div>
+        <button type="button" onclick="openSupportWhatsApp()" class="flex items-start gap-2.5 rounded-2xl bg-[#13131f] border border-emerald-500/25 hover:border-emerald-400/50 px-3.5 py-3 text-left transition">
+          <i class="fa-brands fa-whatsapp text-emerald-400 text-base mt-0.5"></i>
+          <p class="text-xs leading-snug text-gray-400"><b class="block text-white text-[13px]">Suporte no WhatsApp</b>(21) 99694-6520</p>
+        </button>
+      </div>
+
+      <!-- Mini Banner: Categorias em destaque -->
       <div>
         <div class="flex items-center justify-between mb-3.5">
           <span class="text-xs font-bold uppercase tracking-wider text-violet-300 flex items-center gap-2">
-            <i class="fa-solid fa-fire text-amber-400"></i> Categorias Mais Vendidas
+            <i class="fa-solid fa-fire text-amber-400"></i> Categorias em destaque
           </span>
           <span class="text-[11px] text-gray-400 hidden sm:inline">Clique para filtrar rapidamente</span>
         </div>
@@ -191,7 +223,6 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <span class="text-sm font-extrabold text-white truncate">IPTV HD / 4K</span>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 shrink-0">TOP 1</span>
                 </div>
                 <p class="text-xs text-gray-400 truncate mt-0.5">Canais, filmes, séries + teste grátis</p>
               </div>
@@ -212,7 +243,6 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <span class="text-sm font-extrabold text-white truncate">IAs Premium</span>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 shrink-0">TOP 2</span>
                 </div>
                 <p class="text-xs text-gray-400 truncate mt-0.5">ChatGPT Plus, Gemini Advanced e mais</p>
               </div>
@@ -233,7 +263,6 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <span class="text-sm font-extrabold text-white truncate">Instagram</span>
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 shrink-0">TOP 3</span>
                 </div>
                 <p class="text-xs text-gray-400 truncate mt-0.5">Seguidores BR & INT sem senha</p>
               </div>
@@ -332,15 +361,46 @@
         </div>
       </div>
     </section>
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-gray-400">
-      <div class="flex items-center gap-2">
-        <i class="fa-solid fa-bolt text-violet-400"></i>
-        <span>&copy; <span id="footerYear"></span> <strong id="footerBrandName" class="text-white">UltraView</strong>. Todos os direitos reservados.</span>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 text-sm text-gray-400">
+      <div>
+        <img src="/assets/img/logo-ultraview.svg" alt="UltraView" width="160" height="40" class="h-9 w-auto" />
+        <p class="text-xs leading-relaxed mt-3">Loja de produtos digitais: IPTV, IAs premium, redes sociais, licenças e streaming, com entrega direto na plataforma.</p>
+        <button type="button" onclick="openSupportWhatsApp()" class="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition active:scale-[0.98]">
+          <i class="fa-brands fa-whatsapp text-base"></i> Suporte no WhatsApp (21) 99694-6520
+        </button>
+        <p class="text-[11px] text-gray-500 mt-2">WhatsApp é só suporte: a compra e a entrega ficam aqui na loja.</p>
       </div>
-      <div class="flex items-center gap-4">
-        <span class="flex items-center gap-1.5 text-emerald-400">
-          <i class="fa-solid fa-lock"></i> Compra 100% Segura
-        </span>
+      <nav aria-label="Categorias da loja">
+        <h3 class="text-white font-extrabold text-sm mb-3">Comprar</h3>
+        <ul class="space-y-2 text-xs">
+          <li><button type="button" onclick="selectCategory('IPTV'); window.scrollTo({ top: 0, behavior: 'smooth' });" class="hover:text-cyan-300 transition"><i class="fa-solid fa-tv mr-2 text-cyan-300"></i>IPTV</button></li>
+          <li><button type="button" onclick="selectCategory('Inteligência Artificial'); window.scrollTo({ top: 0, behavior: 'smooth' });" class="hover:text-cyan-300 transition"><i class="fa-solid fa-robot mr-2 text-violet-300"></i>Inteligência Artificial</button></li>
+          <li><button type="button" onclick="selectCategory('Redes Sociais'); window.scrollTo({ top: 0, behavior: 'smooth' });" class="hover:text-cyan-300 transition"><i class="fa-solid fa-hashtag mr-2 text-pink-300"></i>Redes Sociais</button></li>
+          <li><button type="button" onclick="selectCategory('Todos'); document.getElementById('catalogTitle').scrollIntoView({ behavior: 'smooth' });" class="hover:text-cyan-300 transition"><i class="fa-solid fa-border-all mr-2 text-gray-300"></i>Catálogo completo</button></li>
+        </ul>
+      </nav>
+      <nav aria-label="Ajuda">
+        <h3 class="text-white font-extrabold text-sm mb-3">Ajuda</h3>
+        <ul class="space-y-2 text-xs">
+          <li><button type="button" onclick="openAccount()" class="hover:text-cyan-300 transition"><i class="fa-solid fa-user mr-2 text-cyan-300"></i>Minha conta e meus pedidos</button></li>
+          <li><button type="button" onclick="openSupportWhatsApp()" class="hover:text-cyan-300 transition"><i class="fa-brands fa-whatsapp mr-2 text-emerald-400"></i>Suporte no WhatsApp</button></li>
+          <li><a href="#compraProtegida" class="hover:text-cyan-300 transition"><i class="fa-solid fa-shield-halved mr-2 text-violet-300"></i>Como funciona a compra</a></li>
+        </ul>
+      </nav>
+      <div>
+        <h3 class="text-white font-extrabold text-sm mb-3">Pagamento e entrega</h3>
+        <ul class="space-y-2 text-xs">
+          <li><i class="fa-brands fa-pix mr-2 text-emerald-400"></i>Pix, cartão ou boleto pelo Mercado Pago</li>
+          <li><i class="fa-solid fa-bolt mr-2 text-cyan-300"></i>Entrega automática ou manual em Meus pedidos</li>
+          <li><i class="fa-solid fa-comments mr-2 text-violet-300"></i>Chat do pedido para falar com a UltraView</li>
+          <li class="flex items-center gap-1.5 text-emerald-400"><i class="fa-solid fa-lock"></i> Pagamento online protegido</li>
+        </ul>
+      </div>
+    </div>
+    <div class="border-t border-white/10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">
+        <span>&copy; <span id="footerYear"></span> <strong id="footerBrandName" class="text-white">UltraView</strong>. Todos os direitos reservados.</span>
+        <span class="flex items-center gap-1.5 text-emerald-400"><i class="fa-solid fa-lock"></i> Compra protegida pelo Mercado Pago</span>
       </div>
     </div>
   </footer>
@@ -2651,6 +2711,34 @@
     // =========================================================================
     // 4. UTILITÁRIOS DE FORMATAÇÃO E TOAST
     // =========================================================================
+    // Desconto só quando o preço base (riscado) é maior que o preço de
+    // venda; sem base maior, nenhum selo de desconto é inventado.
+    function discountPercent(basePrice, price) {
+      const base = Number(basePrice || 0);
+      const sale = Number(price || 0);
+      if (!(base > sale && sale > 0)) return 0;
+      const pct = Math.round((1 - sale / base) * 100);
+      return pct >= 1 ? pct : 0;
+    }
+    window.discountPercent = discountPercent;
+    function categoryIconClass(category) {
+      const c = String(category || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      if (c === 'todos') return 'fa-solid fa-border-all';
+      if (c.includes('iptv') || c.includes('streaming') || c.includes('tv')) return 'fa-solid fa-tv';
+      if (c.includes('inteligencia artificial') || /(^|\s)ia(\s|$)/.test(c)) return 'fa-solid fa-robot';
+      if (c.includes('instagram')) return 'fa-brands fa-instagram';
+      if (c.includes('tiktok')) return 'fa-brands fa-tiktok';
+      if (c.includes('youtube')) return 'fa-brands fa-youtube';
+      if (c.includes('facebook')) return 'fa-brands fa-facebook';
+      if (c.includes('redes sociais') || c.includes('seguidores')) return 'fa-solid fa-hashtag';
+      if (c.includes('game') || c.includes('jogo')) return 'fa-solid fa-gamepad';
+      if (c.includes('android') || c.includes('app')) return 'fa-brands fa-android';
+      if (c.includes('software') || c.includes('licenca') || c.includes('windows') || c.includes('office')) return 'fa-solid fa-key';
+      if (c.includes('spotify') || c.includes('musica')) return 'fa-solid fa-music';
+      if (c.includes('curso')) return 'fa-solid fa-graduation-cap';
+      return 'fa-solid fa-bolt';
+    }
+    window.categoryIconClass = categoryIconClass;
     function formatBRL(value) {
       return Number(value || 0).toLocaleString('pt-BR', {
         style: 'currency',
@@ -2725,7 +2813,7 @@
                 : 'bg-[#13131f] border-white/10 text-gray-300 hover:text-white hover:border-white/20'
             }"
           >
-            ${cat}
+            <i class="${categoryIconClass(cat)} mr-1.5 ${isActive ? 'text-cyan-200' : 'text-violet-300'}"></i>${cat}
           </button>
         `;
       }).join('');
@@ -3268,8 +3356,9 @@
               <div class="p-4 pt-3.5 mt-3 border-t border-white/10 space-y-3">
                 <div class="flex items-end justify-between gap-2">
                   <div>
-                    <span class="block text-[11px] text-gray-400">Por apenas</span>
+                    ${discountPercent(p.basePrice, p.price) ? `<span class="block text-[11px] text-gray-500">De <s>${formatBRL(p.basePrice)}</s> por</span>` : '<span class="block text-[11px] text-gray-400">Por apenas</span>'}
                     <span class="text-2xl font-extrabold text-white tracking-tight">${formatBRL(p.price)}</span>
+                    ${discountPercent(p.basePrice, p.price) ? `<span class="ml-1.5 align-middle text-[11px] font-extrabold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded-full">-${discountPercent(p.basePrice, p.price)}%</span>` : ''}
                   </div>
                   <span class="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
                     <i class="fa-brands fa-pix"></i> Pix

@@ -220,7 +220,7 @@
         <p class="text-sm text-cyan-300 font-semibold">${esc(prod.category || '')}</p>
         <h4 class="text-3xl font-extrabold text-white leading-tight mt-1">${esc(prod.name)}</h4>
         <p class="text-sm text-gray-500 mt-2">UltraView • entrega na plataforma</p>
-        <p class="text-4xl font-extrabold text-white mt-5">${formatBRL(prod.price)}</p>
+        ${priceWithDiscountHtml(prod, 'text-4xl font-extrabold text-white mt-5')}
         <p class="text-base text-gray-300 whitespace-pre-wrap leading-relaxed mt-5">${esc(prod.description || 'Produto digital com entrega aqui na plataforma após a confirmação do pagamento.')}</p>
         <div class="mt-6 space-y-3 text-sm">
           <p class="flex gap-2 text-gray-300"><i class="fa-solid fa-bolt text-emerald-400 mt-0.5"></i><span>${deliveryLabel(prod)}</span></p>
@@ -266,7 +266,7 @@
         <p class="text-sm text-cyan-300 font-semibold">${esc(prod.category || '')}</p>
         <h4 class="text-3xl font-extrabold text-white leading-tight mt-1">${esc(prod.name)}</h4>
         <p class="text-sm text-gray-500 mt-2">UltraView • entrega na plataforma</p>
-        <p class="text-4xl font-extrabold text-white mt-5">${formatBRL(prod.price)}</p>
+        ${priceWithDiscountHtml(prod, 'text-4xl font-extrabold text-white mt-5')}
         <p class="text-base text-gray-300 whitespace-pre-wrap leading-relaxed mt-5">${esc(prod.description || 'Produto digital com entrega aqui na plataforma após a confirmação do pagamento.')}</p>
         <button onclick="addToCart('${prod.id}'); closeProductDetail(); closeAccount(); toggleCart(true);" ${out ? 'disabled' : ''}
           class="mt-7 w-full py-4 rounded-2xl text-base font-bold ${out ? 'bg-white/5 text-gray-500' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
@@ -903,6 +903,14 @@
   };
 
 
+  // Preço com riscado + selo de desconto, só quando o preço base é maior.
+  function priceWithDiscountHtml(p, priceClass) {
+    const pct = typeof discountPercent === 'function' ? discountPercent(p.basePrice, p.price) : 0;
+    if (!pct) return `<p class="${priceClass}">${formatBRL(p.price)}</p>`;
+    return `<p class="text-[11px] text-gray-500 mt-3">De <s>${formatBRL(p.basePrice)}</s> por</p>
+      <p class="${priceClass.replace(/\bmt-\S+/g, '').trim()} mt-0.5">${formatBRL(p.price)} <span class="align-middle text-[11px] font-extrabold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded-full">-${pct}%</span></p>`;
+  }
+
   // ---- Home estilo marketplace: categorias, destaques, mais procurados ----
   function sectionCard(p) {
     const out = typeof effectiveStock === 'function' && effectiveStock(p) <= 0;
@@ -913,7 +921,7 @@
       <p class="text-[10px] text-cyan-300 font-semibold">${esc(p.category || '')}</p>
       <h3 class="text-sm font-bold text-white leading-snug line-clamp-2 min-h-[2.5rem] cursor-pointer hover:text-violet-300" onclick="openProductDetailById('${p.id}')" title="Ver produto">${esc(p.name)}</h3>
       <p class="text-[11px] text-gray-500 mt-1">UltraView • entrega na plataforma</p>
-      <p class="text-lg font-extrabold text-white mt-2">${formatBRL(p.price)}</p>
+      ${priceWithDiscountHtml(p, 'text-lg font-extrabold text-white mt-2')}
       <button onclick="addToCart('${p.id}')" ${out?'disabled':''} class="mt-2 w-full py-2 rounded-xl text-xs font-bold ${out?'bg-white/5 text-gray-500':'bg-emerald-600 hover:bg-emerald-500 text-white'}">${out?'Esgotado':'Adicionar ao carrinho'}</button>
       </div></article>`;
   }
@@ -927,7 +935,7 @@
     const row=(title,items)=>items.length?`<section class="mb-8"><h2 class="text-lg font-extrabold text-white mb-3">${title}</h2><div class="flex gap-4 overflow-x-auto pb-2">${items.map(sectionCard).join('')}</div></section>`:'';
     box.innerHTML=`
       <section class="mb-8"><h2 class="text-lg font-extrabold text-white mb-3">Categorias</h2>
-      <div class="flex gap-2.5 overflow-x-auto pb-2">${cats.map((c)=>`<button onclick="selectCategory('${esc(c)}');document.getElementById('categoryTabs').scrollIntoView({behavior:'smooth',block:'center'})" class="shrink-0 px-4 py-3 rounded-2xl bg-[#13131f] border border-white/10 hover:border-violet-500/40 text-left"><span class="block text-sm font-bold text-white">${esc(c)}</span><span class="text-[11px] text-gray-500">${active.filter((p)=>p.category===c).length} produto(s)</span></button>`).join('')}</div></section>
+      <div class="flex gap-2.5 overflow-x-auto pb-2">${cats.map((c)=>`<button onclick="selectCategory('${esc(c)}');document.getElementById('categoryTabs').scrollIntoView({behavior:'smooth',block:'center'})" class="shrink-0 px-4 py-3 rounded-2xl bg-[#13131f] border border-white/10 hover:border-violet-500/40 text-left flex items-center gap-3"><span class="w-10 h-10 shrink-0 rounded-xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center text-violet-300"><i class="${typeof categoryIconClass === 'function' ? categoryIconClass(c) : 'fa-solid fa-bolt'}"></i></span><span><span class="block text-sm font-bold text-white">${esc(c)}</span><span class="text-[11px] text-gray-500">${active.filter((p)=>p.category===c).length} produto(s)</span></span></button>`).join('')}</div></section>
       ${row('Em destaque', featured.length?featured:popular.slice(0,6))}
       ${row('Mais procurados', popular)}`;
   };
