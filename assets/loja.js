@@ -285,6 +285,42 @@
       showToast('Produto esgotado no momento.', 'error');
     }
   };
+  // Compartilhar produto: link direto que abre o detalhe. O link passa
+  // pela rota /api/produto, que serve o Open Graph (nome, preço e foto)
+  // para WhatsApp/Instagram e redireciona a pessoa para a loja.
+  function productShareUrl(prod) {
+    const base = (typeof window !== 'undefined' && window.location && window.location.origin)
+      ? window.location.origin : 'https://vitrinegeminee.vercel.app';
+    return base + '/api/produto?id=' + encodeURIComponent(prod.id);
+  }
+  function productShareText(prod) {
+    return prod.name + ' por ' + formatBRL(prod.price) + ' na UltraView';
+  }
+  window.productShareUrl = productShareUrl;
+  window.shareProduct = async function (productId) {
+    const prod = (typeof products !== 'undefined' ? products : []).find((x) => x.id === productId);
+    if (!prod) return;
+    const url = productShareUrl(prod);
+    const text = productShareText(prod);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: prod.name, text, url });
+        return;
+      }
+      throw new Error('sem compartilhamento nativo');
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // pessoa cancelou
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast('Link do produto copiado! É só colar onde quiser.', 'success');
+      } catch (err) {
+        showToast('Copie o link do produto: ' + url, 'info');
+      }
+    }
+  };
+  function shareButtonHtml(prod) {
+    return `<button type="button" onclick="shareProduct('${esc(prod.id)}')" class="mt-3 w-full py-3.5 rounded-2xl bg-white/5 border border-cyan-400/30 text-cyan-200 text-sm font-semibold"><i class="fa-solid fa-share-nodes mr-2"></i>Compartilhar produto</button>`;
+  }
   function ensureProductModal() {
     if (document.getElementById('productDetailModal')) return;
     const div = document.createElement('div');
@@ -302,10 +338,23 @@
   window.closeProductDetail = function () {
     const m = document.getElementById('productDetailModal');
     if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('produto')) {
+        url.searchParams.delete('produto');
+        history.replaceState(null, '', url.pathname + url.search + url.hash);
+      }
+    } catch (e) {}
   };
   window.openProductDetailById = function (productId) {
     const prod = (typeof products !== 'undefined' ? products : []).find((x) => x.id === productId);
     if (!prod) return;
+    if (typeof recordRecentlyViewed === 'function') recordRecentlyViewed(prod.id);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('produto', prod.id);
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch (e) {}
     renderProductDetail(prod);
   };
   function deliveryLabel(prod) {
@@ -386,6 +435,7 @@
           class="hidden sm:block mt-7 w-full py-4 rounded-2xl text-base font-bold ${out ? 'bg-white/5 text-gray-500' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
           ${out ? 'Esgotado no momento' : '<i class="fa-solid fa-cart-shopping"></i> Comprar agora'}</button>
         <button id="detailFavoriteBtn" type="button" onclick="toggleFavorite('${prod.id}')" aria-pressed="${typeof isFavorite === 'function' && isFavorite(prod.id)}" class="mt-3 w-full py-3.5 rounded-2xl bg-white/5 border border-rose-400/30 text-rose-200 text-sm font-semibold"><i class="fa-${typeof isFavorite === 'function' && isFavorite(prod.id) ? 'solid' : 'regular'} fa-heart mr-2"></i>${typeof isFavorite === 'function' && isFavorite(prod.id) ? 'Salvo nos favoritos' : 'Salvar nos favoritos'}</button>
+        ${shareButtonHtml(prod)}
         <button onclick="closeProductDetail()" class="mt-3 w-full py-3.5 rounded-2xl bg-white/5 border border-white/10 text-white text-sm font-semibold">Voltar às compras</button>
       </div>
     </div>
@@ -429,6 +479,7 @@
         <button onclick="addToCart('${prod.id}'); closeProductDetail(); closeAccount(); toggleCart(true);" ${out ? 'disabled' : ''}
           class="mt-7 w-full py-4 rounded-2xl text-base font-bold ${out ? 'bg-white/5 text-gray-500' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
           ${out ? 'Esgotado no momento' : '<i class="fa-solid fa-cart-shopping"></i> Comprar agora'}</button>
+        ${shareButtonHtml(prod)}
         <button onclick="closeProductDetail()" class="mt-3 w-full py-3.5 rounded-2xl bg-white/5 border border-white/10 text-white text-sm font-semibold">Voltar às compras</button>
       </div>
     </div>
@@ -1352,11 +1403,14 @@
     if(!active.length){box.innerHTML='';return;}
     const cats=[...new Set(active.map((p)=>p.category).filter(Boolean))];
     const featured=active.filter((p)=>p.badge).slice(0,10);
+    const recentIds=typeof recentlyViewedIds==='function'?recentlyViewedIds():[];
+    const recent=recentIds.map((id)=>active.find((p)=>p.id===id)).filter(Boolean).slice(0,10);
     const popular=[...active].sort((a,b)=>(b.stock||0)-(a.stock||0)).slice(0,10);
     const row=(title,items)=>items.length?`<section class="mb-8"><h2 class="text-lg font-extrabold text-white mb-3">${title}</h2><div class="flex gap-4 overflow-x-auto pb-2">${items.map(sectionCard).join('')}</div></section>`:'';
     box.innerHTML=`
       <section class="mb-8"><h2 class="text-lg font-extrabold text-white mb-3">Categorias</h2>
       <div class="flex gap-2.5 overflow-x-auto pb-2">${cats.map((c)=>`<button onclick="selectCategory('${esc(c)}');document.getElementById('categoryTabs').scrollIntoView({behavior:'smooth',block:'center'})" class="shrink-0 px-4 py-3 rounded-2xl bg-[#13131f] border border-white/10 hover:border-violet-500/40 text-left flex items-center gap-3"><span class="w-10 h-10 shrink-0 rounded-xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center text-violet-300"><i class="${typeof categoryIconClass === 'function' ? categoryIconClass(c) : 'fa-solid fa-bolt'}"></i></span><span><span class="block text-sm font-bold text-white">${esc(c)}</span><span class="text-[11px] text-gray-500">${active.filter((p)=>p.category===c).length} produto(s)</span></span></button>`).join('')}</div></section>
+      ${recent.length?`<section class="mb-8"><div class="flex items-center justify-between gap-3 mb-3"><h2 class="text-lg font-extrabold text-white">Vistos recentemente</h2><button type="button" onclick="clearRecentlyViewed()" class="text-[11px] font-semibold text-gray-400 hover:text-white">Limpar</button></div><div class="flex gap-4 overflow-x-auto pb-2">${recent.map(sectionCard).join('')}</div></section>`:''}
       ${row('Em destaque', featured.length?featured:popular.slice(0,6))}
       ${row('Mais procurados', popular)}`;
   };

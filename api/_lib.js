@@ -165,7 +165,7 @@ function baseUrl(req) {
 }
 
 module.exports = {
-  SUPABASE_URL, SUPABASE_ANON_KEY, SERVICE_KEY, MP_TOKEN, MP_WEBHOOK_SECRET,
+  SUPABASE_URL, SUPABASE_ANON_KEY, SERVICE_KEY, MP_TOKEN, MP_WEBHOOK_SECRET, PUBLIC_BASE_URL,
   configured, send, readJson, db, authUser, baseUrl, logServerError,
   parseTestModeEnv, isTestUserPayload, chooseCheckoutUrl, detectMpTestMode,
 };
