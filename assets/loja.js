@@ -1110,6 +1110,8 @@
             <button id="ggramImportApplyBtn" onclick="importGgramAll('apply')" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar importação</button>
             <button onclick="applyGgramImages('images_preview')" class="px-4 py-2.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white text-xs font-bold">Aplicar imagens aos importados</button>
             <button id="ggramImagesApplyBtn" onclick="applyGgramImages('images_apply')" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar imagens</button>
+            <button onclick="applyGgramImages('fix_images_preview')" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">Corrigir imagens trocadas</button>
+            <button id="ggramFixImagesApplyBtn" onclick="applyGgramImages('fix_images_apply')" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar correção</button>
             <button onclick="repriceGgramImported('reprice_preview')" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">Reajustar importados (tabela antiga)</button>
             <button id="ggramRepriceApplyBtn" onclick="repriceGgramImported('reprice_apply')" class="hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar reajuste</button>
             <button id="ggramRepriceUndoBtn" onclick="undoGgramReprice()" class="hidden px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer reajuste</button>
@@ -1602,19 +1604,20 @@
 
   window.applyGgramImages = async function (mode) {
     const box = document.getElementById('ggramSyncReport');
-    if (box) box.textContent = mode === 'images_apply' ? 'Aplicando imagens…' : 'Contando produtos importados sem imagem…';
+    if (box) box.textContent = mode.endsWith('_apply') ? 'Aplicando imagens…' : 'Conferindo imagens dos produtos…';
     const { data: sessionData } = await supabaseClient.auth.getSession();
     const res = await fetch('/api/smm-import', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData?.session?.access_token || ''}` }, body: JSON.stringify({ mode }) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { if (box) box.innerHTML = `<span class="text-red-300">Não foi possível aplicar imagens (${esc(data.error || 'erro')}${data.stage ? ' • ' + esc(data.stage) : ''}).</span>`; return; }
-    if (mode === 'images_apply') {
+    if (mode === 'images_apply' || mode === 'fix_images_apply') {
       document.getElementById('ggramImagesApplyBtn')?.classList.add('hidden');
+      document.getElementById('ggramFixImagesApplyBtn')?.classList.add('hidden');
       showToast(`${data.updated} produto(s) com imagem!`, 'success');
-      if (box) box.textContent = `${data.updated} produtos importados receberam imagem por rede e tipo. Imagens existentes não foram alteradas.`;
+      if (box) box.textContent = `${data.updated} produtos receberam arte própria. ${data.kept || 0} imagens personalizadas foram mantidas.`;
       return;
     }
-    document.getElementById('ggramImagesApplyBtn')?.classList.toggle('hidden', !data.total);
-    if (box) box.innerHTML = `<p><b class="text-gray-200">${data.total} produtos</b> importados sem imagem receberão arte por rede e tipo. ${data.withImage || 0} já têm imagem e não serão alterados.</p>` +
+    document.getElementById(mode === 'fix_images_preview' ? 'ggramFixImagesApplyBtn' : 'ggramImagesApplyBtn')?.classList.toggle('hidden', !data.total);
+    if (box) box.innerHTML = `<p><b class="text-gray-200">${data.total} produtos</b> receberão arte própria por produto/categoria. ${data.kept || data.withImage || 0} imagens personalizadas serão mantidas.</p>` +
       (data.examples || []).map((e) => `<p>${esc(e.name)} → ${esc(e.image)}</p>`).join('');
   };
 
