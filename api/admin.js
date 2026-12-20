@@ -9,6 +9,7 @@ const HANDLERS = {
   customers: require("./_admin-customers"),
   coupons: require("./_admin-coupons"),
   security: require("./_admin-security"),
+  reports: require("./_admin-reports"),
   "iptv-test": require("./_iptv-test"),
   "iptv-providers": require("./_iptv-providers"),
   "iptv-products": require("./_iptv-products-handler"),

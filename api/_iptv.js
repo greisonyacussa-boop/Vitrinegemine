@@ -433,6 +433,7 @@ function createGranorbitClient(opts = {}) {
     },
     // Sem rota de teste nas rotas principais: teste segue pelo link.
     createTrial: null,
+    me: () => call("me", "GET", "/api/me"),
   };
 }
 const IPTV_ADAPTERS = { wmanage: createWmanageClient, granorbit: createGranorbitClient };
