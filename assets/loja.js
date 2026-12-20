@@ -201,6 +201,7 @@
   function deliveryLabel(prod) {
     if (prod.deliveryType === 'auto') return 'Entrega automática na plataforma, logo após a confirmação do pagamento.';
     if (prod.deliveryType === 'api') return 'Entrega automática após o pagamento, usando o link ou usuário que você informar.';
+    if (prod.deliveryType === 'iptv') return 'Acesso IPTV criado automaticamente após o pagamento, com usuário, senha e vencimento no seu pedido.';
     return 'Entrega manual pela UltraView aqui na plataforma, após a confirmação do pagamento.';
   }
   function renderProductDetail(prod) {
@@ -964,6 +965,8 @@
             ? `Informe o link ou usuário (sem @) para: ${data.product || 'o produto via API'}`
             : data.error === 'smm_not_configured' || data.error === 'smm_product_unconfigured'
               ? `Produto de entrega via API indisponível no momento: ${data.product || ''}`
+            : data.error === 'iptv_not_configured' || data.error === 'iptv_product_unconfigured'
+              ? `Produto IPTV indisponível no momento: ${data.product || ''}`
             : data.error === 'login_required' || data.error === 'auth_error'
               ? 'Sua sessão expirou. Saia, entre de novo na sua conta e tente outra vez.'
             : data.error === 'database_error'
@@ -1080,7 +1083,7 @@
             ${Object.entries(ORDER_STATUS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
           </select>
           <select id="adminOrderDelivery" onchange="paintAdminOrdersList(true)" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white">
-            <option value="">Toda entrega</option><option value="auto">Automática (mensagem)</option><option value="manual">Manual</option><option value="api">API Ggram</option>
+            <option value="">Toda entrega</option><option value="auto">Automática (mensagem)</option><option value="manual">Manual</option><option value="api">API Ggram</option><option value="iptv">API IPTV</option>
           </select>
         </div>
         <div id="adminOrdersList" class="divide-y divide-white/5 rounded-2xl border border-white/10 bg-[#0a0a0f] overflow-hidden text-sm text-gray-400">Carregando…</div>
@@ -1122,6 +1125,14 @@
             <button id="ggramUndoBtn" onclick="undoGgramSync()" class="hidden px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer última sincronização</button>
           </div>
           <div id="ggramSyncReport" class="text-xs text-gray-400 space-y-1.5 mt-3"></div>
+        </section>
+        <section aria-label="Entrega IPTV automática" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
+          <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-tv text-violet-300 mr-2"></i>Entrega IPTV automática</h3>
+          <p class="text-xs text-gray-400 mt-2 leading-relaxed">Produto com entrega <b class="text-gray-200">IPTV (API do painel)</b> cria o acesso sozinho após o pagamento e entrega usuário, senha e vencimento no pedido e no chat. A chave fica só na variável <b class="text-gray-200">IPTV_API_KEY</b> da Vercel. Teste a conexão para listar os planos do painel e conferir os IDs antes de vender.</p>
+          <div class="flex flex-wrap gap-2 mt-4">
+            <button onclick="testIptvConnection()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Testar conexão IPTV</button>
+          </div>
+          <div id="iptvTestReport" class="text-xs text-gray-400 space-y-1.5 mt-3"></div>
         </section>
        </div>
       </div>`;
@@ -1478,7 +1489,7 @@
 
     const { data: items, error } = await supabaseClient
       .from('order_items')
-      .select('id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_service_id,provider_quantity,provider_error,orders(id,status,created_at,user_id)')
+      .select('id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_service_id,provider_quantity,provider_error,iptv_plan_id,iptv_duration_days,orders(id,status,created_at,user_id)')
       .in('delivery_status', ['manual_pending', 'out_of_stock', 'provider_error', 'provider_uncertain'])
       .order('created_at', { ascending: true })
       .limit(50);
@@ -1496,6 +1507,9 @@
           ${it.delivery_type === 'api' ? `<p class="text-[11px] text-cyan-300 mt-1">API SMM • serviço ${esc(it.provider_service_id)} • qtd ${esc(it.provider_quantity)} • para: ${esc(it.delivery_target || '')}</p>
           <p class="text-[11px] text-rose-300 mt-0.5">${it.delivery_status === 'provider_uncertain' ? '⚠️ Envio incerto (timeout): confira no painel do provedor se o pedido existe antes de reenviar. ' : ''}${esc(it.provider_error || '')}</p>
           <button onclick="adminRetrySmm('${it.id}', ${it.delivery_status === 'provider_uncertain'})" class="mt-2 mr-2 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Reenviar para o provedor</button>` : ''}
+          ${it.delivery_type === 'iptv' ? `<p class="text-[11px] text-violet-300 mt-1">API IPTV • plano ${esc(it.iptv_plan_id || '-')} • ${esc(it.iptv_duration_days || '-')} dias</p>
+          <p class="text-[11px] text-rose-300 mt-0.5">${it.delivery_status === 'provider_uncertain' ? '⚠️ Envio incerto (timeout): confira no painel IPTV se o acesso já foi criado antes de reenviar. ' : ''}${esc(it.provider_error || '')}</p>
+          <button onclick="adminRetryIptv('${it.id}', ${it.delivery_status === 'provider_uncertain'})" class="mt-2 mr-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Reenviar para o painel IPTV</button>` : ''}
           <textarea id="manualContent-${it.id}" rows="2" placeholder="Cole aqui o acesso/código para o cliente"
             class="w-full mt-2 bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500"></textarea>
           <button onclick="adminSendManual('${it.id}')" class="mt-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">Enviar entrega</button>
@@ -1523,6 +1537,40 @@
     if (!res.ok) { showToast('Não foi possível reenviar. Confira a chave SMM e o saldo no provedor.', 'error'); return; }
     showToast(data.ok ? 'Pedido reenviado ao provedor!' : 'Provedor recusou de novo; veja o motivo na fila.', data.ok ? 'success' : 'error');
     renderAdminOrders();
+  };
+
+  window.adminRetryIptv = async function (orderItemId, uncertain) {
+    if (uncertain && !confirm('O envio anterior foi incerto (timeout). Você conferiu no painel IPTV que o acesso NÃO foi criado? Reenviar sem conferir pode criar dois acessos.')) return;
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const res = await fetch('/api/iptv-retry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session.access_token}` },
+      body: JSON.stringify({ itemId: orderItemId, confirmNotSent: Boolean(uncertain) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { showToast('Não foi possível reenviar. Confira a chave IPTV na Vercel.', 'error'); return; }
+    showToast(data.ok ? 'Acesso IPTV criado e entregue!' : 'Painel recusou de novo; veja o motivo na fila.', data.ok ? 'success' : 'error');
+    renderAdminOrders();
+  };
+
+  window.testIptvConnection = async function () {
+    const box = document.getElementById('iptvTestReport');
+    if (box) box.textContent = 'Testando conexão com o painel IPTV…';
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const res = await fetch('/api/iptv-test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session.access_token}` },
+      body: '{}',
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      if (box) box.innerHTML = `<span class="text-red-300">Não conectou (${esc(data.error || 'erro')}${data.status ? ' HTTP ' + esc(data.status) : ''}). ${esc(data.message || 'Confira IPTV_API_KEY na Vercel e os caminhos na doc do painel.')}</span>`;
+      return;
+    }
+    if (box) {
+      box.innerHTML = '<span class="text-emerald-300">✅ Conectado. Planos do painel:</span>' +
+        (data.plans || []).map((p) => `<p>• ID <b class="text-white">${esc(p.id || '-')}</b> — ${esc(p.name || '')}${p.durationDays ? ' • ' + esc(p.durationDays) + ' dias' : ''}</p>`).join('');
+    }
   };
 
   let ggramPrevious = null;

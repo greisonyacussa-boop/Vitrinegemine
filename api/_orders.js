@@ -39,7 +39,7 @@ function canActOnOrder(order, userId) {
 // Revalidates a pending order before issuing a new preference: automatic
 // items still need message + stock, API items still need provider config
 // and the customer's target. Prices stay as snapshotted on the order.
-function validateRepay(items, productsById, smmReady) {
+function validateRepay(items, productsById, smmReady, iptvReady) {
   for (const it of items || []) {
     const p = productsById[it.product_id];
     if (!p || p.active === false) return { error: "product_unavailable", product: it.name_snapshot };
@@ -54,6 +54,9 @@ function validateRepay(items, productsById, smmReady) {
     if (it.delivery_type === "api") {
       if (!smmReady) return { error: "smm_not_configured", product: it.name_snapshot };
       if (!it.delivery_target) return { error: "missing_target", product: it.name_snapshot };
+    }
+    if (it.delivery_type === "iptv" && !iptvReady) {
+      return { error: "iptv_not_configured", product: it.name_snapshot };
     }
   }
   return { ok: true };

@@ -95,6 +95,24 @@ Admin e o projeto Supabase que a vitrine já usava (`products` e
    conferir o andamento em Meus pedidos e no painel do Ggram antes de
    vender para clientes.
 
+9. **API IPTV (painel wfast/wmanage):** rodar também
+   `supabase/migrations/20261219030000_iptv_api.sql` no SQL Editor do
+   Supabase `vitrinegr`. No painel IPTV, em **Integrações**, criar uma API
+   Key e cadastrar **só na Vercel** como `IPTV_API_KEY` — nunca no código
+   nem no chat. Depois, no Admin → Pedidos & Entregas → Automações, clicar
+   **Testar conexão IPTV**: ele lista os planos do painel. A doc pública
+   (docs.wmanage.link) estava atrás de verificação quando isto foi feito,
+   então os caminhos (`IPTV_PLANS_PATH=/plans`,
+   `IPTV_CLIENTS_PATH=/clients`, `IPTV_RENEW_PATH=/clients/{id}/renew`,
+   base `IPTV_API_URL=https://mcapi.knewcms.com:2087`) são configuráveis
+   por variável: se o teste falhar, confira os caminhos/header na doc
+   logado no painel e ajuste na Vercel sem mexer no código. Configurar o
+   produto IPTV com entrega **IPTV (API do painel)**, ID do plano e/ou
+   duração, e fazer uma compra de teste conferindo usuário/senha/
+   vencimento no pedido e no chat antes de vender. Erro do painel cai
+   para a fila manual com o motivo; timeout fica "incerto" e só reenvia
+   após conferir no painel que o acesso não foi criado.
+
 ## Segurança
 - A senha local antiga do Admin e a URL/chave do Supabase que estavam
   escritas no `index.html` foram removidas do código. Como já estiveram

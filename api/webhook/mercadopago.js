@@ -1,6 +1,7 @@
 const crypto = require("crypto");
 const { MP_TOKEN, MP_WEBHOOK_SECRET, configured, send, readJson, db } = require("../_lib");
 const { processApiItems } = require("../_smm");
+const { processIptvItems } = require("../_iptv");
 const { parseNotification } = require("../_orders");
 const { logServerError } = require("../_lib");
 
@@ -110,6 +111,7 @@ module.exports = async (req, res) => {
       // idempotente por item; erro definido cai para a fila manual e
       // timeout incerto fica para conferência no Admin, sem reenvio cego.
       await processApiItems(orderId);
+      await processIptvItems(orderId);
     } else if (["rejected", "cancelled", "refunded", "charged_back"].includes(payment.status)) {
       if (order.status === "awaiting_payment") {
         await db(`orders?id=eq.${orderId}`, {

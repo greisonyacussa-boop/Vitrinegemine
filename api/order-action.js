@@ -1,6 +1,7 @@
 const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl, logServerError, detectMpTestMode, chooseCheckoutUrl } = require("./_lib");
 const { smmConfigured } = require("./_smm");
 const { processApiItems } = require("./_smm");
+const { iptvConfigured, processIptvItems } = require("./_iptv");
 const { buildPreference } = require("./_preference");
 const { canActOnOrder, validateRepay, paymentsSearchUrl, findApprovedPayment } = require("./_orders");
 
@@ -71,6 +72,9 @@ module.exports = async (req, res) => {
           try { await processApiItems(order.id); } catch (err) {
             logServerError("order-action", "sync_provider", err);
           }
+          try { await processIptvItems(order.id); } catch (err) {
+            logServerError("order-action", "sync_iptv", err);
+          }
           updated += 1;
         }
       }
@@ -104,7 +108,7 @@ module.exports = async (req, res) => {
     );
     const byId = {};
     for (const p of products) byId[p.id] = p;
-    const check = validateRepay(items, byId, smmConfigured());
+    const check = validateRepay(items, byId, smmConfigured(), iptvConfigured());
     if (!check.ok) return send(res, 409, check);
 
     const prefProducts = items.map((it) => ({
