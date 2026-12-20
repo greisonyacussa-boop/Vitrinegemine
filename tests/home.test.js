@@ -7,7 +7,7 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 test('home sem hero Acesso Premium e sem selos', () => {
   assert.ok(!html.includes('Acesso Premium'));
   assert.ok(!html.includes('Pagamento via Pix / WhatsApp'));
-  assert.ok(html.includes('Categorias Mais Vendidas'));
+  assert.ok(html.includes('Categorias em destaque'));
 });
 
 test('teste IPTV só automático, sem manual WhatsApp', () => {
