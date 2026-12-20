@@ -1128,15 +1128,26 @@
         </section>
         <section aria-label="Entrega IPTV automática" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
           <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-tv text-violet-300 mr-2"></i>Entrega IPTV automática</h3>
-          <p class="text-xs text-gray-400 mt-2 leading-relaxed">Produto com entrega <b class="text-gray-200">IPTV (API do painel)</b> cria o acesso sozinho após o pagamento e entrega usuário, senha e vencimento no pedido e no chat. A chave fica só na variável <b class="text-gray-200">IPTV_API_KEY</b> da Vercel. Teste a conexão para listar os planos do painel e conferir os IDs antes de vender.</p>
-          <div class="flex flex-wrap gap-2 mt-4">
-            <button onclick="testIptvConnection()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Testar conexão IPTV</button>
+          <p class="text-xs text-gray-400 mt-2 leading-relaxed">Cada produto IPTV escolhe um <b class="text-gray-200">servidor</b>. Cadastre servidores aqui (nome, URL e nome da variável da chave); a chave em si vai <b class="text-gray-200">só na Vercel</b>, nunca aqui. Ex.: servidor 2 usa <b class="text-gray-200">IPTV_SERVIDOR2_API_KEY</b>.</p>
+          <div id="iptvProvidersList" class="text-xs text-gray-400 space-y-2 mt-3">Carregando servidores…</div>
+          <div class="grid sm:grid-cols-2 gap-2 mt-4">
+            <input id="iptvProvId" placeholder="Código: servidor2" class="bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+            <input id="iptvProvName" placeholder="Nome: Servidor 2" class="bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+            <input id="iptvProvUrl" placeholder="URL base https://…" class="bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+            <input id="iptvProvEnv" placeholder="Variável da chave: IPTV_SERVIDOR2_API_KEY" class="bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+            <select id="iptvProvAdapter" class="bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"><option value="wmanage">Adaptador: wmanage</option></select>
+            <select id="iptvProvAuth" class="bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"><option value="authorization">Chave: Authorization Bearer</option><option value="x-api-key">Chave: x-api-key</option></select>
+          </div>
+          <div class="flex flex-wrap gap-2 mt-3">
+            <button onclick="saveIptvProvider()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Salvar servidor IPTV</button>
+            <button onclick="loadIptvProviders()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Atualizar lista</button>
           </div>
           <div id="iptvTestReport" class="text-xs text-gray-400 space-y-1.5 mt-3"></div>
         </section>
        </div>
       </div>`;
     productsTab.parentElement.appendChild(panel);
+    if (window.loadIptvProviders) loadIptvProviders();
   }
 
 
@@ -1553,22 +1564,54 @@
     renderAdminOrders();
   };
 
-  window.testIptvConnection = async function () {
-    const box = document.getElementById('iptvTestReport');
-    if (box) box.textContent = 'Testando conexão com o painel IPTV…';
+  async function iptvAdminFetch(path, payload) {
     const { data: sessionData } = await supabaseClient.auth.getSession();
-    const res = await fetch('/api/iptv-test', {
-      method: 'POST',
+    const res = await fetch(path, {
+      method: payload ? 'POST' : 'GET',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session.access_token}` },
-      body: '{}',
+      body: payload ? JSON.stringify(payload) : undefined,
     });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-      if (box) box.innerHTML = `<span class="text-red-300">Não conectou (${esc(data.error || 'erro')}${data.status ? ' HTTP ' + esc(data.status) : ''}). ${esc(data.message || 'Confira IPTV_API_KEY na Vercel e os caminhos na doc do painel.')}</span>`;
+    return { ok: res.ok, data: await res.json().catch(() => ({})) };
+  }
+
+  window.loadIptvProviders = async function () {
+    const box = document.getElementById('iptvProvidersList');
+    if (!box) return;
+    const { ok, data } = await iptvAdminFetch('/api/iptv-providers');
+    if (!ok) { box.innerHTML = '<span class="text-red-300">Não foi possível listar. Rode a migration de provedores no Supabase vitrinegr.</span>'; return; }
+    box.innerHTML = (data.migrationPending ? '<p class="text-amber-300">Migration de provedores pendente: mostrando só o padrão.</p>' : '') +
+      (data.providers || []).map((pr) => `<div class="rounded-xl bg-black/25 border border-white/10 p-3 flex flex-wrap items-center gap-2 justify-between">
+        <span><b class="text-white">${esc(pr.name)}</b> (${esc(pr.id)}) • ${esc(pr.adapter)} • ${esc(pr.baseUrl)}<br/>Variável: <b class="text-gray-200">${esc(pr.apiKeyEnv)}</b> • chave ${pr.keyConfigured ? '<span class="text-emerald-300">configurada ✅</span>' : '<span class="text-red-300">faltando na Vercel</span>'}${pr.active ? '' : ' • inativo'}</span>
+        <button onclick="testIptvConnection('${esc(pr.id)}')" class="px-3 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Testar conexão</button>
+      </div>`).join('');
+  };
+
+  window.saveIptvProvider = async function () {
+    const payload = {
+      id: document.getElementById('iptvProvId').value.trim().toLowerCase(),
+      name: document.getElementById('iptvProvName').value.trim(),
+      baseUrl: document.getElementById('iptvProvUrl').value.trim(),
+      apiKeyEnv: document.getElementById('iptvProvEnv').value.trim().toUpperCase(),
+      adapter: document.getElementById('iptvProvAdapter').value,
+      authHeader: document.getElementById('iptvProvAuth').value,
+    };
+    const { ok, data } = await iptvAdminFetch('/api/iptv-providers', payload);
+    const box = document.getElementById('iptvTestReport');
+    if (!ok) { if (box) box.innerHTML = `<span class="text-red-300">${esc(data.message || 'Não foi possível salvar o servidor.')}</span>`; return; }
+    if (box) box.innerHTML = `<span class="text-emerald-300">Servidor salvo ✅ Agora cadastre a variável <b>${esc(payload.apiKeyEnv)}</b> na Vercel (Production), redeploy e teste a conexão.</span>`;
+    loadIptvProviders();
+  };
+
+  window.testIptvConnection = async function (providerId) {
+    const box = document.getElementById('iptvTestReport');
+    if (box) box.textContent = 'Testando conexão com o servidor IPTV…';
+    const { ok, data } = await iptvAdminFetch('/api/iptv-test', { providerId: providerId || 'wmanage' });
+    if (!ok || !data.ok) {
+      if (box) box.innerHTML = `<span class="text-red-300">Não conectou (${esc(data.error || 'erro')}${data.status ? ' HTTP ' + esc(data.status) : ''}). ${esc(data.message || 'Confira a variável da chave na Vercel.')}</span>`;
       return;
     }
     if (box) {
-      box.innerHTML = '<span class="text-emerald-300">✅ Conectado. Planos do painel:</span>' +
+      box.innerHTML = `<span class="text-emerald-300">✅ Conectado em ${esc(data.providerName || data.provider || '')}. Planos:</span>` +
         (data.plans || []).map((p) => `<p>• ID <b class="text-white">${esc(p.id || '-')}</b> — ${esc(p.name || '')}${p.durationDays ? ' • ' + esc(p.durationDays) + ' dias' : ''}</p>`).join('');
     }
   };

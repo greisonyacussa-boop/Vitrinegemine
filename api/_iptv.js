@@ -1,4 +1,12 @@
-// Entrega automática via API do painel IPTV (wwpanel.link / wmanage).
+// Entrega automática IPTV multi-servidor: cada produto escolhe um
+// provedor (tabela iptv_providers: nome, adaptador, URL base e NOME da
+// variável da chave na Vercel). A chave em si nunca fica no banco,
+// frontend ou chat. Adaptador atual: wmanage (wwpanel.link); novos
+// servidores entram como novos adaptadores em IPTV_ADAPTERS, sem mexer
+// em checkout/entrega. Produto sem provedor = provedor padrão wmanage
+// com IPTV_API_KEY/IPTV_API_URL (compatibilidade com o já ativado).
+//
+// Adaptador wmanage:
 // Referência oficial: https://docs.wmanage.link/llm.txt
 // Base: https://mcapi.knewcms.com:2087 — JSON, chave no header
 // Authorization: Bearer <chave> ou x-api-key: <chave>.
@@ -24,8 +32,68 @@ const RENEW_PATH = process.env.IPTV_RENEW_PATH || "/lines/v2/extend/{id}";
 const AUTH_HEADER = String(process.env.IPTV_AUTH_HEADER || "authorization").toLowerCase();
 const PROVIDER_TIMEOUT_MS = 20000;
 
-function iptvConfigured() {
-  return Boolean(IPTV_API_KEY);
+const DEFAULT_PROVIDER = {
+  id: "wmanage",
+  name: "Painel atual (wmanage)",
+  adapter: "wmanage",
+  baseUrl: IPTV_API_URL,
+  apiKeyEnv: "IPTV_API_KEY",
+  authHeader: AUTH_HEADER,
+  active: true,
+};
+const ENV_NAME_RE = /^[A-Z][A-Z0-9_]{2,60}$/;
+const PROVIDER_ID_RE = /^[a-z0-9][a-z0-9_-]{1,40}$/;
+
+function normalizeProvider(row) {
+  if (!row || typeof row !== "object") return null;
+  const id = String(row.id || "").trim().toLowerCase();
+  const baseUrl = String(row.base_url || row.baseUrl || "").trim().replace(/\/$/, "");
+  const apiKeyEnv = String(row.api_key_env || row.apiKeyEnv || "").trim();
+  if (!PROVIDER_ID_RE.test(id) || !/^https:\/\//.test(baseUrl) || !ENV_NAME_RE.test(apiKeyEnv)) return null;
+  return {
+    id,
+    name: String(row.name || id).slice(0, 80),
+    adapter: String(row.adapter || "wmanage").trim().toLowerCase(),
+    baseUrl,
+    apiKeyEnv,
+    authHeader: String(row.auth_header || row.authHeader || "authorization").toLowerCase() === "x-api-key" ? "x-api-key" : "authorization",
+    active: row.active !== false,
+  };
+}
+
+// A chave sai só da variável nomeada pelo provedor; nome inválido = sem chave.
+function providerApiKey(provider, env = process.env) {
+  const p = normalizeProvider(provider) || (provider && provider.id === DEFAULT_PROVIDER.id ? DEFAULT_PROVIDER : null);
+  if (!p || !ENV_NAME_RE.test(p.apiKeyEnv)) return "";
+  return String(env[p.apiKeyEnv] || "");
+}
+function providerReady(provider, env = process.env) {
+  const p = normalizeProvider(provider) || (provider && provider.id === DEFAULT_PROVIDER.id ? DEFAULT_PROVIDER : null);
+  return Boolean(p && p.active && IPTV_ADAPTERS[p.adapter] && providerApiKey(p, env));
+}
+// Sem argumento: algum servidor configurado (padrão ou IPTV_*_API_KEY).
+function iptvConfigured(provider, env = process.env) {
+  if (provider) return providerReady(provider, env);
+  if (IPTV_API_KEY) return true;
+  return Object.keys(env).some((k) => /^IPTV_[A-Z0-9_]*API_KEY$/.test(k) && env[k]);
+}
+// Busca o provedor do produto/item; tabela ausente (migration pendente)
+// ou produto sem provedor cai no padrão, sem quebrar a loja.
+async function loadIptvProvider(providerId, dbImpl = db) {
+  const id = String(providerId || "").trim().toLowerCase();
+  if (!id || id === DEFAULT_PROVIDER.id) {
+    try {
+      const rows = await dbImpl("iptv_providers?id=eq.wmanage&select=id,name,adapter,base_url,api_key_env,auth_header,active");
+      const found = Array.isArray(rows) && normalizeProvider(rows[0]);
+      if (found) return found;
+    } catch { /* migration pendente: usa o padrão por env */ }
+    return { ...DEFAULT_PROVIDER, baseUrl: IPTV_API_URL, authHeader: AUTH_HEADER };
+  }
+  if (!PROVIDER_ID_RE.test(id)) return null;
+  try {
+    const rows = await dbImpl(`iptv_providers?id=eq.${encodeURIComponent(id)}&select=id,name,adapter,base_url,api_key_env,auth_header,active`);
+    return Array.isArray(rows) ? normalizeProvider(rows[0]) : null;
+  } catch { return null; }
 }
 
 // Produto IPTV vendável: precisa de plano/pacote ou duração configurados.
@@ -97,7 +165,7 @@ function accessMessage(name, access) {
   return lines.join("\n");
 }
 
-function createIptvClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths } = {}) {
+function createWmanageClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths, authHeader } = {}) {
   const key = apiKey !== undefined ? apiKey : IPTV_API_KEY;
   const base = (apiUrl || IPTV_API_URL).replace(/\/$/, "");
   const doFetch = fetchImpl || fetch;
@@ -109,9 +177,9 @@ function createIptvClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths } = {}) 
   };
 
   async function call(method, path, body) {
-    if (!key) return { ok: false, kind: "not_configured", error: "IPTV_API_KEY não configurada na Vercel" };
+    if (!key) return { ok: false, kind: "not_configured", error: "Chave do servidor IPTV não configurada na Vercel" };
     const headers = { "Content-Type": "application/json", Accept: "application/json" };
-    if (AUTH_HEADER === "x-api-key") headers["X-API-Key"] = key;
+    if ((authHeader || AUTH_HEADER) === "x-api-key") headers["X-API-Key"] = key;
     else headers.Authorization = `Bearer ${key}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
@@ -185,9 +253,26 @@ function createIptvClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths } = {}) 
   };
 }
 
+// Registro de adaptadores: novo servidor = nova entrada aqui com
+// listPlans/createClient/renewClient; checkout e entrega não mudam.
+const IPTV_ADAPTERS = { wmanage: createWmanageClient };
+
+function createIptvClient(opts = {}) {
+  const provider = opts.provider ? (normalizeProvider(opts.provider) || DEFAULT_PROVIDER) : null;
+  const adapterName = String(opts.adapter || (provider && provider.adapter) || "wmanage").toLowerCase();
+  const factory = IPTV_ADAPTERS[adapterName];
+  if (!factory) return null;
+  return factory({
+    apiKey: opts.apiKey !== undefined ? opts.apiKey : (provider ? providerApiKey(provider, opts.env) : undefined),
+    apiUrl: opts.apiUrl || (provider && provider.baseUrl) || undefined,
+    authHeader: opts.authHeader || (provider && provider.authHeader),
+    fetchImpl: opts.fetchImpl, timeoutMs: opts.timeoutMs, paths: opts.paths,
+  });
+}
+
 // Envia um item IPTV ao painel com a mesma trava idempotente do SMM:
 // só quem troca provider_pending -> provider_processing chama o painel.
-async function sendIptvItem(item, { dbImpl = db, client = createIptvClient(), customer = {} } = {}) {
+async function sendIptvItem(item, { dbImpl = db, client = null, customer = {}, env } = {}) {
   const claimed = await dbImpl(
     `order_items?id=eq.${item.id}&delivery_status=eq.provider_pending`,
     {
@@ -200,6 +285,18 @@ async function sendIptvItem(item, { dbImpl = db, client = createIptvClient(), cu
   );
   if (!Array.isArray(claimed) || !claimed.length) return { skipped: true };
   const current = claimed[0];
+  if (!client) {
+    const provider = await loadIptvProvider(current.iptv_provider_id, dbImpl);
+    client = provider && provider.active ? createIptvClient({ provider, env }) : null;
+    if (!client) {
+      await dbImpl(`order_items?id=eq.${current.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ delivery_status: "provider_error", provider_error: "Servidor IPTV do produto não encontrado, inativo ou sem adaptador; conferir em Automações" }),
+      });
+      await recomputeOrderStatus(current.order_id, dbImpl);
+      return { sent: false, uncertain: false, error: "iptv_provider_unconfigured" };
+    }
+  }
 
   // Quantidade > 1: duração multiplica (renovação acumulada num acesso só).
   const qty = Math.max(1, Number(current.quantity) || 1);
@@ -264,7 +361,7 @@ async function processIptvItems(orderId, deps = {}) {
   const dbImpl = deps.dbImpl || db;
   const items = await dbImpl(
     `order_items?order_id=eq.${orderId}&delivery_type=eq.iptv&delivery_status=eq.provider_pending` +
-      "&select=id,order_id,name_snapshot,quantity,iptv_plan_id,iptv_duration_days,iptv_connections"
+      "&select=id,order_id,name_snapshot,quantity,iptv_provider_id,iptv_plan_id,iptv_duration_days,iptv_connections"
   );
   const results = [];
   for (const item of Array.isArray(items) ? items : []) {
@@ -275,6 +372,12 @@ async function processIptvItems(orderId, deps = {}) {
 
 module.exports = {
   IPTV_API_URL,
+  DEFAULT_PROVIDER,
+  IPTV_ADAPTERS,
+  normalizeProvider,
+  providerApiKey,
+  providerReady,
+  loadIptvProvider,
   iptvConfigured,
   iptvProductReady,
   IPTV_PLANS,

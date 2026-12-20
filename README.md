@@ -100,7 +100,7 @@ Admin e o projeto Supabase que a vitrine já usava (`products` e
    Supabase `vitrinegr`. No painel IPTV, em **Integrações**, criar uma API
    Key e cadastrar **só na Vercel** como `IPTV_API_KEY` — nunca no código
    nem no chat. Depois, no Admin → Pedidos & Entregas → Automações, clicar
-   **Testar conexão IPTV**: ele prova a chave listando clientes e mostra
+   **Testar conexão** no servidor: ele prova a chave listando clientes e mostra
    os planos da doc oficial (docs.wmanage.link/llm.txt: criar cliente é
    `POST /lines/v2`, renovar é `PATCH /lines/v2/extend/{id}`, base
    `https://mcapi.knewcms.com:2087`, chave em `Authorization: Bearer` ou
@@ -110,6 +110,15 @@ Admin e o projeto Supabase que a vitrine já usava (`products` e
    vencimento no pedido e no chat antes de vender. Erro do painel cai
    para a fila manual com o motivo; timeout fica "incerto" e só reenvia
    após conferir no painel que o acesso não foi criado.
+   **Multi-servidor:** rodar também
+   `supabase/migrations/20261219040000_iptv_providers.sql` no
+   `vitrinegr`. Em Automações, cadastrar cada servidor (código, nome,
+   URL base, adaptador e nome da variável da chave, ex.
+   `IPTV_SERVIDOR2_API_KEY`), criar essa variável só na Vercel,
+   redeploy e testar a conexão por servidor. No produto IPTV, escolher
+   o servidor; produto sem escolha usa o padrão wmanage/`IPTV_API_KEY`.
+   Novo tipo de painel entra como novo adaptador em `api/_iptv.js`
+   (`IPTV_ADAPTERS`), sem mexer em checkout/entrega.
 
 ## Segurança
 - A senha local antiga do Admin e a URL/chave do Supabase que estavam
