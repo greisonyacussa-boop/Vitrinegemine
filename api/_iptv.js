@@ -41,6 +41,16 @@ const DEFAULT_PROVIDER = {
   authHeader: AUTH_HEADER,
   active: true,
 };
+const GRANORBIT_PROVIDER = {
+  id: "granorbit",
+  name: "Granorbit",
+  adapter: "granorbit",
+  baseUrl: "https://painel.granorbit.com",
+  apiKeyEnv: "IPTV_GRANORBIT_API_KEY",
+  authHeader: "authorization",
+  active: true,
+};
+const KNOWN_PROVIDERS = [DEFAULT_PROVIDER, GRANORBIT_PROVIDER];
 const ENV_NAME_RE = /^[A-Z][A-Z0-9_]{2,60}$/;
 const PROVIDER_ID_RE = /^[a-z0-9][a-z0-9_-]{1,40}$/;
 
@@ -92,8 +102,13 @@ async function loadIptvProvider(providerId, dbImpl = db) {
   if (!PROVIDER_ID_RE.test(id)) return null;
   try {
     const rows = await dbImpl(`iptv_providers?id=eq.${encodeURIComponent(id)}&select=id,name,adapter,base_url,api_key_env,auth_header,active`);
-    return Array.isArray(rows) ? normalizeProvider(rows[0]) : null;
-  } catch { return null; }
+    const found = Array.isArray(rows) ? normalizeProvider(rows[0]) : null;
+    if (found) return found;
+  } catch { /* tabela ausente/erro: cai no conhecido abaixo */ }
+  // Servidor conhecido sem linha na tabela (seed não rodou): usa o
+  // padrão por env, para o botão Testar conexão nunca ficar órfão.
+  const known = KNOWN_PROVIDERS.find((pr) => pr.id === id);
+  return known ? { ...known } : null;
 }
 
 // Produto IPTV vendável, por adaptador: wmanage exige plano + pacotes +
@@ -538,6 +553,8 @@ async function processIptvItems(orderId, deps = {}) {
 module.exports = {
   IPTV_API_URL,
   DEFAULT_PROVIDER,
+  GRANORBIT_PROVIDER,
+  KNOWN_PROVIDERS,
   IPTV_ADAPTERS,
   normalizeProvider,
   providerApiKey,
