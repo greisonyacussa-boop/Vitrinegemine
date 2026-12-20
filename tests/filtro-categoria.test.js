@@ -14,5 +14,6 @@ test('blocos da home só em Todos sem busca', () => {
 test('título do catálogo acompanha categoria e busca', () => {
   assert.ok(html.includes('id="catalogTitle"'));
   assert.ok(html.includes("'Resultados da busca'"));
-  assert.ok(html.includes("'Catálogo completo' : selectedCategory"));
+  assert.ok(html.includes("'Catálogo completo'"));
+  assert.ok(html.includes('IPTV • ${iptvProviderLabel(selectedIptvProvider)}'));
 });
