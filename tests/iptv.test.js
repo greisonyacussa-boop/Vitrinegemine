@@ -120,7 +120,7 @@ test("sucesso entrega usuário/senha/vencimento e marca entregue, idempotente", 
   assert.equal(item.iptv_username, "ultra123");
   const delivery = calls.find((c) => c.pathStr === "deliveries");
   assert.match(delivery.options.body, /ultra123/);
-  assert.match(delivery.options.body, /2027-01-19/);
+  assert.match(delivery.options.body, /18\/01\/2027, 21:00 \(horário de Brasília\)/);
   const chat = calls.find((c) => c.pathStr === "order_messages");
   assert.ok(chat);
   // Segunda chamada (webhook duplicado) não cria outro acesso.

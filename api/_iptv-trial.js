@@ -41,12 +41,12 @@ async function handleIptvTrial(req, res, user, body, deps = {}) {
     return send(res, 502, { error: "trial_failed", stage: "provider_create", status: result.status || null, detail: String(result.error || "Painel não devolveu acesso").slice(0, 200) });
   }
   const label = providerId === "granorbit" ? "IPTV Granorbit Teste Grátis" : "IPTV Warez Teste Grátis";
-  const content = accessMessage(label, access);
+  const content = accessMessage(label, access, providerId);
   let order;
   try {
   const orders = await dbImpl("orders", { method: "POST", body: JSON.stringify({ user_id: user.id, status: "delivered", total_cents: 0, paid_at: new Date().toISOString() }) });
   order = Array.isArray(orders) ? orders[0] : orders;
-  const items = await dbImpl("order_items", { method: "POST", body: JSON.stringify({ order_id: order.id, name_snapshot: label, price_cents: 0, quantity: 1, delivery_type: "iptv", delivery_status: "delivered", iptv_provider_id: providerId, iptv_username: access.username, iptv_expires_at: access.expiresAt }) });
+  const items = await dbImpl("order_items", { method: "POST", body: JSON.stringify({ order_id: order.id, name_snapshot: label, price_cents: 0, quantity: 1, delivery_type: "iptv", delivery_status: "delivered", iptv_provider_id: providerId, provider_order_id: access.id, iptv_username: access.username, iptv_expires_at: access.expiresAt }) });
   const item = Array.isArray(items) ? items[0] : items;
   await dbImpl("deliveries", { method: "POST", body: JSON.stringify({ order_item_id: item.id, content }) });
   try { await dbImpl("order_messages", { method: "POST", body: JSON.stringify({ order_id: order.id, sender_role: "system", content }) }); } catch {}
