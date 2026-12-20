@@ -60,11 +60,11 @@ test('erro {ok:false,erro} com stage e status',async()=>{
  const c=createIptvClient({adapter:'granorbit',apiKey:'tok',fetchImpl:mockFetch({'/api/me':{status:401,body:{ok:false,erro:'token invalido'}}},[])});
  const r=await c.listPlans();assert.equal(r.ok,false);assert.equal(r.stage,'me');assert.equal(r.status,401);assert.match(r.error,/token invalido/);
 });
-test('granorbit sem rota de teste: createTrial null e tela avisa link',()=>{
+test('granorbit sem teste: createTrial null e backend recusa trial',()=>{
  const c=createIptvClient({adapter:'granorbit',apiKey:'tok',fetchImpl:async()=>({ok:true,status:200,json:async()=>({ok:true})})});
  assert.equal(c.createTrial,null);
- assert.match(fs2.readFileSync('assets/loja.js','utf8'),/Teste Grátis Granorbit \(pelo link do painel\)/);
- assert.match(fs2.readFileSync('api/_iptv-trial.js','utf8'),/mode: "link"/);
+ assert.doesNotMatch(fs2.readFileSync('assets/loja.js','utf8'),/Teste Grátis Granorbit/);
+ assert.match(fs2.readFileSync('api/_iptv-trial.js','utf8'),/trial_unavailable/);
 });
 test('duracao do plano por nome e meses',()=>{
  assert.equal(granorbitPlanDays({nome:'Anual'}),365);

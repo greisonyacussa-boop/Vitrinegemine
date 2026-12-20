@@ -2,7 +2,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
 const { createIptvClient } = require("../api/_iptv");
-const { handleIptvTrial, GRANORBIT_TRIAL_URL } = require("../api/_iptv-trial");
+const { handleIptvTrial } = require("../api/_iptv-trial");
 
 test("Warez trial usa rota /lines/test e package_p2p ObjectId", async () => {
   let url, body;
@@ -21,10 +21,21 @@ test("falha do painel devolve stage e detail sem segredo", async () => {
   assert.strictEqual(res.body.status, 400);
   assert.ok(res.body.detail.includes("package_p2p"));
 });
-test("Granorbit sem rota usa link atual", async () => {
-  let out;
-  await handleIptvTrial({}, {}, { id: "1" }, { provider: "granorbit" }, { env: {}, dbImpl: async () => [] }).catch(() => {});
-  assert.ok(GRANORBIT_TRIAL_URL.includes("granorbit.com/t/"));
+test("teste Granorbit é recusado no backend (só Warez)", async () => {
+  const res = { statusCode: 0, body: null, setHeader() {}, writeHead(c) { this.statusCode = c; }, end(b) { this.body = JSON.parse(b); } };
+  await handleIptvTrial({}, res, { id: "1" }, { provider: "granorbit" }, { env: {}, dbImpl: async () => [] });
+  assert.strictEqual(res.statusCode, 400);
+  assert.strictEqual(res.body.error, "trial_unavailable");
+  assert.ok(!JSON.stringify(res.body).includes("granorbit.com/t/"));
+});
+test("vitrine sem botão/link de teste Granorbit", () => {
+  const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
+  const js = fs.readFileSync(__dirname + "/../assets/loja.js", "utf8");
+  for (const src of [html, js]) {
+    assert.ok(!src.includes("granorbit.com/t/"));
+    assert.ok(!src.includes("Teste Grátis Granorbit"));
+  }
+  assert.ok(html.includes("Teste Grátis Warez (Gerar Agora)"));
 });
 test("limite 1 por cliente/servidor e entrega em Compras", async () => {
   const calls = [];
