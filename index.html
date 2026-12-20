@@ -261,8 +261,8 @@
     <!-- Sub-abas Redes Sociais por rede (só na categoria Redes Sociais) -->
     <div id="socialNetworkTabs" class="hidden items-center gap-2 overflow-x-auto pb-1.5 -mt-3 mb-7" aria-label="Redes sociais"></div>
 
-    <!-- Banner Especial de Teste IPTV (Exibido na aba IPTV ou Todos) -->
-    <div id="iptvTestBanner" class="mb-7 rounded-2xl bg-gradient-to-r from-[#161627] via-[#1b1830] to-[#122029] border border-violet-500/30 p-5 sm:p-6 shadow-xl">
+    <!-- Banner Especial de Teste IPTV (só na aba IPTV) -->
+    <div id="iptvTestBanner" class="hidden mb-7 rounded-2xl bg-gradient-to-r from-[#161627] via-[#1b1830] to-[#122029] border border-violet-500/30 p-5 sm:p-6 shadow-xl">
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div class="space-y-1.5">
           <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-xs font-bold">
@@ -3143,6 +3143,11 @@
         return parsed.products;
       } catch (e) { return null; }
     }
+    // Banner de teste IPTV só na categoria IPTV, nunca na home (Todos),
+    // em outras categorias ou durante uma busca.
+    function shouldShowIptvTestBanner(category, query) {
+      return !query && category === 'IPTV';
+    }
     function renderStoreProducts() {
       setupCatalogObserver();
       const grid = document.getElementById('productsGrid');
@@ -3159,11 +3164,7 @@
       renderSocialNetworkTabs();
       if (catalogTitle) catalogTitle.textContent = searchQuery ? 'Resultados da busca' : (selectedCategory === 'Todos' ? 'Catálogo completo' : (selectedCategory === 'IPTV' && selectedIptvProvider !== 'todos' ? `IPTV • ${iptvProviderLabel(selectedIptvProvider)}` : (selectedCategory === 'Redes Sociais' && selectedSocialNetwork !== 'todos' ? `Redes Sociais • ${socialNetworkLabel(selectedSocialNetwork)}` : selectedCategory)));
       if (iptvBanner) {
-        if (!searchQuery && (selectedCategory === 'IPTV' || selectedCategory === 'Todos')) {
-          iptvBanner.classList.remove('hidden');
-        } else {
-          iptvBanner.classList.add('hidden');
-        }
+        iptvBanner.classList.toggle('hidden', !shouldShowIptvTestBanner(selectedCategory, searchQuery));
       }
 
       const inCategory = products.filter((p) => {
