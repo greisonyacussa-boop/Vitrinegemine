@@ -3,6 +3,7 @@ const { smmConfigured, normalizeTarget, providerQuantity } = require("./_smm");
 const { iptvProductReady, loadIptvProvider, providerReady } = require("./_iptv");
 const { buildPreference } = require("./_preference");
 const { normalizeCouponCode, computeCouponDiscount, COUPON_ERROR_MESSAGES } = require("./_coupon");
+const { notifyOrderCreated, dispatchPendingPush } = require("./_push");
 
 // Cupom pelo código (service role; a tabela não é pública). Migration
 // pendente vira coupon_unavailable, nunca desconto inventado.
@@ -274,6 +275,10 @@ module.exports = async (req, res) => {
     // Test credentials also start with APP_USR- today, so detect the mode
     // (env override > TEST- prefix > /users/me test_user tag) instead of
     // trusting the prefix. Failure falls back to production init_point.
+    // Pedido criado: avisa cliente e admin (aba + push). Efeito
+    // colateral isolado: falha aqui nunca desfaz o checkout.
+    await notifyOrderCreated(order, orderItemRows).catch((err) => logServerError("push", "order_created", err));
+    await dispatchPendingPush().catch((err) => logServerError("push", "checkout_dispatch", err));
     const testMode = await detectMpTestMode();
     const checkoutUrl = chooseCheckoutUrl(pref, testMode);
     return send(res, 200, { orderId: order.id, checkoutUrl, couponCode, discountCents, totalCents });

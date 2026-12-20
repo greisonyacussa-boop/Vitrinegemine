@@ -3,7 +3,7 @@
 Vitrine com pagamento online (Mercado Pago Checkout Pro), contas de cliente,
 entrega automática por mensagem de resgate, entrega automática via API SMM (Ggram) e
 entrega manual acompanhada na plataforma.
-WhatsApp é só suporte; nenhum pedido é finalizado pelo WhatsApp.
+Suporte é só pelo site (chat do pedido e área do cliente), sem contato externo.
 
 Este repositório (`Vitrinegemine`) é o que a Vercel publica em
 `vitrinegeminee.vercel.app`. A loja reaproveita o visual, o catálogo, o painel
@@ -46,6 +46,19 @@ Admin e o projeto Supabase que a vitrine já usava (`products` e
 - Sem as variáveis, a página abre em modo **loja em configuração**, com o
   catálogo visível e o checkout desativado — nada quebra.
 
+## Vídeo do YouTube e notificações push
+- **Vídeo no produto:** no formulário do produto, cole o link do YouTube
+  (watch, youtu.be, shorts, live ou embed). A loja normaliza o link e o
+  detalhe mostra a capa com botão de assistir, além da foto; o player
+  (youtube-nocookie) só carrega no toque.
+- **Push com o site fechado:** cliente e admin ativam por aparelho em
+  **Área do cliente → Notificações → Ativar notificações** (admin também
+  vê o cartão em **Minha loja → Pedidos & Entregas → Visão geral**).
+  Chega aviso de pedido criado/pago, entrega, mensagem do chat (dos dois
+  lados) e comunicado. A entrega em si nunca vai no push: o toque abre o
+  pedido na loja. No iPhone/iPad é preciso adicionar a loja à Tela de
+  Início e abrir pelo ícone antes de ativar.
+
 ## Ativação (passos do dono, nesta ordem)
 1. No **mesmo projeto Supabase** que a vitrine já usa, em **SQL Editor**,
    rodar `supabase/migrations/20261218000000_loja_completa.sql` e depois
@@ -58,8 +71,8 @@ Admin e o projeto Supabase que a vitrine já usava (`products` e
 3. Na Vercel (projeto `vitrinegeminee` → Settings → Environment Variables),
    cadastrar as variáveis de `.env.example`: `SUPABASE_URL`,
    `SUPABASE_ANON_KEY` e `SUPABASE_SERVICE_ROLE_KEY` do seu projeto
-   Supabase, `PUBLIC_BASE_URL=https://vitrinegeminee.vercel.app` e
-   `SUPPORT_WHATSAPP`. Segredos só lá, nunca no código nem no chat.
+   Supabase, `PUBLIC_BASE_URL=https://vitrinegeminee.vercel.app`.
+   Segredos só lá, nunca no código nem no chat.
 4. No Mercado Pago Developers, criar a aplicação, pegar o Access Token de
    **teste** para `MERCADOPAGO_ACCESS_TOKEN` e configurar o webhook para
    `https://vitrinegeminee.vercel.app/api/webhook/mercadopago` (evento de
@@ -136,3 +149,15 @@ Admin e o projeto Supabase que a vitrine já usava (`products` e
   mensagem já entregue no pedido dele. Códigos antigos em
   `delivery_stock` foram mantidos no banco, mas o fluxo novo não usa
   essa tabela.
+
+10. **Vídeo + push:** rodar também
+    `supabase/migrations/20261220040000_video_youtube_push.sql` no SQL
+    Editor do Supabase `vitrinegr`. Depois, no Admin da loja
+    (**Minha loja → Pedidos & Entregas → Visão geral**), clicar
+    **Gerar chaves VAPID neste aparelho** e colar `VAPID_PUBLIC_KEY` e
+    `VAPID_PRIVATE_KEY` **só na Vercel** (projeto `vitrinegeminee` →
+    Settings → Environment Variables) — a privada nunca pelo chat.
+    Fazer redeploy, voltar ao Admin, **Ativar notificações** e
+    **Enviar teste** com o site fechado. Cada cliente ativa no aparelho
+    dele em **Área do cliente → Notificações**. Sem as chaves, a loja
+    vende normal e os avisos ficam só na aba Notificações.

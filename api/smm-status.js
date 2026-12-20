@@ -1,5 +1,6 @@
 const { configured, send, db, authUser } = require("./_lib");
 const { smmConfigured, refreshProviderStatuses } = require("./_smm");
+const { dispatchPendingPush } = require("./_push");
 
 // Atualiza o status dos pedidos SMM em andamento (action=status).
 // Cliente atualiza só os próprios pedidos; admin atualiza todos.
@@ -34,6 +35,7 @@ module.exports = async (req, res) => {
       );
     }
     const updated = await refreshProviderStatuses(Array.isArray(items) ? items : []);
+    if (updated > 0) await dispatchPendingPush().catch(() => {});
     return send(res, 200, { updated });
   } catch (err) {
     return send(res, 500, { error: "status_refresh_failed" });

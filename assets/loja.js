@@ -260,7 +260,7 @@
       ? `<img src="${esc(prod.image)}" alt="${esc(prod.name)}" width="900" height="600" decoding="async" class="w-full h-72 sm:h-96 object-cover rounded-3xl border border-white/10" onerror="this.style.display='none'" />`
       : `<div class="w-full h-72 sm:h-96 rounded-3xl bg-gradient-to-br from-violet-600/30 to-cyan-600/20 border border-white/10 flex items-center justify-center text-violet-300 text-6xl"><i class="fa-solid fa-bolt"></i></div>`;
     body.innerHTML = `<div class="grid md:grid-cols-2 gap-8 pb-24 sm:pb-0">
-      <div>${img}</div>
+      <div>${img}${productVideoHtml(prod)}</div>
       <div>
         <p class="text-sm text-cyan-300 font-semibold">${esc(prod.category || '')}</p>
         <h4 class="text-3xl font-extrabold text-white leading-tight mt-1">${esc(prod.name)}</h4>
@@ -308,7 +308,7 @@
       ? `<img src="${esc(prod.image)}" alt="${esc(prod.name)}" class="w-full h-72 sm:h-96 object-cover rounded-3xl border border-white/10" onerror="this.style.display='none'" />`
       : `<div class="w-full h-72 sm:h-96 rounded-3xl bg-gradient-to-br from-violet-600/30 to-cyan-600/20 border border-white/10 flex items-center justify-center text-violet-300 text-6xl"><i class="fa-solid fa-bolt"></i></div>`;
     body.innerHTML = `<div class="grid md:grid-cols-2 gap-8">
-      <div>${img}</div>
+      <div>${img}${productVideoHtml(prod)}</div>
       <div>
         <p class="text-sm text-cyan-300 font-semibold">${esc(prod.category || '')}</p>
         <h4 class="text-3xl font-extrabold text-white leading-tight mt-1">${esc(prod.name)}</h4>
@@ -322,6 +322,207 @@
       </div>
     </div>
     ${relatedHtml(prod)}`;
+  };
+
+// ---- Vídeo do YouTube no detalhe (além da foto) ----
+  // Só o ID validado entra no embed (youtube-nocookie); o player só
+  // carrega quando o cliente toca, para a página abrir leve.
+  function productYoutubeId(prod) {
+    if (!prod || !prod.videoUrl) return null;
+    if (typeof youtubeVideoId === 'function') return youtubeVideoId(prod.videoUrl);
+    const m = String(prod.videoUrl).match(/(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+  function productVideoHtml(prod) {
+    const id = productYoutubeId(prod);
+    if (!id) return '';
+    return `<section class="mt-5" aria-label="Vídeo do produto">
+      <h5 class="text-base font-extrabold text-white mb-2.5"><i class="fa-brands fa-youtube text-rose-500 mr-1.5"></i>Vídeo do produto</h5>
+      <div class="relative w-full aspect-video rounded-3xl overflow-hidden border border-white/10 bg-black">
+        <button type="button" onclick="playProductVideo(this,'${id}')" aria-label="Assistir ao vídeo de ${esc(prod.name)}" class="absolute inset-0 w-full h-full group">
+          <img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" class="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition" onerror="this.style.display='none'" />
+          <span class="absolute inset-0 flex items-center justify-center"><span class="w-16 h-16 rounded-full bg-rose-600/95 text-white flex items-center justify-center text-2xl shadow-2xl group-active:scale-95 transition"><i class="fa-solid fa-play ml-1"></i></span></span>
+        </button>
+      </div>
+    </section>`;
+  }
+  window.productVideoHtml = productVideoHtml;
+  window.playProductVideo = function (btn, videoId) {
+    if (!/^[A-Za-z0-9_-]{11}$/.test(String(videoId || ''))) return;
+    const box = btn && btn.parentElement;
+    if (!box) return;
+    box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0" title="Vídeo do produto no YouTube" class="absolute inset-0 w-full h-full" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  };
+
+  // ---- Notificações push com o site fechado (celular e computador) ----
+  // Cliente e admin ativam por aparelho. O servidor envia a partir das
+  // notificações da conta (pedido, entrega, chat e comunicado); a
+  // entrega em si nunca vai no push, só o aviso para abrir a loja.
+  function pushSupported() {
+    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  }
+  function isIosDevice() {
+    return /iphone|ipad|ipod/i.test(navigator.userAgent || '')
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+  function isInstalledApp() {
+    return window.matchMedia('(display-mode: standalone)').matches
+      || window.navigator.standalone === true;
+  }
+  function vapidKeyBytes(base64url) {
+    const padding = '='.repeat((4 - (base64url.length % 4)) % 4);
+    const raw = atob((base64url + padding).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  }
+  async function pushApi(action, extra = {}) {
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) return { ok: false, data: { error: 'login_required' } };
+    const res = await fetch('/api/order-action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action, ...extra }),
+    });
+    return { ok: res.ok, data: await res.json().catch(() => ({})) };
+  }
+  // Dispara o envio das notificações pendentes (efeito colateral: falha
+  // aqui nunca desfaz mensagem, entrega ou comunicado já gravados).
+  window.dispatchPushNotifications = async function () {
+    if (!isCloudMode || !supabaseClient) return;
+    try { await pushApi('push_dispatch'); } catch (e) { /* aviso fica na aba */ }
+  };
+  async function currentPushSubscription() {
+    if (!pushSupported()) return null;
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    if (!registration) return null;
+    return registration.pushManager.getSubscription();
+  }
+  async function paintPushCard(el) {
+    if (!el) return;
+    const admin = el.dataset.pushAdmin === '1' || isAdminAuthenticated;
+    const head = `<p class="text-sm font-bold text-white"><i class="fa-solid fa-bell text-violet-300 mr-1.5"></i>Notificações neste aparelho</p>
+      <p class="text-xs text-gray-400 mt-1">Receba aviso de pedido, entrega, mensagem do chat e comunicado mesmo com o site fechado, no celular ou no computador.</p>`;
+    const wrap = (inner) => `<div class="rounded-2xl border border-violet-500/30 bg-violet-500/10 p-4 mb-5">${head}${inner}</div>`;
+    if (typeof pushConfigured === 'undefined' || !pushConfigured) {
+      el.innerHTML = wrap(admin
+        ? `<p class="text-xs text-amber-200 mt-3">Falta ativar no servidor: gere o par de chaves abaixo, cole <b>VAPID_PUBLIC_KEY</b> e <b>VAPID_PRIVATE_KEY</b> na Vercel (projeto vitrinegeminee → Settings → Environment Variables), faça redeploy e volte aqui para ativar neste aparelho. A chave privada nunca vai pelo chat.</p>
+           <button type="button" onclick="generateVapidKeys(this)" class="mt-3 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Gerar chaves VAPID neste aparelho</button>
+           <div data-vapid-output class="mt-3 space-y-2"></div>`
+        : '<p class="text-xs text-gray-400 mt-3">Em ativação pela UltraView. Enquanto isso, os avisos ficam nesta aba.</p>');
+      return;
+    }
+    if (!pushSupported()) {
+      el.innerHTML = wrap(isIosDevice() && !isInstalledApp()
+        ? '<p class="text-xs text-amber-200 mt-3">No iPhone/iPad, primeiro adicione a loja à Tela de Início (Compartilhar → Adicionar à Tela de Início), abra pelo ícone e ative aqui.</p>'
+        : '<p class="text-xs text-gray-400 mt-3">Este navegador não suporta notificação push. Tente no Chrome, Edge, Firefox ou Safari atualizado.</p>');
+      return;
+    }
+    if (isIosDevice() && !isInstalledApp()) {
+      el.innerHTML = wrap('<p class="text-xs text-amber-200 mt-3">No iPhone/iPad, adicione a loja à Tela de Início (Compartilhar → Adicionar à Tela de Início), abra pelo ícone e ative aqui para receber com o site fechado.</p>');
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      el.innerHTML = wrap('<p class="text-xs text-rose-300 mt-3">Notificações bloqueadas neste navegador. Libere nas configurações do site/navegador e volte aqui.</p>');
+      return;
+    }
+    const subscription = await currentPushSubscription().catch(() => null);
+    el.innerHTML = wrap(subscription
+      ? `<p class="text-xs text-emerald-300 mt-3"><i class="fa-solid fa-circle-check mr-1"></i>Ativadas neste aparelho.</p>
+         <div class="flex flex-wrap gap-2 mt-3">
+           <button type="button" onclick="sendPushTest(this)" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Enviar teste</button>
+           <button type="button" onclick="disablePushNotifications(this)" class="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-gray-200 text-xs font-semibold">Desativar neste aparelho</button>
+         </div>`
+      : `<button type="button" onclick="enablePushNotifications(this)" class="mt-3 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold"><i class="fa-solid fa-bell mr-1.5"></i>Ativar notificações</button>`);
+  }
+  window.refreshPushCards = function () {
+    document.querySelectorAll('[data-push-card]').forEach((el) => { paintPushCard(el); });
+  };
+  window.enablePushNotifications = async function (btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const user = await currentUser();
+      if (!user) { showToast('Entre na sua conta para ativar as notificações.', 'error'); return; }
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        showToast('Permissão de notificação não concedida neste aparelho.', 'error');
+        return;
+      }
+      const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      await navigator.serviceWorker.ready;
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: vapidKeyBytes(vapidPublicKey),
+        });
+      }
+      const { ok, data } = await pushApi('push_subscribe', {
+        subscription: subscription.toJSON(),
+        userAgent: navigator.userAgent,
+      });
+      if (!ok) {
+        showToast(data.message || 'Não foi possível salvar este aparelho. A migration de push já foi rodada no vitrinegr?', 'error');
+        return;
+      }
+      showToast('Notificações ativadas neste aparelho! 🔔', 'success');
+      await window.dispatchPushNotifications();
+    } catch (e) {
+      showToast('Não foi possível ativar neste aparelho. Confira a permissão do navegador.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+      window.refreshPushCards();
+    }
+  };
+  window.disablePushNotifications = async function (btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const subscription = await currentPushSubscription();
+      if (subscription) {
+        await pushApi('push_unsubscribe', { endpoint: subscription.endpoint }).catch(() => {});
+        await subscription.unsubscribe();
+      }
+      showToast('Notificações desativadas neste aparelho.', 'info');
+    } catch (e) {
+      showToast('Não foi possível desativar agora.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+      window.refreshPushCards();
+    }
+  };
+  window.sendPushTest = async function (btn) {
+    if (btn) btn.disabled = true;
+    try {
+      const { ok, data } = await pushApi('push_test');
+      showToast(ok && data.sent > 0
+        ? 'Teste enviado! Feche o site e confira a notificação.'
+        : (data.message || 'Nenhum aparelho recebeu o teste. Ative neste aparelho primeiro.'),
+      ok && data.sent > 0 ? 'success' : 'error');
+    } catch (e) {
+      showToast('Erro de conexão no teste.', 'error');
+    } finally { if (btn) btn.disabled = false; }
+  };
+  // Gera o par VAPID no navegador do admin: a privada só aparece aqui
+  // para colar direto na Vercel; nada é enviado para servidor nenhum.
+  window.generateVapidKeys = async function (btn) {
+    const box = btn?.closest('[data-push-card]')?.querySelector('[data-vapid-output]');
+    if (!box) return;
+    btn.disabled = true;
+    try {
+      const pair = await crypto.subtle.generateKey(
+        { name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+      const publicRaw = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+      const privateJwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
+      const toB64url = (bytes) => btoa(String.fromCharCode(...bytes))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const field = (label, value) => `<label class="block text-[11px] font-semibold text-gray-300">${label}
+        <span class="flex gap-2 mt-1"><input readonly value="${value}" onclick="this.select()" class="flex-1 min-w-0 bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-[11px] text-white" />
+        <button type="button" onclick="navigator.clipboard.writeText('${value}').then(()=>showToast('Copiado! Cole na Vercel.','success'))" class="px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold">Copiar</button></span></label>`;
+      box.innerHTML = field('VAPID_PUBLIC_KEY (cole na Vercel)', toB64url(publicRaw))
+        + field('VAPID_PRIVATE_KEY (cole só na Vercel, nunca no chat)', privateJwk.d)
+        + '<p class="text-[11px] text-amber-200">Depois de colar as duas na Vercel, faça redeploy e volte aqui. Se gerar de novo, os aparelhos precisam reativar.</p>';
+    } catch (e) {
+      box.innerHTML = '<p class="text-xs text-rose-300">Este navegador não conseguiu gerar as chaves. Tente no Chrome atualizado.</p>';
+    } finally { btn.disabled = false; }
   };
 
   // ---------- Modal de conta / Meus pedidos ----------
@@ -860,17 +1061,19 @@
   window.refreshNotificationsBadge = refreshNotificationsBadge;
   async function paintNotificacoes() {
     const el = document.getElementById('accountNotificacoes'); if (!el) return;
-    el.innerHTML = '<h4 class="text-2xl font-extrabold text-white mb-5">Notificações</h4><p class="text-sm text-gray-400">Carregando…</p>';
+    el.innerHTML = '<h4 class="text-2xl font-extrabold text-white mb-5">Notificações</h4><div data-push-card></div><p class="text-sm text-gray-400">Carregando…</p>';
+    window.refreshPushCards();
     const user = await currentUser(); if (!user) return;
     const { data, error } = await supabaseClient.from('notifications')
       .select('id,order_id,type,title,body,read_at,created_at')
       .eq('user_id', user.id).order('created_at', { ascending: false }).limit(100);
     if (error) {
-      el.innerHTML = '<h4 class="text-2xl font-extrabold text-white mb-5">Notificações</h4><p class="text-sm text-amber-300">Notificações em ativação: rode o SQL de notificações no Supabase para liberar a aba.</p>';
+      el.innerHTML = '<h4 class="text-2xl font-extrabold text-white mb-5">Notificações</h4><div data-push-card></div><p class="text-sm text-amber-300">Notificações em ativação: rode o SQL de notificações no Supabase para liberar a aba.</p>';
+      window.refreshPushCards();
       return;
     }
     const icon = { message: 'fa-comments', system: 'fa-circle-info', delivery: 'fa-box-open', broadcast: 'fa-bullhorn' };
-    el.innerHTML = `<h4 class="text-2xl font-extrabold text-white mb-5">Notificações</h4>` + ((data || []).length
+    el.innerHTML = `<h4 class="text-2xl font-extrabold text-white mb-5">Notificações</h4><div data-push-card></div>` + ((data || []).length
       ? data.map((n) => `<button onclick="openNotification('${n.id}','${n.order_id || ''}')" class="w-full text-left bg-[#0a0a0f] border ${n.read_at ? 'border-white/10' : 'border-rose-500/40'} hover:border-violet-500/40 rounded-2xl p-5 mb-3">
           <span class="flex justify-between gap-2"><b class="text-base text-white"><i class="fa-solid ${icon[n.type] || 'fa-bell'} text-violet-400 w-5"></i> ${esc(n.title)}${n.read_at ? '' : ' <span class="ml-1 text-[10px] font-bold bg-rose-600 text-white rounded-full px-1.5 py-0.5">nova</span>'}</b><span class="text-sm text-gray-500">${new Date(n.created_at).toLocaleString('pt-BR')}</span></span>
           <span class="block text-sm text-gray-300 mt-2 whitespace-pre-wrap break-words">${esc(n.body)}</span>
@@ -883,6 +1086,7 @@
         .update({ read_at: new Date().toISOString() }).in('id', unreadIds);
       refreshNotificationsBadge();
     }
+    window.refreshPushCards();
   }
   window.openNotification = async function (id, orderId) {
     await supabaseClient.from('notifications')
@@ -970,7 +1174,7 @@
     const user=await currentUser(); if(!user) return;
     const { error } = await supabaseClient.from('order_messages').insert({ order_id: chatOrderId, sender_id: user.id, sender_role: isAdminAuthenticated ? 'admin' : 'customer', content });
     if (error) { showToast('Não foi possível enviar. O chat já foi ativado no banco?', 'error'); return; }
-    input.value=''; await loadChat();
+    input.value=''; window.dispatchPushNotifications(); await loadChat();
   };
 
 
@@ -989,7 +1193,7 @@
       : `<div class="w-full h-32 bg-gradient-to-br from-violet-600/30 to-cyan-600/20 flex items-center justify-center text-violet-300 text-3xl"><i class="fa-solid fa-bolt"></i></div>`;
     return `<article class="relative min-w-[220px] max-w-[220px] bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden hover:border-violet-500/40 transition">
       <div class="cursor-pointer" onclick="openProductDetailById('${p.id}')" title="Ver produto" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductDetailById('${p.id}')}">${img}</div>
-      <div class="absolute top-2 right-2">${typeof favoriteButtonHtml === 'function' ? favoriteButtonHtml(p) : ''}</div><div class="p-3.5">
+      <div class="absolute top-2 right-2">${typeof favoriteButtonHtml === 'function' ? favoriteButtonHtml(p) : ''}</div>${productYoutubeId(p) ? '<span class="absolute bottom-2 left-2 backdrop-blur-md rounded-full bg-black/60 border border-white/20 text-[10px] font-bold text-white px-2 py-0.5"><i class="fa-brands fa-youtube text-rose-500 mr-1"></i>Vídeo</span>' : ''}<div class="p-3.5">
       <p class="text-[10px] text-cyan-300 font-semibold">${esc(p.category || '')}</p>
       <h3 class="text-sm font-bold text-white leading-snug line-clamp-2 min-h-[2.5rem] cursor-pointer hover:text-violet-300" onclick="openProductDetailById('${p.id}')" title="Ver produto">${esc(p.name)}</h3>
       <p class="text-[11px] text-gray-500 mt-1">UltraView • entrega na plataforma</p>
@@ -1233,6 +1437,7 @@
             <span id="${id}" class="block text-3xl font-extrabold text-white mt-2">–</span>
           </button>`).join('')}
         </div>
+        <div data-push-card data-push-admin="1" class="mt-4"></div>
       </section>
 
       <div data-admin-subpanel="conversas" class="hidden">
@@ -1579,6 +1784,7 @@
     if (error) { showToast('Não foi possível enviar. O SQL de notificações já foi rodado?', 'error'); return; }
     document.getElementById('broadcastTitle').value = '';
     document.getElementById('broadcastBody').value = '';
+    window.dispatchPushNotifications();
     showToast(`Comunicado enviado para ${data} cliente(s).`, 'success');
   };
 
@@ -1689,6 +1895,7 @@
       .insert({ order_id: adminSelectedChat, sender_id: user.id, sender_role: 'admin', content });
     if (error) { showToast('Não foi possível enviar a mensagem.', 'error'); return; }
     input.value = '';
+    window.dispatchPushNotifications();
     await window.selectAdminConversation(adminSelectedChat);
     renderAdminOrders();
   };
@@ -1783,6 +1990,7 @@
 
   window.renderAdminOrders = async function () {
     ensureAdminOrdersTab();
+    window.refreshPushCards();
     const pendingBox = document.getElementById('adminPendingDeliveries');
     const ordersBox = document.getElementById('adminOrdersList');
     if (!pendingBox) return;
@@ -2238,6 +2446,7 @@
       showToast('Não foi possível enviar a entrega.', 'error');
       return;
     }
+    window.dispatchPushNotifications();
     showToast('Entrega enviada para o cliente na plataforma!', 'success');
     renderAdminOrders();
   };
@@ -2249,6 +2458,9 @@
     if (isCloudMode && supabaseClient) supabaseClient.auth.onAuthStateChange(() => window.refreshAccountTopLabel());
     renderMarketplaceSections();
     setTimeout(renderMarketplaceSections, 1500);
+    // Push pendente de evento gravado sem despacho (ex.: aba fechada no
+    // meio) sai na próxima abertura de qualquer conta logada.
+    setTimeout(() => window.dispatchPushNotifications(), 2500);
     const params = new URLSearchParams(window.location.search);
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     if (hashParams.get('error') || params.get('error')) {
@@ -2267,6 +2479,14 @@
       history.replaceState(null, '', window.location.pathname);
       showToast('E-mail confirmado! Bem-vindo à UltraView.', 'success');
       setTimeout(() => openAccount(), 600);
+    } else if (params.get('pedido') || params.get('notificacoes')) {
+      const orderId = params.get('pedido');
+      history.replaceState(null, '', window.location.pathname);
+      setTimeout(async () => {
+        await openAccount();
+        if (orderId && /^[0-9a-f-]{36}$/i.test(orderId)) window.openOrderChat(orderId);
+        else window.setAccountSection('notificacoes');
+      }, 600);
     } else if (params.get('checkout') === 'success') {
       showToast('Pagamento recebido! Sua entrega aparece em Minha conta.', 'success');
       setTimeout(() => openAccount(), 600);

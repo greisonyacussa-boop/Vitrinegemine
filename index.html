@@ -11,6 +11,13 @@
   <meta property="og:description" content="Produtos digitais com entrega na plataforma. Pague online e receba em Meus pedidos." />
   <meta property="og:url" content="https://vitrinegeminee.vercel.app/" />
   <meta name="twitter:card" content="summary" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/assets/img/icon.svg" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="UltraView" />
   <!-- Fonte Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1049,6 +1056,16 @@
           </div>
         </div>
 
+        <div>
+          <label class="block text-xs font-semibold text-gray-300 mb-1.5">Vídeo do YouTube (opcional)</label>
+          <input type="text" inputmode="url" autocomplete="off" spellcheck="false" id="prodVideo" oninput="updateVideoPreview(this.value)" placeholder="Cole o link: youtube.com/watch, youtu.be, shorts ou embed" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+          <p class="text-[11px] text-gray-500 mt-1">Aparece no detalhe do produto, além da foto. O cliente toca para assistir sem sair da loja.</p>
+          <div id="prodVideoPreviewBox" class="mt-2.5 hidden">
+            <p class="text-[11px] text-gray-400 mb-1">Pré-visualização:</p>
+            <img id="prodVideoPreview" src="" alt="Capa do vídeo do YouTube" class="w-full max-w-sm aspect-video object-cover rounded-xl border border-white/10 bg-[#0a0a0f]" />
+          </div>
+        </div>
+
         <div class="flex justify-end gap-3 pt-3 border-t border-white/10">
           <button type="button" onclick="closeProductForm()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 text-sm font-semibold transition">
             Cancelar
@@ -1091,6 +1108,8 @@
     let smmConfigured = false;
     let iptvConfigured = false;
     let iptvProvidersConfigured = {};
+    let pushConfigured = false;
+    let vapidPublicKey = '';
 
     async function initStoreConfig() {
       try {
@@ -1103,6 +1122,8 @@
         smmConfigured = Boolean(cfg.smmConfigured);
         iptvConfigured = Boolean(cfg.iptvConfigured);
         iptvProvidersConfigured = cfg.iptvProvidersConfigured || {};
+        pushConfigured = Boolean(cfg.pushConfigured);
+        vapidPublicKey = cfg.vapidPublicKey || '';
         isCloudMode = Boolean(
           SUPABASE_URL.startsWith('https://') &&
           SUPABASE_ANON_KEY.length > 20 &&
@@ -2574,6 +2595,7 @@
         badge: row.badge || '',
         icon: row.icon || 'fa-bolt',
         image: img,
+        videoUrl: row.video_url || row.videoUrl || '',
         active: row.active !== false,
         deliveryType: ['auto', 'api', 'iptv'].includes(row.delivery_type) ? row.delivery_type : 'manual',
         smmProviderUrl: row.smm_provider_url || 'https://ggram.me/api/v2',
@@ -2608,6 +2630,7 @@
         badge: p.badge || '',
         icon: p.icon || 'fa-bolt',
         image: p.image || '',
+        video_url: p.videoUrl ? (youtubeVideoId(p.videoUrl) ? `https://www.youtube.com/watch?v=${youtubeVideoId(p.videoUrl)}` : null) : null,
         active: Boolean(p.active),
         delivery_type: ['auto', 'api', 'iptv'].includes(p.deliveryType) ? p.deliveryType : 'manual',
         smm_provider_url: p.smmProviderUrl || 'https://ggram.me/api/v2',
@@ -2688,7 +2711,7 @@
           if (prodErr) {
             ({ data: dbProducts, error: prodErr } = await supabaseClient
               .from('products')
-              .select('id,name,category,description,base_price,price,stock,badge,icon,image,active,created_at,delivery_type')
+              .select('id,name,category,description,base_price,price,stock,badge,icon,image,video_url,active,created_at,delivery_type')
               .order('created_at', { ascending: false }));
           }
 
@@ -3459,6 +3482,7 @@
                       ${getStockBadgeHTML(effectiveStock(p))}
                     </div>
                   </div>
+                  ${p.videoUrl ? '<div class="absolute bottom-2.5 left-1/2 -translate-x-1/2"><span class="backdrop-blur-md rounded-full bg-black/60 border border-white/20 text-[11px] font-bold text-white px-2.5 py-1"><i class="fa-brands fa-youtube text-rose-500 mr-1"></i>Vídeo</span></div>' : ''}
                   <div class="absolute bottom-2.5 right-2.5">${favoriteButtonHtml(p)}</div>
                 </div>
 
@@ -4227,8 +4251,10 @@
           }
         }
         document.getElementById('prodImage').value = p.image || '';
+        document.getElementById('prodVideo').value = p.videoUrl || '';
         document.getElementById('prodIcon').value = p.icon || 'fa-bolt';
         updateImagePreview(p.image || '');
+        updateVideoPreview(p.videoUrl || '');
       } else {
         title.textContent = 'Novo Produto';
         document.getElementById('prodId').value = '';
@@ -4256,8 +4282,10 @@
         document.getElementById('prodDeliveryMessage').value = '';
         toggleDeliveryFields();
         document.getElementById('prodImage').value = '';
+        document.getElementById('prodVideo').value = '';
         document.getElementById('prodIcon').value = 'fa-bolt';
         updateImagePreview('');
+        updateVideoPreview('');
       }
 
       modal.classList.remove('hidden');
@@ -4314,6 +4342,45 @@
       }
     }
 
+    // Vídeo do YouTube: aceita watch, youtu.be, shorts, live e embed
+    // (com ou sem www/m/music e parâmetros extras) e devolve só o ID.
+    // Qualquer outro site, playlist sem vídeo ou ID torto é recusado,
+    // para o detalhe nunca embutir endereço arbitrário.
+    function youtubeVideoId(value) {
+      const raw = String(value || '').trim();
+      if (!raw) return null;
+      let url;
+      try { url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`); }
+      catch (_) { return null; }
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+      const host = url.hostname.toLowerCase().replace(/^www\./, '');
+      const idPattern = /^[A-Za-z0-9_-]{11}$/;
+      let id = null;
+      if (host === 'youtu.be') {
+        id = url.pathname.split('/').filter(Boolean)[0] || null;
+      } else if (['youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtube-nocookie.com'].includes(host)) {
+        const parts = url.pathname.split('/').filter(Boolean);
+        if (parts[0] === 'watch') id = url.searchParams.get('v');
+        else if (['shorts', 'embed', 'live', 'v'].includes(parts[0])) id = parts[1] || null;
+      }
+      return id && idPattern.test(id) ? id : null;
+    }
+    window.youtubeVideoId = youtubeVideoId;
+
+    function updateVideoPreview(url) {
+      const box = document.getElementById('prodVideoPreviewBox');
+      const img = document.getElementById('prodVideoPreview');
+      if (!box || !img) return;
+      const id = youtubeVideoId(url);
+      if (id) {
+        img.src = `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+        box.classList.remove('hidden');
+      } else {
+        img.src = '';
+        box.classList.add('hidden');
+      }
+    }
+
     function closeProductForm() {
       document.getElementById('productFormModal').classList.add('hidden');
     }
@@ -4357,9 +4424,18 @@
         iptvAccessNexus: parseInt(document.getElementById('prodIptvAccessNexus').value, 10) || 1,
         deliveryMessage: document.getElementById('prodDeliveryMessage').value.trim(),
         image: document.getElementById('prodImage').value.trim(),
+        videoUrl: document.getElementById('prodVideo').value.trim(),
         icon: document.getElementById('prodIcon').value,
       };
 
+      if (data.videoUrl && !youtubeVideoId(data.videoUrl)) {
+        showToast('Link do YouTube inválido: cole o link do vídeo (watch, youtu.be, shorts ou embed).', 'error');
+        document.getElementById('prodVideo').focus();
+        return;
+      }
+      data.videoUrl = data.videoUrl
+        ? `https://www.youtube.com/watch?v=${youtubeVideoId(data.videoUrl)}`
+        : '';
       if (!isValidProductImageUrl(data.image)) {
         showToast('URL da imagem inválida: use https://... ou o caminho da loja, ex.: /assets/img/redes-seguidores.svg', 'error');
         document.getElementById('prodImage').focus();
@@ -4389,7 +4465,7 @@
           : await supabaseClient.from('products').insert([dbPayload]);
 
         if (error) {
-          showToast('Erro ao salvar produto no Supabase. Verifique as permissões.', 'error');
+          showToast(data.videoUrl ? 'Erro ao salvar: confira se o SQL de vídeo/push já foi rodado no vitrinegr.' : 'Erro ao salvar produto no Supabase. Verifique as permissões.', 'error');
           return;
         }
       }

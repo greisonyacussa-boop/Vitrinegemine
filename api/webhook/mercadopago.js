@@ -4,6 +4,7 @@ const { processApiItems } = require("../_smm");
 const { processIptvItems } = require("../_iptv");
 const { parseNotification } = require("../_orders");
 const { logServerError } = require("../_lib");
+const { dispatchPendingPush } = require("../_push");
 
 // Mercado Pago payment webhook.
 // - Validates x-signature (HMAC-SHA256 over id/request-id/ts manifest).
@@ -112,6 +113,9 @@ module.exports = async (req, res) => {
       // timeout incerto fica para conferência no Admin, sem reenvio cego.
       await processApiItems(orderId);
       await processIptvItems(orderId);
+      // Pagamento/entrega viraram notificação no banco: despacha o push
+      // mesmo com o site do cliente e do admin fechados.
+      await dispatchPendingPush().catch((err) => logServerError("push", "webhook_dispatch", err));
     } else if (["rejected", "cancelled", "refunded", "charged_back"].includes(payment.status)) {
       if (order.status === "awaiting_payment") {
         await db(`orders?id=eq.${orderId}`, {
