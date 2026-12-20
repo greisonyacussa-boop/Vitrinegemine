@@ -2,7 +2,8 @@
 // (Mercado Pago) e aba de pedidos/entregas no Admin.
 // Carregado depois do script principal do index.html; usa os globais dele
 // (supabaseClient, isCloudMode, storeConfigured, cart, products, settings,
-// showToast, formatBRL). WhatsApp aqui é só suporte, nunca checkout.
+// showToast, formatBRL). Suporte só pelo site: chat do pedido e área
+// do cliente, sem contato externo.
 
 (function () {
   const esc = (s) =>
@@ -337,7 +338,7 @@
   async function renderAccount() {
     const body = document.getElementById('accountBody');
     if (!isCloudMode || !supabaseClient) {
-      body.innerHTML = `<p class="text-sm text-gray-400">A loja está em configuração. As contas e os pedidos ficam disponíveis assim que o pagamento online for ativado. Para suporte, chame no WhatsApp.</p>`;
+      body.innerHTML = `<p class="text-sm text-gray-400">A loja está em configuração. As contas e os pedidos ficam disponíveis assim que o pagamento online for ativado. O suporte é pelo chat do pedido, na sua conta.</p>`;
       return;
     }
     if (passwordRecoveryMode) {
@@ -956,7 +957,7 @@
   window.checkoutOnline = async function () {
     if (!cart.length) return;
     if (!storeConfigured) {
-      showToast('Pagamento online em configuração. Chame no WhatsApp para suporte.', 'info');
+      showToast('Pagamento online em configuração. O suporte é pelo chat do pedido.', 'info');
       return;
     }
     const missingTarget = cart.find((i) => {
@@ -1005,12 +1006,12 @@
             : data.error === 'login_required' || data.error === 'auth_error'
               ? 'Sua sessão expirou. Saia, entre de novo na sua conta e tente outra vez.'
             : data.error === 'database_error'
-              ? 'Falha temporária ao registrar o pedido. Tente de novo em instantes; se continuar, chame no suporte no WhatsApp.'
+              ? 'Falha temporária ao registrar o pedido. Tente de novo em instantes; se continuar, fale pelo chat do pedido na sua conta.'
             : data.error === 'payment_provider_error'
-              ? 'O provedor de pagamento recusou gerar a cobrança agora. Tente de novo em instantes; se continuar, chame no suporte no WhatsApp.'
+              ? 'O provedor de pagamento recusou gerar a cobrança agora. Tente de novo em instantes; se continuar, fale pelo chat do pedido na sua conta.'
             : data.error === 'store_not_configured'
-              ? 'Pagamento online em configuração. Chame no suporte no WhatsApp.'
-              : 'Não foi possível gerar o pagamento. Tente de novo; se continuar, chame no suporte no WhatsApp.';
+              ? 'Pagamento online em configuração. O suporte é pelo chat do pedido.'
+              : 'Não foi possível gerar o pagamento. Tente de novo; se continuar, fale pelo chat do pedido na sua conta.';
         showToast(msg, 'error');
         return;
       }

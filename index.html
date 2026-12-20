@@ -194,9 +194,9 @@
           <i class="fa-solid fa-comments text-violet-300 mt-0.5"></i>
           <p class="text-xs leading-snug text-gray-400"><b class="block text-white text-[13px]">Chat do pedido</b>Suporte dentro da sua compra, sem sair da loja</p>
         </div>
-        <button type="button" onclick="openSupportWhatsApp()" class="flex items-start gap-2.5 rounded-2xl bg-[#13131f] border border-emerald-500/25 hover:border-emerald-400/50 px-3.5 py-3 text-left transition">
-          <i class="fa-brands fa-whatsapp text-emerald-400 text-base mt-0.5"></i>
-          <p class="text-xs leading-snug text-gray-400"><b class="block text-white text-[13px]">Suporte no WhatsApp</b>(21) 99694-6520</p>
+        <button type="button" onclick="openAccount()" class="flex items-start gap-2.5 rounded-2xl bg-[#13131f] border border-emerald-500/25 hover:border-emerald-400/50 px-3.5 py-3 text-left transition">
+          <i class="fa-solid fa-headset text-emerald-400 text-base mt-0.5"></i>
+          <p class="text-xs leading-snug text-gray-400"><b class="block text-white text-[13px]">Suporte na loja</b>Pelo chat do pedido, na sua conta</p>
         </button>
       </div>
 
@@ -365,10 +365,10 @@
       <div>
         <img src="/assets/img/logo-ultraview.svg" alt="UltraView" width="160" height="40" class="h-9 w-auto" />
         <p class="text-xs leading-relaxed mt-3">Loja de produtos digitais: IPTV, IAs premium, redes sociais, licenças e streaming, com entrega direto na plataforma.</p>
-        <button type="button" onclick="openSupportWhatsApp()" class="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition active:scale-[0.98]">
-          <i class="fa-brands fa-whatsapp text-base"></i> Suporte no WhatsApp (21) 99694-6520
+        <button type="button" onclick="openAccount()" class="mt-4 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition active:scale-[0.98]">
+          <i class="fa-solid fa-headset text-base"></i> Suporte pelo site
         </button>
-        <p class="text-[11px] text-gray-500 mt-2">WhatsApp é só suporte: a compra e a entrega ficam aqui na loja.</p>
+        <p class="text-[11px] text-gray-500 mt-2">O suporte é só aqui na loja: chat do pedido e área do cliente.</p>
       </div>
       <nav aria-label="Categorias da loja">
         <h3 class="text-white font-extrabold text-sm mb-3">Comprar</h3>
@@ -383,7 +383,7 @@
         <h3 class="text-white font-extrabold text-sm mb-3">Ajuda</h3>
         <ul class="space-y-2 text-xs">
           <li><button type="button" onclick="openAccount()" class="hover:text-cyan-300 transition"><i class="fa-solid fa-user mr-2 text-cyan-300"></i>Minha conta e meus pedidos</button></li>
-          <li><button type="button" onclick="openSupportWhatsApp()" class="hover:text-cyan-300 transition"><i class="fa-brands fa-whatsapp mr-2 text-emerald-400"></i>Suporte no WhatsApp</button></li>
+          <li><button type="button" onclick="openAccount()" class="hover:text-cyan-300 transition"><i class="fa-solid fa-headset mr-2 text-emerald-400"></i>Suporte pelo site</button></li>
           <li><a href="#compraProtegida" class="hover:text-cyan-300 transition"><i class="fa-solid fa-shield-halved mr-2 text-violet-300"></i>Como funciona a compra</a></li>
         </ul>
       </nav>
@@ -432,7 +432,7 @@
     <!-- Rodapé do Carrinho -->
     <div class="p-5 border-t border-white/10 bg-[#0d0d16] space-y-3.5">
       <p id="storeConfigNotice" class="hidden text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
-        Pagamento online em configuração. O catálogo está visível; para suporte, chame no WhatsApp.
+        Pagamento online em configuração. O catálogo está visível; o suporte é pelo chat do pedido, na sua conta.
       </p>
 
       <div class="space-y-1.5 text-sm">
@@ -456,11 +456,11 @@
       </button>
 
       <button
-        onclick="openSupportWhatsApp()"
+        type="button" onclick="openAccount()"
         class="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 font-semibold text-xs flex items-center justify-center gap-2 transition"
       >
-        <i class="fa-brands fa-whatsapp text-base text-emerald-400"></i>
-        <span>Suporte no WhatsApp</span>
+        <i class="fa-solid fa-headset text-base text-emerald-400"></i>
+        <span>Suporte pelo site (chat do pedido)</span>
       </button>
 
       <button
@@ -740,9 +740,8 @@
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-gray-300 mb-1.5">WhatsApp de Suporte (com DDI + DDD)</label>
-              <input type="text" id="setWhatsapp" required placeholder="5521996946520" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
-              <p class="text-[11px] text-gray-400 mt-1">Apenas números. Ex: 5521996946520</p>
+              <label class="block text-xs font-semibold text-gray-300 mb-1.5">Suporte</label>
+              <p class="text-[11px] text-gray-400 mt-1">Suporte só pelo site: chat do pedido e área do cliente. Sem e-mail nem WhatsApp na loja.</p>
             </div>
 
             <div>
@@ -1054,7 +1053,6 @@
     let smmConfigured = false;
     let iptvConfigured = false;
     let iptvProvidersConfigured = {};
-    let supportWhatsapp = '5521996946520';
 
     async function initStoreConfig() {
       try {
@@ -1067,7 +1065,6 @@
         smmConfigured = Boolean(cfg.smmConfigured);
         iptvConfigured = Boolean(cfg.iptvConfigured);
         iptvProvidersConfigured = cfg.iptvProvidersConfigured || {};
-        if (cfg.supportWhatsapp) supportWhatsapp = String(cfg.supportWhatsapp).replace(/\D/g, '');
         isCloudMode = Boolean(
           SUPABASE_URL.startsWith('https://') &&
           SUPABASE_ANON_KEY.length > 20 &&
@@ -1107,7 +1104,6 @@
 
     const DEFAULT_SETTINGS = {
       brandName: 'UltraView',
-      whatsapp: '5521996946520',
       heroSubtitle:
         'Compra online com entrega direto na plataforma, garantia total durante todo o período contratado e suporte humanizado para ativar seus acessos sem complicação.',
     };
@@ -1372,7 +1368,7 @@
         id: 'seg_int_4000',
         name: '4.000 Seguidores Internacionais',
         category: 'Redes Sociais',
-        description: 'Pacote para Instagram com 4.000 seguidores internacionais. Suporte rápido via WhatsApp.',
+        description: 'Pacote para Instagram com 4.000 seguidores internacionais. Suporte pelo chat do pedido, aqui na loja.',
         basePrice: 40.00,
         price: 80.00,
         stock: 20,
@@ -1569,7 +1565,7 @@
         id: 'seg_int_4000',
         name: '4.000 Seguidores Internacionais',
         category: 'Redes Sociais',
-        description: 'Pacote para Instagram com 4.000 seguidores internacionais. Suporte rápido via WhatsApp.',
+        description: 'Pacote para Instagram com 4.000 seguidores internacionais. Suporte pelo chat do pedido, aqui na loja.',
         basePrice: 40.00,
         price: 80.00,
         stock: 20,
@@ -2588,7 +2584,6 @@
       return {
         ...DEFAULT_SETTINGS,
         brandName: row.brand_name || DEFAULT_SETTINGS.brandName,
-        whatsapp: row.whatsapp || DEFAULT_SETTINGS.whatsapp,
         heroSubtitle: row.hero_subtitle || DEFAULT_SETTINGS.heroSubtitle,
       };
     }
@@ -3548,11 +3543,6 @@
       clearBtn.classList.remove('hidden');
     }
 
-    function openSupportWhatsApp() {
-      const phone = (settings.whatsapp || supportWhatsapp || '5521996946520').replace(/\D/g, '');
-      const msg = 'Olá! Preciso de suporte na loja UltraView.';
-      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
-    }
 
     // =========================================================================
     // 7. AUTENTICAÇÃO E NAVEGAÇÃO DO PAINEL ADMIN
@@ -4353,21 +4343,18 @@
     // =========================================================================
     function populateSettingsForm() {
       document.getElementById('setBrandName').value = settings.brandName;
-      document.getElementById('setWhatsapp').value = settings.whatsapp;
       document.getElementById('setHeroSubtitle').value = settings.heroSubtitle;
     }
 
     async function saveSettings(e) {
       e.preventDefault();
       settings.brandName = document.getElementById('setBrandName').value.trim() || 'UltraView';
-      settings.whatsapp = document.getElementById('setWhatsapp').value.replace(/\D/g, '');
       settings.heroSubtitle = document.getElementById('setHeroSubtitle').value.trim();
 
       if (isCloudMode && supabaseClient) {
         const { error } = await supabaseClient.from('store_settings').upsert({
           id: 1,
           brand_name: settings.brandName,
-          whatsapp: settings.whatsapp,
           hero_subtitle: settings.heroSubtitle,
         });
         if (error) {
@@ -4409,7 +4396,6 @@
         const { error: setErr } = await supabaseClient.from('store_settings').upsert({
           id: 1,
           brand_name: settings.brandName,
-          whatsapp: settings.whatsapp,
           hero_subtitle: settings.heroSubtitle,
         });
 
@@ -4443,7 +4429,6 @@ create table if not exists public.products (
 create table if not exists public.store_settings (
   id integer primary key,
   brand_name text not null default 'UltraView',
-  whatsapp text not null default '5521996946520',
   hero_subtitle text default ''
 );
 
