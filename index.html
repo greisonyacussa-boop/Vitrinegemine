@@ -821,6 +821,7 @@
               <option value="manual">Entrega manual (pendente até eu enviar)</option>
               <option value="auto">Entrega automática (mensagem de resgate)</option>
               <option value="api">Entrega automática via API SMM (Ggram)</option>
+              <option value="iptv">Entrega automática IPTV (API do painel)</option>
             </select>
             <select id="prodActive" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500">
               <option value="true">Ativo (Visível)</option>
@@ -829,6 +830,37 @@
           </div>
         </div>
 
+
+        <div id="iptvFields" class="hidden p-4 rounded-xl bg-violet-500/10 border border-violet-500/25 space-y-3">
+          <p class="text-xs font-bold text-violet-300 uppercase tracking-wider">Entrega automática IPTV (API do painel)</p>
+          <p class="text-[11px] text-gray-400">A chave fica só na variável <b>IPTV_API_KEY</b> da Vercel, nunca aqui. Planos da doc: 2 Essencial, 5 Premium, 10 Whot, 11 Ultra. Pacote IPTV Brasil = 30. Pacote P2P Brasil já vem preenchido. Use <b>Testar conexão IPTV</b> em Pedidos &amp; Entregas → Automações antes de vender.</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">ID do plano (2, 5, 10 ou 11) *</label>
+              <input type="text" id="prodIptvPlanId" placeholder="Ex: 2" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Pacote IPTV (Brasil = 30) *</label>
+              <input type="number" min="1" id="prodIptvPackageIptv" placeholder="Ex: 30" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Pacote P2P (ID) *</label>
+              <input type="text" id="prodIptvPackageP2p" placeholder="64399dca5ea59e8a1de2b083" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Duração (dias) *</label>
+              <input type="number" min="1" id="prodIptvDurationDays" placeholder="Ex: 30" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Telas IPTV</label>
+              <input type="number" min="1" id="prodIptvConnections" placeholder="Ex: 1" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-gray-300 mb-1">Telas Nexus</label>
+              <input type="number" min="0" id="prodIptvAccessNexus" placeholder="Ex: 1" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500" />
+            </div>
+          </div>
+        </div>
 
         <div id="autoFields" class="hidden p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/25 space-y-3">
           <p class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Entrega automática por mensagem</p>
@@ -940,6 +972,7 @@
     let supabaseClient = null;
     let storeConfigured = false;
     let smmConfigured = false;
+    let iptvConfigured = false;
     let supportWhatsapp = '5521996946520';
 
     async function initStoreConfig() {
@@ -951,6 +984,7 @@
         SUPABASE_ANON_KEY = cfg.supabaseAnonKey || '';
         storeConfigured = Boolean(cfg.configured);
         smmConfigured = Boolean(cfg.smmConfigured);
+        iptvConfigured = Boolean(cfg.iptvConfigured);
         if (cfg.supportWhatsapp) supportWhatsapp = String(cfg.supportWhatsapp).replace(/\D/g, '');
         isCloudMode = Boolean(
           SUPABASE_URL.startsWith('https://') &&
@@ -2409,12 +2443,18 @@
         icon: row.icon || 'fa-bolt',
         image: img,
         active: row.active !== false,
-        deliveryType: ['auto', 'api'].includes(row.delivery_type) ? row.delivery_type : 'manual',
+        deliveryType: ['auto', 'api', 'iptv'].includes(row.delivery_type) ? row.delivery_type : 'manual',
         smmProviderUrl: row.smm_provider_url || 'https://ggram.me/api/v2',
         smmServiceId: row.smm_service_id ?? null,
         smmQuantity: row.smm_quantity ?? null,
         smmMinQuantity: row.smm_min_quantity ?? null,
         smmMaxQuantity: row.smm_max_quantity ?? null,
+        iptvPlanId: row.iptv_plan_id ?? null,
+        iptvDurationDays: row.iptv_duration_days ?? null,
+        iptvConnections: row.iptv_connections ?? null,
+        iptvPackageIptv: row.iptv_package_iptv ?? null,
+        iptvPackageP2p: row.iptv_package_p2p ?? null,
+        iptvAccessNexus: row.iptv_access_nexus ?? null,
         hasDeliveryMessage: row.has_delivery_message === true,
         availableStock:
           row.available_stock === undefined || row.available_stock === null
@@ -2436,12 +2476,18 @@
         icon: p.icon || 'fa-bolt',
         image: p.image || '',
         active: Boolean(p.active),
-        delivery_type: ['auto', 'api'].includes(p.deliveryType) ? p.deliveryType : 'manual',
+        delivery_type: ['auto', 'api', 'iptv'].includes(p.deliveryType) ? p.deliveryType : 'manual',
         smm_provider_url: p.smmProviderUrl || 'https://ggram.me/api/v2',
         smm_service_id: p.smmServiceId ? Number(p.smmServiceId) : null,
         smm_quantity: p.smmQuantity ? Number(p.smmQuantity) : null,
         smm_min_quantity: p.smmMinQuantity ? Number(p.smmMinQuantity) : null,
         smm_max_quantity: p.smmMaxQuantity ? Number(p.smmMaxQuantity) : null,
+        iptv_plan_id: p.iptvPlanId ? String(p.iptvPlanId) : null,
+        iptv_duration_days: p.iptvDurationDays ? Number(p.iptvDurationDays) : null,
+        iptv_connections: p.iptvConnections ? Number(p.iptvConnections) : 1,
+        iptv_package_iptv: p.iptvPackageIptv ? Number(p.iptvPackageIptv) : null,
+        iptv_package_p2p: p.iptvPackageP2p ? String(p.iptvPackageP2p) : null,
+        iptv_access_nexus: p.iptvAccessNexus ? Number(p.iptvAccessNexus) : 1,
       };
       // Só grava a mensagem quando ela veio do formulário. Na sincronização
       // do catálogo o texto não está no navegador (nunca é público) e omitir
@@ -2471,6 +2517,9 @@
       if (p.deliveryType === 'api') {
         // Sem chave do provedor ou sem serviço/quantidade: indisponível.
         return smmConfigured && p.smmServiceId && p.smmQuantity ? 10 : 0;
+      }
+      if (p.deliveryType === 'iptv') {
+        return iptvConfigured && p.iptvPlanId && p.iptvPackageIptv && p.iptvPackageP2p && p.iptvDurationDays ? 10 : 0;
       }
       return Number(p.stock || 0);
     }
@@ -3001,7 +3050,7 @@
                 ${thumbHTML}
                 <div class="min-w-0 flex-1">
                   <h4 class="text-sm font-bold text-white truncate">${p.name}</h4>
-                  <p class="text-xs text-gray-400 mt-0.5">${formatBRL(p.price)} cada • ${p.deliveryType === 'api' ? 'Entrega automática via API' : p.deliveryType === 'auto' ? 'Entrega automática' : 'Entrega manual'}</p>
+                  <p class="text-xs text-gray-400 mt-0.5">${formatBRL(p.price)} cada • ${p.deliveryType === 'api' ? 'Entrega automática via API' : p.deliveryType === 'iptv' ? 'Entrega automática IPTV' : p.deliveryType === 'auto' ? 'Entrega automática' : 'Entrega manual'}</p>
                   ${p.deliveryType === 'api' ? `<input type="text" placeholder="Link ou usuário (sem @) *" value="${(item.target || '').replace(/"/g, '&quot;')}" oninput="setCartTarget('${p.id}', this.value)" class="w-full mt-1.5 bg-[#0a0a0f] border border-cyan-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400" />` : ''}
                   <p class="text-xs font-bold text-emerald-400 mt-0.5">${formatBRL(subtotal)}</p>
                 </div>
@@ -3537,12 +3586,18 @@
         document.getElementById('prodStock').value = p.stock;
         document.getElementById('prodBadge').value = p.badge || '';
         document.getElementById('prodActive').value = p.active ? 'true' : 'false';
-        document.getElementById('prodDeliveryType').value = ['auto', 'api'].includes(p.deliveryType) ? p.deliveryType : 'manual';
+        document.getElementById('prodDeliveryType').value = ['auto', 'api', 'iptv'].includes(p.deliveryType) ? p.deliveryType : 'manual';
         document.getElementById('prodSmmProviderUrl').value = p.smmProviderUrl || 'https://ggram.me/api/v2';
         document.getElementById('prodSmmServiceId').value = p.smmServiceId || '';
         document.getElementById('prodSmmQuantity').value = p.smmQuantity || '';
         document.getElementById('prodSmmMin').value = p.smmMinQuantity || '';
         document.getElementById('prodSmmMax').value = p.smmMaxQuantity || '';
+        document.getElementById('prodIptvPlanId').value = p.iptvPlanId || '';
+        document.getElementById('prodIptvDurationDays').value = p.iptvDurationDays || '';
+        document.getElementById('prodIptvConnections').value = p.iptvConnections || '';
+        document.getElementById('prodIptvPackageIptv').value = p.iptvPackageIptv || '';
+        document.getElementById('prodIptvPackageP2p').value = p.iptvPackageP2p || '';
+        document.getElementById('prodIptvAccessNexus').value = p.iptvAccessNexus || '';
         document.getElementById('prodDeliveryMessage').value = '';
         toggleDeliveryFields();
         // A mensagem não vem no catálogo público: admin lê via RPC.
@@ -3575,6 +3630,12 @@
         document.getElementById('prodSmmQuantity').value = '';
         document.getElementById('prodSmmMin').value = '';
         document.getElementById('prodSmmMax').value = '';
+        document.getElementById('prodIptvPlanId').value = '';
+        document.getElementById('prodIptvDurationDays').value = '';
+        document.getElementById('prodIptvConnections').value = '';
+        document.getElementById('prodIptvPackageIptv').value = '';
+        document.getElementById('prodIptvPackageP2p').value = '64399dca5ea59e8a1de2b083';
+        document.getElementById('prodIptvAccessNexus').value = '';
         document.getElementById('prodDeliveryMessage').value = '';
         toggleDeliveryFields();
         document.getElementById('prodImage').value = '';
@@ -3591,6 +3652,8 @@
       if (smmBox) smmBox.classList.toggle('hidden', type !== 'api');
       const autoBox = document.getElementById('autoFields');
       if (autoBox) autoBox.classList.toggle('hidden', type !== 'auto');
+      const iptvBox = document.getElementById('iptvFields');
+      if (iptvBox) iptvBox.classList.toggle('hidden', type !== 'iptv');
     }
     function toggleSmmFields() { toggleDeliveryFields(); }
 
@@ -3639,12 +3702,18 @@
         stock: Math.max(0, parseInt(document.getElementById('prodStock').value, 10) || 0),
         badge: document.getElementById('prodBadge').value.trim(),
         active: document.getElementById('prodActive').value === 'true',
-        deliveryType: ['auto', 'api'].includes(document.getElementById('prodDeliveryType').value) ? document.getElementById('prodDeliveryType').value : 'manual',
+        deliveryType: ['auto', 'api', 'iptv'].includes(document.getElementById('prodDeliveryType').value) ? document.getElementById('prodDeliveryType').value : 'manual',
         smmProviderUrl: document.getElementById('prodSmmProviderUrl').value.trim() || 'https://ggram.me/api/v2',
         smmServiceId: parseInt(document.getElementById('prodSmmServiceId').value, 10) || null,
         smmQuantity: parseInt(document.getElementById('prodSmmQuantity').value, 10) || null,
         smmMinQuantity: parseInt(document.getElementById('prodSmmMin').value, 10) || null,
         smmMaxQuantity: parseInt(document.getElementById('prodSmmMax').value, 10) || null,
+        iptvPlanId: document.getElementById('prodIptvPlanId').value.trim() || null,
+        iptvDurationDays: parseInt(document.getElementById('prodIptvDurationDays').value, 10) || null,
+        iptvConnections: parseInt(document.getElementById('prodIptvConnections').value, 10) || 1,
+        iptvPackageIptv: parseInt(document.getElementById('prodIptvPackageIptv').value, 10) || null,
+        iptvPackageP2p: document.getElementById('prodIptvPackageP2p').value.trim() || null,
+        iptvAccessNexus: parseInt(document.getElementById('prodIptvAccessNexus').value, 10) || 1,
         deliveryMessage: document.getElementById('prodDeliveryMessage').value.trim(),
         image: document.getElementById('prodImage').value.trim(),
         icon: document.getElementById('prodIcon').value,
@@ -3656,6 +3725,10 @@
       }
       if (data.deliveryType === 'api' && (!data.smmServiceId || !data.smmQuantity)) {
         showToast('Produto via API precisa do ID do serviço e da quantidade do pacote.', 'error');
+        return;
+      }
+      if (data.deliveryType === 'iptv' && (!data.iptvPlanId || !data.iptvPackageIptv || !data.iptvPackageP2p || !data.iptvDurationDays)) {
+        showToast('Produto IPTV precisa de plano, pacote IPTV, pacote P2P e duração em dias.', 'error');
         return;
       }
       if (data.smmMinQuantity && data.smmMaxQuantity && data.smmMinQuantity > data.smmMaxQuantity) {

@@ -1,0 +1,287 @@
+// Entrega automática via API do painel IPTV (wwpanel.link / wmanage).
+// Referência oficial: https://docs.wmanage.link/llm.txt
+// Base: https://mcapi.knewcms.com:2087 — JSON, chave no header
+// Authorization: Bearer <chave> ou x-api-key: <chave>.
+// A chave fica só em IPTV_API_KEY na Vercel; nunca frontend/código/chat.
+//
+// Criar cliente: POST /lines/v2 { isTrial:0, country, days|months, planId,
+//   package_p2p, package_iptv, access_iptv, access_nexus, whatsapp?, notes? }
+// Renovar: PATCH /lines/v2/extend/{id} { days|months }
+// Testar conexão: GET /lines?page=1&quantityPerPage=1 (lista clientes).
+// Planos (enum da doc): 2 Essencial 2 IPTV + 1 P2P, 5 Premium 1 IPTV +
+// 2 Nexus, 10 Whot, 11 Ultra 1 Krator+. Pacote IPTV Brasil = 30,
+// pacote P2P Brasil = 64399dca5ea59e8a1de2b083.
+// Erro do painel cai para fila manual com motivo; timeout/5xx = incerto,
+// nunca reenvia sozinho (não criar dois acessos/créditos).
+const { db, logServerError } = require("./_lib");
+const { recomputeOrderStatus } = require("./_smm");
+
+const IPTV_API_KEY = process.env.IPTV_API_KEY || "";
+const IPTV_API_URL = (process.env.IPTV_API_URL || "https://mcapi.knewcms.com:2087").replace(/\/$/, "");
+const PLANS_PATH = process.env.IPTV_PLANS_PATH || "/lines?page=1&quantityPerPage=1";
+const CLIENTS_PATH = process.env.IPTV_CLIENTS_PATH || "/lines/v2";
+const RENEW_PATH = process.env.IPTV_RENEW_PATH || "/lines/v2/extend/{id}";
+const AUTH_HEADER = String(process.env.IPTV_AUTH_HEADER || "authorization").toLowerCase();
+const PROVIDER_TIMEOUT_MS = 20000;
+
+function iptvConfigured() {
+  return Boolean(IPTV_API_KEY);
+}
+
+// Produto IPTV vendável: precisa de plano/pacote ou duração configurados.
+function iptvProductReady(product) {
+  if (!product) return false;
+  const plan = Number(product.iptv_plan_id);
+  const pkgIptv = Number(product.iptv_package_iptv);
+  const pkgP2p = String(product.iptv_package_p2p || "").trim();
+  const days = Number(product.iptv_duration_days);
+  return plan > 0 && pkgIptv > 0 && Boolean(pkgP2p) && Number.isInteger(days) && days > 0;
+}
+
+const IPTV_PLANS = [
+  { id: "2", name: "Essencial 2 IPTV + 1 P2P" },
+  { id: "5", name: "Premium 1 IPTV + 2 Nexus" },
+  { id: "10", name: "Whot" },
+  { id: "11", name: "Ultra 1 Krator+" },
+];
+
+function pick(obj, keys) {
+  if (!obj || typeof obj !== "object") return null;
+  for (const k of keys) {
+    if (obj[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k];
+  }
+  return null;
+}
+
+// Extrai acesso de formatos variados de resposta do painel.
+function parseAccess(data) {
+  const root = (data && (data.data || data.client || data.user || data.access)) || data || {};
+  const username = pick(root, ["username", "user", "login", "usuario"]);
+  const password = pick(root, ["password", "pass", "senha"]);
+  const expires = pick(root, ["expDate", "exp_date", "expires_at", "expire_at", "expiration", "vencimento", "valid_until"]);
+  const id = pick(root, ["id", "client_id", "user_id"]);
+  const url = pick(root, ["url", "server", "dns", "host", "playlist_url", "m3u_url"]);
+  if (!username && !password) return null;
+  return {
+    id: id !== null ? String(id) : null,
+    username: username !== null ? String(username) : null,
+    password: password !== null ? String(password) : null,
+    expiresAt: expires !== null ? String(expires) : null,
+    url: url !== null ? String(url) : null,
+  };
+}
+
+function parsePlans(data) {
+  const list = Array.isArray(data) ? data
+    : Array.isArray(data && data.data) ? data.data
+    : Array.isArray(data && data.plans) ? data.plans
+    : Array.isArray(data && data.packages) ? data.packages
+    : Array.isArray(data && data.items) ? data.items
+    : null;
+  if (!list) return null;
+  return list.slice(0, 100).map((p) => ({
+    id: String(pick(p, ["id", "plan_id", "package_id"]) ?? ""),
+    name: String(pick(p, ["name", "title", "plan_name"]) ?? ""),
+    durationDays: pick(p, ["duration_days", "days", "duration"]),
+    price: pick(p, ["price", "value", "cost"]),
+  })).filter((p) => p.id || p.name);
+}
+
+function accessMessage(name, access) {
+  const lines = [`✅ Seu acesso IPTV foi liberado: ${name || "IPTV"}`];
+  if (access.username) lines.push(`Usuário: ${access.username}`);
+  if (access.password) lines.push(`Senha: ${access.password}`);
+  if (access.url) lines.push(`Servidor/DNS: ${access.url}`);
+  if (access.expiresAt) lines.push(`Vencimento: ${access.expiresAt}`);
+  lines.push("Guarde esses dados e não compartilhe. Qualquer dúvida, fale com a UltraView no chat do pedido.");
+  return lines.join("\n");
+}
+
+function createIptvClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths } = {}) {
+  const key = apiKey !== undefined ? apiKey : IPTV_API_KEY;
+  const base = (apiUrl || IPTV_API_URL).replace(/\/$/, "");
+  const doFetch = fetchImpl || fetch;
+  const timeout = timeoutMs || PROVIDER_TIMEOUT_MS;
+  const p = {
+    plans: (paths && paths.plans) || PLANS_PATH,
+    clients: (paths && paths.clients) || CLIENTS_PATH,
+    renew: (paths && paths.renew) || RENEW_PATH,
+  };
+
+  async function call(method, path, body) {
+    if (!key) return { ok: false, kind: "not_configured", error: "IPTV_API_KEY não configurada na Vercel" };
+    const headers = { "Content-Type": "application/json", Accept: "application/json" };
+    if (AUTH_HEADER === "x-api-key") headers["X-API-Key"] = key;
+    else headers.Authorization = `Bearer ${key}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    let res;
+    try {
+      res = await doFetch(`${base}${path.startsWith("/") ? path : `/${path}`}`, {
+        method,
+        headers,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+    } catch (err) {
+      return {
+        ok: false,
+        kind: "uncertain",
+        error: err && err.name === "AbortError"
+          ? "Timeout ao falar com o painel IPTV; conferir manualmente antes de reenviar"
+          : "Falha de rede ao falar com o painel IPTV; conferir manualmente antes de reenviar",
+      };
+    } finally {
+      clearTimeout(timer);
+    }
+    let data = null;
+    try { data = await res.json(); } catch { data = null; }
+    const providerError = data && (data.error || data.message) && !res.ok
+      ? String(data.error || data.message) : null;
+    if (!res.ok) {
+      // 4xx = recusa definida (sem acesso criado); 5xx pode ter criado.
+      return {
+        ok: false,
+        kind: res.status >= 500 ? "uncertain" : "provider_error",
+        status: res.status,
+        error: providerError || `Painel IPTV recusou (HTTP ${res.status})`,
+      };
+    }
+    if (!data || typeof data !== "object") {
+      return { ok: false, kind: "uncertain", error: "Resposta inesperada do painel IPTV; conferir manualmente antes de reenviar" };
+    }
+    if (data.success === false || data.error) {
+      return { ok: false, kind: "provider_error", error: String(data.error || data.message || "Painel IPTV recusou") };
+    }
+    return { ok: true, data };
+  }
+
+  return {
+    // Não há endpoint de listar planos: planos são enum da doc.
+    // O teste lista 1 cliente para provar chave/conexão.
+    listPlans: async () => {
+      const r = await call("GET", p.plans);
+      if (!r.ok) return r;
+      const total = r.data && r.data.total !== undefined ? Number(r.data.total) : null;
+      return { ok: true, plans: IPTV_PLANS, totalCustomers: total };
+    },
+    createClient: ({ planId, packageIptv, packageP2p, durationDays, connections, accessNexus, whatsapp, notes }) =>
+      call("POST", p.clients, {
+        isTrial: 0,
+        country: "Brasil",
+        days: durationDays || undefined,
+        planId: Number(planId),
+        package_iptv: Number(packageIptv),
+        package_p2p: String(packageP2p),
+        access_iptv: Number(connections) || 1,
+        access_nexus: Number(accessNexus) || 1,
+        whatsapp: whatsapp || undefined,
+        notes: notes || undefined,
+      }),
+    renewClient: ({ clientId, durationDays }) =>
+      call("PATCH", p.renew.replace("{id}", encodeURIComponent(String(clientId))), {
+        days: durationDays || undefined,
+      }),
+  };
+}
+
+// Envia um item IPTV ao painel com a mesma trava idempotente do SMM:
+// só quem troca provider_pending -> provider_processing chama o painel.
+async function sendIptvItem(item, { dbImpl = db, client = createIptvClient(), customer = {} } = {}) {
+  const claimed = await dbImpl(
+    `order_items?id=eq.${item.id}&delivery_status=eq.provider_pending`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        delivery_status: "provider_processing",
+        provider_attempted_at: new Date().toISOString(),
+      }),
+    }
+  );
+  if (!Array.isArray(claimed) || !claimed.length) return { skipped: true };
+  const current = claimed[0];
+
+  // Quantidade > 1: duração multiplica (renovação acumulada num acesso só).
+  const qty = Math.max(1, Number(current.quantity) || 1);
+  const days = Number(current.iptv_duration_days) > 0
+    ? Number(current.iptv_duration_days) * qty : null;
+  const result = await client.createClient({
+    planId: current.iptv_plan_id || null,
+    packageIptv: current.iptv_package_iptv || null,
+    packageP2p: current.iptv_package_p2p || null,
+    durationDays: days,
+    connections: Number(current.iptv_connections) || 1,
+    accessNexus: Number(current.iptv_access_nexus) || 1,
+    whatsapp: customer.whatsapp || null,
+    notes: `UltraView pedido ${current.order_id}`,
+  });
+
+  const access = result.ok ? parseAccess(result.data) : null;
+  if (result.ok && access) {
+    const content = accessMessage(current.name_snapshot, access);
+    await dbImpl("deliveries", {
+      method: "POST",
+      body: JSON.stringify({ order_item_id: current.id, content }),
+    });
+    await dbImpl(`order_items?id=eq.${current.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        delivery_status: "delivered",
+        provider_order_id: access.id,
+        provider_status: "active",
+        provider_error: null,
+        iptv_username: access.username,
+        iptv_expires_at: access.expiresAt,
+      }),
+    });
+    try {
+      await dbImpl("order_messages", {
+        method: "POST",
+        body: JSON.stringify({ order_id: current.order_id, sender_role: "system", content }),
+      });
+    } catch (err) {
+      logServerError("iptv", "notify_delivered", err);
+    }
+    await recomputeOrderStatus(current.order_id, dbImpl);
+    return { sent: true, username: access.username };
+  }
+
+  const uncertain = (!result.ok && result.kind === "uncertain") || (result.ok && !access);
+  await dbImpl(`order_items?id=eq.${current.id}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      delivery_status: uncertain ? "provider_uncertain" : "provider_error",
+      provider_error: result.ok
+        ? "Painel respondeu sem usuário/senha reconhecíveis; conferir manualmente antes de reenviar"
+        : String(result.error || "Erro do painel IPTV"),
+    }),
+  });
+  await recomputeOrderStatus(current.order_id, dbImpl);
+  return { sent: false, uncertain, error: result.error };
+}
+
+async function processIptvItems(orderId, deps = {}) {
+  const dbImpl = deps.dbImpl || db;
+  const items = await dbImpl(
+    `order_items?order_id=eq.${orderId}&delivery_type=eq.iptv&delivery_status=eq.provider_pending` +
+      "&select=id,order_id,name_snapshot,quantity,iptv_plan_id,iptv_duration_days,iptv_connections"
+  );
+  const results = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    results.push(await sendIptvItem(item, deps));
+  }
+  return results;
+}
+
+module.exports = {
+  IPTV_API_URL,
+  iptvConfigured,
+  iptvProductReady,
+  IPTV_PLANS,
+  parseAccess,
+  parsePlans,
+  accessMessage,
+  createIptvClient,
+  sendIptvItem,
+  processIptvItems,
+};
