@@ -242,7 +242,7 @@ function createWmanageClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths, auth
         package_iptv: Number(packageIptv),
         package_p2p: String(packageP2p),
         access_iptv: Number(connections) || 1,
-        access_nexus: Number(accessNexus) || 1,
+        access_nexus: accessNexus === null || accessNexus === undefined || Number.isNaN(Number(accessNexus)) ? 1 : Number(accessNexus),
         whatsapp: whatsapp || undefined,
         notes: notes || undefined,
       }),
@@ -308,7 +308,7 @@ async function sendIptvItem(item, { dbImpl = db, client = null, customer = {}, e
     packageP2p: current.iptv_package_p2p || null,
     durationDays: days,
     connections: Number(current.iptv_connections) || 1,
-    accessNexus: Number(current.iptv_access_nexus) || 1,
+    accessNexus: current.iptv_access_nexus ?? 1,
     whatsapp: customer.whatsapp || null,
     notes: `UltraView pedido ${current.order_id}`,
   });

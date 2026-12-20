@@ -2,36 +2,69 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { IPTV_SERVER_PLANS, buildIptvServerProducts } = require("../api/_iptv-products");
+const { IPTV_SERVER_PLANS, buildIptvServerProducts, legacyIptvIdsToDisable } = require("../api/_iptv-products");
 
-test("planos do servidor: 30/90/180/365 dias com preços padrão", () => {
-  assert.deepEqual(IPTV_SERVER_PLANS.map((p) => [p.days, p.price]),
-    [[30, 30], [90, 66], [180, 120], [365, 180]]);
+test("10 planos Warez: 1 tela e 3 telas, preços reais do dono", () => {
+  assert.equal(IPTV_SERVER_PLANS.length, 10);
+  const byId = Object.fromEntries(IPTV_SERVER_PLANS.map((p) => [p.id, p]));
+  const periods = ["mensal", "bimestral", "trimestral", "semestral", "anual"];
+  assert.deepEqual(periods.map((k) => byId[`iptv_warez_1tela_${k}`].price), [40, 68, 90, 168, 300]);
+  assert.deepEqual(periods.map((k) => byId[`iptv_warez_3telas_${k}`].price), [55, 80, 115, 210, 400]);
+  assert.deepEqual(periods.map((k) => byId[`iptv_warez_1tela_${k}`].days), [30, 60, 90, 180, 365]);
+  assert.deepEqual(periods.map((k) => byId[`iptv_warez_3telas_${k}`].days), [30, 60, 90, 180, 365]);
 });
 
-test("produtos nascem com entrega IPTV no provedor padrão e preço editável", () => {
-  const plans = buildIptvServerProducts([], { iptv_warez_mensal: 35.5, iptv_warez_anual: -1 });
-  assert.equal(plans[0].row.delivery_type, "iptv");
-  assert.equal(plans[0].row.iptv_provider_id, "wmanage");
-  assert.equal(plans[0].row.iptv_duration_days, 30);
-  assert.equal(plans[0].row.price, 35.5);
-  assert.equal(plans[3].row.price, 180);
-  assert.ok(plans.every((p) => p.row.iptv_plan_id && p.row.iptv_package_iptv && p.row.iptv_package_p2p));
+test("telas no painel: 1 tela = 1 IPTV + 0 Nexus; 3 telas = 2 IPTV + 1 Nexus", () => {
+  const plans = buildIptvServerProducts([], {});
+  for (const p of plans) {
+    assert.equal(p.row.delivery_type, "iptv");
+    assert.equal(p.row.iptv_provider_id, "wmanage");
+    assert.equal(p.row.iptv_plan_id, "2");
+    if (p.screens === 1) {
+      assert.equal(p.row.iptv_connections, 1);
+      assert.equal(p.row.iptv_access_nexus, 0);
+      assert.match(p.name, /1 Tela/);
+    } else {
+      assert.equal(p.row.iptv_connections, 2);
+      assert.equal(p.row.iptv_access_nexus, 1);
+      assert.match(p.name, /3 Telas \(2 TVs \+ 1 Android\)/);
+    }
+  }
 });
 
-test("não duplica e não toca nos IPTV manuais de outro servidor", () => {
-  const plans = buildIptvServerProducts(["iptv_warez_mensal", "iptv-plano-mensal-manual"], {});
-  assert.equal(plans[0].exists, true);
+test("preço editável na prévia, inválido volta ao padrão", () => {
+  const plans = buildIptvServerProducts([], { iptv_warez_1tela_mensal: 45, iptv_warez_3telas_anual: -1 });
+  const byId = Object.fromEntries(plans.map((p) => [p.id, p]));
+  assert.equal(byId.iptv_warez_1tela_mensal.row.price, 45);
+  assert.equal(byId.iptv_warez_3telas_anual.row.price, 400);
+});
+
+test("não duplica, não toca manuais e desativa só os antigos do criador", () => {
+  const existing = ["iptv_warez_1tela_mensal", "iptv_warez_mensal", "iptv_warez_anual", "iptv-plano-mensal-manual"];
+  const plans = buildIptvServerProducts(existing, {});
   assert.equal(plans.filter((p) => p.exists).length, 1);
   assert.ok(plans.every((p) => p.id.startsWith("iptv_warez_")));
+  assert.deepEqual(legacyIptvIdsToDisable(existing), ["iptv_warez_mensal", "iptv_warez_anual"]);
 });
 
-test("endpoint admin e botão na Automações", () => {
-  const api = fs.readFileSync(path.join(__dirname, "..", "api", "iptv-products.js"), "utf8");
-  const loja = fs.readFileSync(path.join(__dirname, "..", "assets", "loja.js"), "utf8");
+test("Nexus 0 não vira 1 no checkout, no adaptador nem ao editar produto", () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  assert.match(read("api/checkout.js"), /iptv_access_nexus \?\? 1/);
+  assert.match(read("api/_iptv.js"), /current\.iptv_access_nexus \?\? 1/);
+  assert.doesNotMatch(read("api/_iptv.js"), /access_nexus: Number\(accessNexus\) \|\| 1/);
+  assert.doesNotMatch(read("index.html"), /iptvAccessNexus \? Number/);
+});
+
+test("endpoint admin, desativação dos antigos e botão na Automações", () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  const api = read("api/iptv-products.js");
+  const loja = read("assets/loja.js");
   assert.match(api, /admin_only/);
   assert.match(api, /ignore-duplicates/);
+  assert.match(api, /legacyToDisable/);
+  assert.match(api, /active: false/);
   assert.match(loja, /Criar produtos IPTV do servidor/);
+  assert.match(loja, /1 tela e 3 telas \(2 TVs \+ 1 Android\)/);
   assert.match(loja, /previewIptvServerProducts/);
   assert.match(loja, /createIptvServerProducts/);
 });
