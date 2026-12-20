@@ -255,7 +255,41 @@ function createWmanageClient({ apiKey, apiUrl, fetchImpl, timeoutMs, paths, auth
 
 // Registro de adaptadores: novo servidor = nova entrada aqui com
 // listPlans/createClient/renewClient; checkout e entrega não mudam.
-const IPTV_ADAPTERS = { wmanage: createWmanageClient };
+// Adaptador Granorbit (painel.granorbit.com): Bearer token, base exclusiva
+// do painel. A documentação fica atrás do login da revenda, então as rotas
+// são configuráveis por variável (GRANORBIT_CLIENTS_PATH etc.) e os padrões
+// abaixo seguem o padrão REST /api/clientes — CONFIRMAR em "Rotas
+// principais"/documentação do painel antes de vender. Teste de conexão
+// mostra o HTTP real para validar sem criar cliente.
+function createGranorbitClient(opts = {}) {
+  const env = opts.env || process.env;
+  const key = opts.apiKey || "";
+  const base = (opts.apiUrl || "https://painel.granorbit.com").replace(/\/$/, "");
+  const doFetch = opts.fetchImpl || fetch;
+  const paths = {
+    plans: (opts.paths && opts.paths.plans) || env.GRANORBIT_PLANS_PATH || "/api/clientes?limite=1",
+    clients: (opts.paths && opts.paths.clients) || env.GRANORBIT_CLIENTS_PATH || "/api/clientes",
+    renew: (opts.paths && opts.paths.renew) || env.GRANORBIT_RENEW_PATH || "/api/clientes/{id}/renovar",
+  };
+  async function call(method, path, body) {
+    if (!key) return { ok: false, kind: "not_configured", error: "Token Granorbit não configurado na Vercel" };
+    let res;
+    try {
+      res = await doFetch(`${base}${path}`, { method, headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${key}` }, body: body ? JSON.stringify(body) : undefined });
+    } catch { return { ok: false, kind: "uncertain", error: "Falha de rede no Granorbit; conferir manualmente antes de reenviar" }; }
+    let data = null; try { data = await res.json(); } catch { data = null; }
+    if (!res.ok) return { ok: false, kind: res.status >= 500 ? "uncertain" : "provider_error", status: res.status, error: (data && (data.error || data.message)) || `Granorbit recusou (HTTP ${res.status}); conferir rota na documentação do painel` };
+    if (!data || typeof data !== "object") return { ok: false, kind: "uncertain", error: "Resposta inesperada do Granorbit; conferir manualmente" };
+    if (data.success === false || data.error) return { ok: false, kind: "provider_error", error: String(data.error || data.message || "Granorbit recusou") };
+    return { ok: true, data };
+  }
+  return {
+    listPlans: async () => { const r = await call("GET", paths.plans); return r.ok ? { ok: true, plans: [], note: "Granorbit conectado; conferir IDs de plano na documentação do painel" } : r; },
+    createClient: ({ planId, durationDays, connections, whatsapp, notes }) => call("POST", paths.clients, { plano_id: planId ? Number(planId) : undefined, dias: durationDays || undefined, telas: Number(connections) || 1, whatsapp: whatsapp || undefined, observacoes: notes || undefined }),
+    renewClient: ({ clientId, durationDays }) => call("POST", paths.renew.replace("{id}", encodeURIComponent(String(clientId))), { dias: durationDays || undefined }),
+  };
+}
+const IPTV_ADAPTERS = { wmanage: createWmanageClient, granorbit: createGranorbitClient };
 
 function createIptvClient(opts = {}) {
   const provider = opts.provider ? (normalizeProvider(opts.provider) || DEFAULT_PROVIDER) : null;
