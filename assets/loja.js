@@ -11,6 +11,54 @@
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     }[c]));
 
+  // Limite de tentativas de login/cadastro/recuperação neste aparelho.
+  // O Supabase Auth também limita no servidor; isto aqui segura o erro
+  // repetido e o abuso pelo navegador, com espera crescente.
+  const AUTH_LIMITS = {
+    login: { max: 8, windowMs: 15 * 60 * 1000, label: 'entrar' },
+    signup: { max: 5, windowMs: 60 * 60 * 1000, label: 'criar conta' },
+    forgot: { max: 3, windowMs: 60 * 60 * 1000, label: 'pedir recuperação de senha' },
+  };
+  function authThrottleKey(action, email) {
+    const raw = action + ':' + String(email || '').trim().toLowerCase();
+    let hash = 5381;
+    for (let i = 0; i < raw.length; i++) hash = ((hash << 5) + hash + raw.charCodeAt(i)) >>> 0;
+    return 'uv-auth-' + hash.toString(36);
+  }
+  function authThrottleCheck(attempts, action, now) {
+    const limit = AUTH_LIMITS[action] || AUTH_LIMITS.login;
+    const recent = (attempts || []).filter((t) => now - t < limit.windowMs);
+    if (recent.length < limit.max) return { ok: true, attempts: recent };
+    const retrySeconds = Math.max(1, Math.ceil((recent[0] + limit.windowMs - now) / 1000));
+    const minutes = Math.ceil(retrySeconds / 60);
+    return {
+      ok: false, attempts: recent, retrySeconds,
+      message: 'Muitas tentativas para ' + limit.label + '. Aguarde ' +
+        (minutes > 1 ? minutes + ' minutos' : '1 minuto') + ' e tente de novo.',
+    };
+  }
+  function authAttempts(action, email) {
+    try {
+      const raw = localStorage.getItem(authThrottleKey(action, email));
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list.filter((t) => typeof t === 'number') : [];
+    } catch { return []; }
+  }
+  window.ultraviewAuthGate = function (action, email) {
+    return authThrottleCheck(authAttempts(action, email), action, Date.now());
+  };
+  window.ultraviewAuthRecord = function (action, email, success) {
+    try {
+      const key = authThrottleKey(action, email);
+      if (success && action === 'login') { localStorage.removeItem(key); return; }
+      const now = Date.now();
+      const limit = AUTH_LIMITS[action] || AUTH_LIMITS.login;
+      const recent = authAttempts(action, email).filter((t) => now - t < limit.windowMs);
+      recent.push(now);
+      localStorage.setItem(key, JSON.stringify(recent.slice(-20)));
+    } catch { /* sem storage, segue sem limite local */ }
+  };
+
   const ORDER_STATUS = {
     awaiting_payment: 'Aguardando pagamento',
     paid: 'Pago',
@@ -639,7 +687,7 @@
           <button id="accSubmitBtn" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-semibold text-sm">Entrar</button>
           <button type="button" id="accToggleBtn" onclick="toggleAccountAuthMode()"
             class="w-full py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold text-sm">Criar conta</button>
-          <p class="text-[11px] text-gray-500">Sua conta guarda seus pedidos e entregas aqui na plataforma.</p>
+          <p class="text-[11px] text-gray-500">Sua conta guarda seus pedidos e entregas aqui na plataforma. Ao continuar, você concorda com os <a href="/termos.html" target="_blank" rel="noopener" class="text-cyan-300 underline">Termos de uso</a> e a <a href="/privacidade.html" target="_blank" rel="noopener" class="text-cyan-300 underline">Privacidade (LGPD)</a>.</p>
         </form>`;
       return;
     }
@@ -771,6 +819,14 @@
       document.getElementById('accEmail')?.focus();
       return;
     }
+    const gate = window.ultraviewAuthGate('forgot', email);
+    if (!gate.ok) {
+      errEl.textContent = gate.message;
+      errEl.className = 'text-xs text-rose-400';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    window.ultraviewAuthRecord('forgot', email, false);
     if (btn) btn.disabled = true;
     await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: passwordResetRedirect() });
     if (btn) btn.disabled = false;
@@ -830,10 +886,19 @@
       }
       metadata = { full_name: name, name, phone: whatsapp, whatsapp };
     }
+    const gate = window.ultraviewAuthGate(signUp ? 'signup' : 'login', email);
+    if (!gate.ok) {
+      errEl.textContent = gate.message;
+      errEl.className = 'text-xs text-rose-400';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    if (signUp) window.ultraviewAuthRecord('signup', email, false);
     const { data, error } = signUp
       ? await supabaseClient.auth.signUp({ email, password, options: { data: metadata, emailRedirectTo: emailConfirmationRedirect() } })
       : await supabaseClient.auth.signInWithPassword({ email, password });
     if (error) {
+      if (!signUp) window.ultraviewAuthRecord('login', email, false);
       errEl.textContent = signUp ? 'Não foi possível criar a conta. Tente entrar.' : 'E-mail ou senha inválidos.';
       errEl.classList.remove('hidden');
       return;
@@ -843,6 +908,7 @@
       errEl.className = 'text-xs text-emerald-400';
       return;
     }
+    if (!signUp) window.ultraviewAuthRecord('login', email, true);
     showToast(signUp ? 'Conta criada!' : 'Bem-vindo!', 'success');
     await refreshAdminFlag();
     await window.refreshAccountTopLabel();
@@ -1173,7 +1239,12 @@
     const input=document.getElementById('chatInput'); const content=input.value.trim(); if(!content) return;
     const user=await currentUser(); if(!user) return;
     const { error } = await supabaseClient.from('order_messages').insert({ order_id: chatOrderId, sender_id: user.id, sender_role: isAdminAuthenticated ? 'admin' : 'customer', content });
-    if (error) { showToast('Não foi possível enviar. O chat já foi ativado no banco?', 'error'); return; }
+    if (error) {
+      const limited = String(error.message || '').includes('rate_limit_chat');
+      showToast(limited ? 'Muitas mensagens em pouco tempo. Aguarde um minuto e envie de novo.'
+        : 'Não foi possível enviar. O chat já foi ativado no banco?', 'error');
+      return;
+    }
     input.value=''; window.dispatchPushNotifications(); await loadChat();
   };
 
@@ -1299,7 +1370,11 @@
       if (!cart.length) { saveAppliedCoupon(null); renderCart(); return; }
       try {
         const { ok, data } = await validateCouponCode(appliedCoupon.code);
-        if (!ok || !data.ok) {
+        if (!ok && data.error === 'rate_limited') {
+          // Limite de tentativas: mantém a exibição; o checkout
+          // recalcula o desconto no servidor ao pagar.
+          couponMsg(data.message || 'Muitas tentativas de cupom. Aguarde alguns minutos.', false);
+        } else if (!ok || !data.ok) {
           saveAppliedCoupon(null);
           couponMsg(data.message || 'O cupom não vale mais para este carrinho e foi removido.', false);
         } else {
@@ -1424,7 +1499,7 @@
       </section>
 
       <nav id="adminOrdersSubnav" aria-label="Seções de pedidos e entregas" class="sticky top-[68px] z-30 flex gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[#10101c]/95 backdrop-blur p-2 shadow-lg shadow-black/40">
-        ${[['visao','Visão geral','fa-chart-simple'],['conversas','Conversas','fa-comments'],['pedidos','Pedidos','fa-receipt'],['entregas','Entregas','fa-box-open'],['automacoes','Automações','fa-bolt'],['cupons','Cupons','fa-ticket'],['comunicado','Comunicado','fa-bullhorn']].map(([key,label,icon])=>`
+        ${[['visao','Visão geral','fa-chart-simple'],['conversas','Conversas','fa-comments'],['pedidos','Pedidos','fa-receipt'],['entregas','Entregas','fa-box-open'],['automacoes','Automações','fa-bolt'],['cupons','Cupons','fa-ticket'],['comunicado','Comunicado','fa-bullhorn'],['registro','Registro de ações','fa-shield-halved']].map(([key,label,icon])=>`
         <button type="button" data-admin-subtab="${key}" aria-pressed="${key==='visao'}" onclick="setAdminOrdersSection('${key}')" class="admin-subtab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition ${key==='visao' ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/25' : 'bg-white/5 text-gray-300 hover:bg-white/10'}"><i class="fa-solid ${icon} mr-1.5"></i>${label}${key==='conversas' ? ' <span id="adminSubtabUnreadBadge" class="hidden ml-1 text-[10px] font-bold bg-rose-500 text-white rounded-full px-1.5 py-0.5"></span>' : ''}${key==='entregas' ? ' <span id="adminSubtabPendingBadge" class="hidden ml-1 text-[10px] font-bold bg-amber-500 text-black rounded-full px-1.5 py-0.5"></span>' : ''}</button>`).join('')}
       </nav>
 
@@ -1539,6 +1614,17 @@
         <div id="adminPendingDeliveries" class="grid lg:grid-cols-2 gap-3 text-sm text-gray-400">Carregando…</div>
       </section>
 
+      <div data-admin-subpanel="registro" class="hidden">
+        <section aria-label="Registro de ações do admin" class="rounded-3xl border border-white/10 bg-[#10101c] p-5 max-w-3xl">
+          <div class="flex items-center justify-between gap-3">
+            <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-shield-halved text-emerald-300 mr-2"></i>Registro de ações do admin</h3>
+            <button onclick="loadAdminAuditLog()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Atualizar</button>
+          </div>
+          <p class="text-xs text-gray-500 mt-1 mb-4">Produto, configurações, cupom e backup: quem fez, o quê e quando. Sem senha, sem chave e sem mensagem de entrega.</p>
+          <div id="adminAuditList" class="space-y-2 text-sm text-gray-400">Toque em Atualizar para listar.</div>
+        </section>
+      </div>
+
       <div data-admin-subpanel="automacoes" class="hidden">
        <div class="grid lg:grid-cols-2 gap-5 items-start">
         <section aria-label="Entrega automática por mensagem" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
@@ -1620,6 +1706,7 @@
     });
     document.getElementById('adminOrdersSubnav')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (section === 'cupons' && typeof loadAdminCoupons === 'function') loadAdminCoupons();
+    if (section === 'registro' && typeof loadAdminAuditLog === 'function') loadAdminAuditLog();
   };
 
   window.adminStatGo = function (go) {
@@ -1631,6 +1718,35 @@
       if (typeof paintAdminOrdersList === 'function') paintAdminOrdersList(true);
     }
     setAdminOrdersSection('pedidos');
+  };
+
+  window.loadAdminAuditLog = async function () {
+    const box = document.getElementById('adminAuditList');
+    if (!box) return;
+    box.textContent = 'Carregando…';
+    try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      const res = await fetch('/api/admin?action=security', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || '') },
+        body: JSON.stringify({ action: 'audit_list' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        box.innerHTML = '<p class="text-amber-300 text-xs">' + esc(data.message || 'Não foi possível carregar o registro.') + '</p>';
+        return;
+      }
+      const entries = data.entries || [];
+      box.innerHTML = entries.length ? entries.map((e) => `
+        <div class="rounded-xl bg-black/25 border border-white/10 px-3.5 py-2.5">
+          <p class="text-sm text-gray-100 font-semibold">${esc(e.summary || e.action)}</p>
+          <p class="text-[11px] text-gray-500">${esc(e.actor_email || 'admin')} • ${new Date(e.created_at).toLocaleString('pt-BR')}${e.metadata?.changed_fields?.length ? ' • campos: ' + esc(e.metadata.changed_fields.join(', ')) : ''}</p>
+        </div>`).join('')
+        : '<p class="text-sm text-gray-500">Nenhuma ação registrada ainda. Edite um produto ou um cupom e volte aqui.</p>';
+    } catch (err) {
+      box.innerHTML = '<p class="text-amber-300 text-xs">Erro de conexão ao carregar o registro.</p>';
+    }
   };
 
   window.exportOrdersCsv = async function () {
@@ -1893,7 +2009,12 @@
     if (!user) return;
     const { error } = await supabaseClient.from('order_messages')
       .insert({ order_id: adminSelectedChat, sender_id: user.id, sender_role: 'admin', content });
-    if (error) { showToast('Não foi possível enviar a mensagem.', 'error'); return; }
+    if (error) {
+      const limited = String(error.message || '').includes('rate_limit_chat');
+      showToast(limited ? 'Muitas mensagens em pouco tempo. Aguarde um minuto.'
+        : 'Não foi possível enviar a mensagem.', 'error');
+      return;
+    }
     input.value = '';
     window.dispatchPushNotifications();
     await window.selectAdminConversation(adminSelectedChat);

@@ -1,4 +1,5 @@
 const { db, send, logServerError } = require("./_lib");
+const { checkRateLimit, sendRateLimited, clientIp } = require("./_rate-limit");
 const { loadIptvProvider, createIptvClient, parseAccess, accessMessage } = require("./_iptv");
 const GRANORBIT_TRIAL_URL = "https://painel.granorbit.com/t/Darktv2024/71";
 // Teste grátis: 1 por cliente/servidor (unique em iptv_trials).
@@ -6,6 +7,23 @@ async function handleIptvTrial(req, res, user, body, deps = {}) {
   const dbImpl = deps.dbImpl || db;
   const providerId = String(body.provider || "wmanage").toLowerCase();
   if (!["wmanage", "granorbit"].includes(providerId)) return send(res, 400, { error: "invalid_provider" });
+  // Teste grátis também tem limite de tentativas (além de 1 por
+  // cliente/servidor): conta e IP, para não martelar o painel.
+  const rateImpl = deps.checkRateLimit || checkRateLimit;
+  const byUser = await rateImpl(req, {
+    bucket: "iptv_trial_user", key: user.id, limit: 5, windowSeconds: 3600, dbImpl,
+  });
+  if (!byUser.allowed) {
+    return sendRateLimited(res, byUser,
+      "Muitas tentativas de teste IPTV. Aguarde um pouco e tente de novo.");
+  }
+  const byIp = await rateImpl(req, {
+    bucket: "iptv_trial_ip", key: clientIp(req), limit: 10, windowSeconds: 3600, dbImpl,
+  });
+  if (!byIp.allowed) {
+    return sendRateLimited(res, byIp,
+      "Muitas tentativas de teste IPTV neste aparelho/rede. Aguarde um pouco.");
+  }
   // Granorbit não tem rota de teste nas rotas principais: link do painel.
   if (providerId === "granorbit") {
     return send(res, 200, { ok: true, mode: "link", url: GRANORBIT_TRIAL_URL });
