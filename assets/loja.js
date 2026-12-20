@@ -1163,6 +1163,10 @@
         <section aria-label="Entrega IPTV automática" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
           <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-tv text-violet-300 mr-2"></i>Entrega IPTV automática</h3>
           <p class="text-xs text-gray-400 mt-2 leading-relaxed">Cada produto IPTV escolhe um <b class="text-gray-200">servidor</b>. Cadastre servidores aqui (nome, URL e nome da variável da chave); a chave em si vai <b class="text-gray-200">só na Vercel</b>, nunca aqui. Ex.: servidor 2 usa <b class="text-gray-200">IPTV_SERVIDOR2_API_KEY</b>.</p>
+          <div class="flex flex-wrap gap-2 mt-3">
+            <button onclick="testIptvConnection('wmanage')" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Testar conexão Warez</button>
+            <button onclick="testIptvConnection('granorbit')" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold">Testar conexão Granorbit</button>
+          </div>
           <div id="iptvProvidersList" class="text-xs text-gray-400 space-y-2 mt-3">Carregando servidores…</div>
           <div class="grid sm:grid-cols-2 gap-2 mt-4">
             <input id="iptvProvId" placeholder="Código: servidor2" class="bg-black/30 border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
@@ -1603,20 +1607,58 @@
   };
 
   async function iptvAdminFetch(path, payload) {
-    const { data: sessionData } = await supabaseClient.auth.getSession();
-    const res = await fetch(path, {
-      method: payload ? 'POST' : 'GET',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionData.session.access_token}` },
-      body: payload ? JSON.stringify(payload) : undefined,
-    });
-    return { ok: res.ok, data: await res.json().catch(() => ({})) };
+    // Nunca lança: sessão ausente, rede ou timeout viram erro com
+    // stage/status na tela (antes a lista ficava em "Carregando…").
+    let token = '';
+    try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      token = sessionData && sessionData.session ? sessionData.session.access_token : '';
+    } catch (err) {
+      return { ok: false, status: 0, data: { error: 'session_error', stage: 'session', message: 'Não foi possível ler a sessão. Saia e entre de novo como admin.' } };
+    }
+    if (!token) {
+      return { ok: false, status: 401, data: { error: 'login_required', stage: 'session', message: 'Sessão expirada. Saia e entre de novo como admin.' } };
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 30000) : null;
+    try {
+      const res = await fetch(path, {
+        method: payload ? 'POST' : 'GET',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: payload ? JSON.stringify(payload) : undefined,
+        signal: controller ? controller.signal : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, data };
+    } catch (err) {
+      const timeout = err && err.name === 'AbortError';
+      return { ok: false, status: 0, data: { error: timeout ? 'timeout' : 'network_error', stage: 'network', message: timeout ? 'O servidor demorou demais para responder. Tente de novo.' : 'Falha de rede ao falar com a loja. Confira a conexão e tente de novo.' } };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  function iptvAdminErrorText(status, data, fallback) {
+    const d = data || {};
+    const parts = [d.error || fallback || 'erro'];
+    if (d.stage) parts.push('stage=' + d.stage);
+    if (status) parts.push('HTTP ' + status);
+    else if (d.status) parts.push('HTTP ' + d.status);
+    return parts.join(' • ') + (d.message ? ' — ' + d.message : '');
   }
 
   window.loadIptvProviders = async function () {
     const box = document.getElementById('iptvProvidersList');
     if (!box) return;
-    const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-providers');
-    if (!ok) { box.innerHTML = '<span class="text-red-300">Não foi possível listar. Rode a migration de provedores no Supabase vitrinegr.</span>'; return; }
+    box.textContent = 'Carregando servidores…';
+    let ok = false; let status = 0; let data = {};
+    try {
+      ({ ok, status, data } = await iptvAdminFetch('/api/admin?action=iptv-providers'));
+    } catch (err) {
+      data = { error: 'load_failed', stage: 'load_providers', message: 'Erro inesperado ao listar. Toque em Atualizar lista.' };
+    }
+    if (!ok) { box.innerHTML = `<span class="text-red-300">Não foi possível listar os servidores (${esc(iptvAdminErrorText(status, data, 'iptv_providers_failed'))}). Os botões Testar conexão Warez/Granorbit acima continuam funcionando.</span>`; return; }
+    if (!(data.providers || []).length) { box.innerHTML = '<span class="text-amber-300">Nenhum servidor retornado. Use os botões Testar conexão Warez/Granorbit acima ou toque em Atualizar lista.</span>'; return; }
     box.innerHTML = (data.migrationPending ? '<p class="text-amber-300">Migration de provedores pendente: mostrando só o padrão.</p>' : '') +
       (data.providers || []).map((pr) => `<div class="rounded-xl bg-black/25 border border-white/10 p-3 flex flex-wrap items-center gap-2 justify-between">
         <span><b class="text-white">${esc(pr.name)}</b> (${esc(pr.id)}) • ${esc(pr.adapter)} • ${esc(pr.baseUrl)}<br/>Variável: <b class="text-gray-200">${esc(pr.apiKeyEnv)}</b> • chave ${pr.keyConfigured ? '<span class="text-emerald-300">configurada ✅</span>' : '<span class="text-red-300">faltando na Vercel</span>'}${pr.active ? '' : ' • inativo'}</span>
@@ -1643,9 +1685,9 @@
   window.testIptvConnection = async function (providerId) {
     const box = document.getElementById('iptvTestReport');
     if (box) box.textContent = 'Testando conexão com o servidor IPTV…';
-    const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-test', { providerId: providerId || 'wmanage' });
+    const { ok, status, data } = await iptvAdminFetch('/api/admin?action=iptv-test', { providerId: providerId || 'wmanage' });
     if (!ok || !data.ok) {
-      if (box) box.innerHTML = `<span class="text-red-300">Não conectou (${esc(data.error || 'erro')}${data.stage ? ' • ' + esc(data.stage) : ''}${data.status ? ' HTTP ' + esc(data.status) : ''}). ${esc(data.message || 'Confira a variável da chave na Vercel.')}</span>`;
+      if (box) box.innerHTML = `<span class="text-red-300">Não conectou (${esc(iptvAdminErrorText(status, data, 'iptv_test_failed'))}). ${data.message ? '' : 'Confira a variável da chave na Vercel.'}</span>`;
       return;
     }
     if (box) {
