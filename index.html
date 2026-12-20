@@ -833,7 +833,13 @@
 
         <div id="iptvFields" class="hidden p-4 rounded-xl bg-violet-500/10 border border-violet-500/25 space-y-3">
           <p class="text-xs font-bold text-violet-300 uppercase tracking-wider">Entrega automática IPTV (API do painel)</p>
-          <p class="text-[11px] text-gray-400">A chave fica só na variável <b>IPTV_API_KEY</b> da Vercel, nunca aqui. Planos da doc: 2 Essencial, 5 Premium, 10 Whot, 11 Ultra. Pacote IPTV Brasil = 30. Pacote P2P Brasil já vem preenchido. Use <b>Testar conexão IPTV</b> em Pedidos &amp; Entregas → Automações antes de vender.</p>
+          <p class="text-[11px] text-gray-400">Escolha o <b>servidor IPTV</b> deste produto. Cada servidor tem a chave dele só na Vercel (cadastre servidores em Pedidos &amp; Entregas → Automações). Planos wmanage: 2 Essencial, 5 Premium, 10 Whot, 11 Ultra. Pacote IPTV Brasil = 30.</p>
+          <div>
+            <label class="block text-xs text-gray-300 mb-1">Servidor IPTV *</label>
+            <select id="prodIptvProviderId" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-violet-500">
+              <option value="wmanage">Painel atual (wmanage)</option>
+            </select>
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs text-gray-300 mb-1">ID do plano (2, 5, 10 ou 11) *</label>
@@ -2449,6 +2455,7 @@
         smmQuantity: row.smm_quantity ?? null,
         smmMinQuantity: row.smm_min_quantity ?? null,
         smmMaxQuantity: row.smm_max_quantity ?? null,
+        iptvProviderId: row.iptv_provider_id || 'wmanage',
         iptvPlanId: row.iptv_plan_id ?? null,
         iptvDurationDays: row.iptv_duration_days ?? null,
         iptvConnections: row.iptv_connections ?? null,
@@ -2482,6 +2489,7 @@
         smm_quantity: p.smmQuantity ? Number(p.smmQuantity) : null,
         smm_min_quantity: p.smmMinQuantity ? Number(p.smmMinQuantity) : null,
         smm_max_quantity: p.smmMaxQuantity ? Number(p.smmMaxQuantity) : null,
+        iptv_provider_id: p.deliveryType === 'iptv' ? (p.iptvProviderId || 'wmanage') : null,
         iptv_plan_id: p.iptvPlanId ? String(p.iptvPlanId) : null,
         iptv_duration_days: p.iptvDurationDays ? Number(p.iptvDurationDays) : null,
         iptv_connections: p.iptvConnections ? Number(p.iptvConnections) : 1,
@@ -3569,6 +3577,20 @@
     // =========================================================================
     // 9. FORMULÁRIO DE PRODUTO (CRIAR / EDITAR + CALCULADORA +100%)
     // =========================================================================
+    async function loadIptvProviderOptions(selected) {
+      const sel = document.getElementById('prodIptvProviderId');
+      if (!sel) return;
+      let providers = [{ id: 'wmanage', name: 'Painel atual (wmanage)' }];
+      if (isCloudMode && supabaseClient) {
+        const { data } = await supabaseClient.from('iptv_providers')
+          .select('id,name,active').eq('active', true).order('created_at');
+        if (Array.isArray(data) && data.length) providers = data;
+      }
+      sel.innerHTML = providers.map((pr) =>
+        `<option value="${pr.id}">${pr.name} (${pr.id})</option>`).join('');
+      sel.value = providers.some((pr) => pr.id === selected) ? selected : providers[0].id;
+    }
+
     async function openProductForm(id = null) {
       const modal = document.getElementById('productFormModal');
       const title = document.getElementById('productFormTitle');
@@ -3592,6 +3614,7 @@
         document.getElementById('prodSmmQuantity').value = p.smmQuantity || '';
         document.getElementById('prodSmmMin').value = p.smmMinQuantity || '';
         document.getElementById('prodSmmMax').value = p.smmMaxQuantity || '';
+        loadIptvProviderOptions(p.iptvProviderId || 'wmanage');
         document.getElementById('prodIptvPlanId').value = p.iptvPlanId || '';
         document.getElementById('prodIptvDurationDays').value = p.iptvDurationDays || '';
         document.getElementById('prodIptvConnections').value = p.iptvConnections || '';
@@ -3630,6 +3653,7 @@
         document.getElementById('prodSmmQuantity').value = '';
         document.getElementById('prodSmmMin').value = '';
         document.getElementById('prodSmmMax').value = '';
+        loadIptvProviderOptions('wmanage');
         document.getElementById('prodIptvPlanId').value = '';
         document.getElementById('prodIptvDurationDays').value = '';
         document.getElementById('prodIptvConnections').value = '';
@@ -3708,6 +3732,7 @@
         smmQuantity: parseInt(document.getElementById('prodSmmQuantity').value, 10) || null,
         smmMinQuantity: parseInt(document.getElementById('prodSmmMin').value, 10) || null,
         smmMaxQuantity: parseInt(document.getElementById('prodSmmMax').value, 10) || null,
+        iptvProviderId: document.getElementById('prodIptvProviderId').value || 'wmanage',
         iptvPlanId: document.getElementById('prodIptvPlanId').value.trim() || null,
         iptvDurationDays: parseInt(document.getElementById('prodIptvDurationDays').value, 10) || null,
         iptvConnections: parseInt(document.getElementById('prodIptvConnections').value, 10) || 1,

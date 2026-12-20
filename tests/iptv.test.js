@@ -166,7 +166,7 @@ test("fiação: checkout, webhook, sync, config, Admin e migration", () => {
   assert.match(read("api/config.js"), /iptvConfigured/);
   assert.match(read("index.html"), /Entrega automática IPTV \(API do painel\)/);
   assert.match(read("index.html"), /prodIptvPlanId/);
-  assert.match(read("assets/loja.js"), /Testar conexão IPTV/);
+  assert.match(read("assets/loja.js"), /testIptvConnection/);
   assert.match(read("assets/loja.js"), /adminRetryIptv/);
   const migration = read("supabase/migrations/20261219030000_iptv_api.sql");
   assert.match(migration, /delivery_type in \('auto', 'manual', 'api', 'iptv'\)/);

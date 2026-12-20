@@ -1,6 +1,6 @@
 const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl, logServerError, detectMpTestMode, chooseCheckoutUrl } = require("./_lib");
 const { smmConfigured, normalizeTarget, providerQuantity } = require("./_smm");
-const { iptvConfigured, iptvProductReady } = require("./_iptv");
+const { iptvProductReady, loadIptvProvider, providerReady } = require("./_iptv");
 const { buildPreference } = require("./_preference");
 
 // Creates an order from the cart and a Mercado Pago Checkout Pro preference.
@@ -39,9 +39,15 @@ module.exports = async (req, res) => {
   let stage = "load_products";
   try {
     const ids = [...wanted.keys()].join(",");
-    const products = await db(
-      `products?id=in.(${ids})&active=eq.true&select=id,name,price,stock,delivery_type,delivery_message,smm_provider_url,smm_service_id,smm_quantity,smm_min_quantity,smm_max_quantity,iptv_plan_id,iptv_package_iptv,iptv_package_p2p,iptv_duration_days,iptv_connections,iptv_access_nexus`
-    );
+    const productCols = "id,name,price,stock,delivery_type,delivery_message,smm_provider_url,smm_service_id,smm_quantity,smm_min_quantity,smm_max_quantity,iptv_plan_id,iptv_package_iptv,iptv_package_p2p,iptv_duration_days,iptv_connections,iptv_access_nexus";
+    let products;
+    try {
+      products = await db(`products?id=in.(${ids})&active=eq.true&select=${productCols},iptv_provider_id`);
+    } catch (err) {
+      // Migration multi-servidor pendente: segue no provedor padrão.
+      if (!err || ![400, 404].includes(err.status)) throw err;
+      products = await db(`products?id=in.(${ids})&active=eq.true&select=${productCols}`);
+    }
     if (products.length !== wanted.size) {
       return send(res, 409, { error: "product_unavailable" });
     }
@@ -65,12 +71,15 @@ module.exports = async (req, res) => {
       p.delivery_target = target;
     }
 
-    // IPTV products: need the panel key and plan/duration configured.
+    // IPTV products: servidor escolhido precisa existir, estar ativo e
+    // ter a chave dele na Vercel; plano/duração configurados no produto.
     for (const p of products) {
       if (p.delivery_type !== "iptv") continue;
-      if (!iptvConfigured()) {
+      const provider = await loadIptvProvider(p.iptv_provider_id);
+      if (!provider || !providerReady(provider)) {
         return send(res, 409, { error: "iptv_not_configured", product: p.name });
       }
+      p.iptv_provider_id = provider.id;
       if (!iptvProductReady(p)) {
         return send(res, 409, { error: "iptv_product_unconfigured", product: p.name });
       }
@@ -101,9 +110,7 @@ module.exports = async (req, res) => {
       body: JSON.stringify({ user_id: user.id, total_cents: totalCents }),
     });
     stage = "create_order_items";
-    await db("order_items", {
-      method: "POST",
-      body: JSON.stringify(products.map((p) => ({
+    const orderItemRows = products.map((p) => ({
         order_id: order.id,
         product_id: p.id,
         name_snapshot: p.name,
@@ -114,14 +121,23 @@ module.exports = async (req, res) => {
         provider_url: p.delivery_type === "api" ? (p.smm_provider_url || null) : null,
         provider_service_id: p.delivery_type === "api" ? Number(p.smm_service_id) : null,
         provider_quantity: p.delivery_type === "api" ? p.provider_quantity_total : null,
+        iptv_provider_id: p.delivery_type === "iptv" ? (p.iptv_provider_id || "wmanage") : null,
         iptv_plan_id: p.delivery_type === "iptv" ? (p.iptv_plan_id || null) : null,
         iptv_duration_days: p.delivery_type === "iptv" ? (p.iptv_duration_days || null) : null,
         iptv_connections: p.delivery_type === "iptv" ? (p.iptv_connections || 1) : null,
         iptv_package_iptv: p.delivery_type === "iptv" ? (p.iptv_package_iptv || null) : null,
         iptv_package_p2p: p.delivery_type === "iptv" ? (p.iptv_package_p2p || null) : null,
         iptv_access_nexus: p.delivery_type === "iptv" ? (p.iptv_access_nexus || 1) : null,
-      }))),
-    });
+      }));
+    try {
+      await db("order_items", { method: "POST", body: JSON.stringify(orderItemRows) });
+    } catch (err) {
+      if (!err || ![400, 404].includes(err.status)) throw err;
+      await db("order_items", {
+        method: "POST",
+        body: JSON.stringify(orderItemRows.map(({ iptv_provider_id, ...rest }) => rest)),
+      });
+    }
 
     stage = "mp_preference";
     const origin = baseUrl(req);

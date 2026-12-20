@@ -1,12 +1,12 @@
 const { configured, send, readJson, db, authUser } = require("./_lib");
-const { iptvConfigured, sendIptvItem } = require("./_iptv");
+const { sendIptvItem } = require("./_iptv");
 
 // Reenvio manual (só admin) de item IPTV que caiu para a fila manual.
 // provider_uncertain exige confirmNotSent=true após conferir no painel
 // que o acesso não foi criado (evita dois acessos/créditos).
 module.exports = async (req, res) => {
   if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
-  if (!configured() || !iptvConfigured()) return send(res, 503, { error: "iptv_not_configured" });
+  if (!configured()) return send(res, 503, { error: "store_not_configured" });
   const user = await authUser(req);
   if (!user) return send(res, 401, { error: "login_required" });
   try {
