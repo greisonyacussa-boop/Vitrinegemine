@@ -3,6 +3,7 @@ const { smmConfigured } = require("./_smm");
 const { processApiItems } = require("./_smm");
 const { iptvConfigured, processIptvItems } = require("./_iptv");
 const { buildPreference } = require("./_preference");
+const { handleIptvTrial } = require("./_iptv-trial");
 const { canActOnOrder, validateRepay, paymentsSearchUrl, findApprovedPayment } = require("./_orders");
 
 // Customer actions on their own pending orders (Meus pedidos):
@@ -25,11 +26,12 @@ module.exports = async (req, res) => {
   const body = await readJson(req);
   const action = String(body.action || "");
   const orderId = String(body.orderId || "");
-  if (!["cancel", "pay", "sync"].includes(action)) {
+  if (!["cancel", "pay", "sync", "iptv_trial"].includes(action)) {
     return send(res, 400, { error: "invalid_action" });
   }
 
   try {
+    if (action === "iptv_trial") return await handleIptvTrial(req, res, user, body);
     if (action === "sync") {
       const pending = await db(
         `orders?user_id=eq.${user.id}&status=eq.awaiting_payment&select=id,total_cents&order=created_at.desc&limit=10`

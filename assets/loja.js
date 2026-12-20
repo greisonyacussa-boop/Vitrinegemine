@@ -1142,7 +1142,6 @@
             <button onclick="saveIptvProvider()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Salvar servidor IPTV</button>
             <button onclick="loadIptvProviders()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Atualizar lista</button>
             <button onclick="previewIptvServerProducts()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Criar produtos IPTV do servidor</button>
-            <button onclick="previewGranorbitProducts()" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold">Criar produtos Granorbit (promoção)</button>
             <button onclick="previewHideManualIptv()" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold">Ocultar IPTV manual</button>
           </div>
           <div id="iptvProductsReport" class="text-xs text-gray-400 space-y-1.5 mt-3"></div>
@@ -1647,24 +1646,6 @@
     if (typeof loadState === 'function') loadState();
   };
 
-  window.previewGranorbitProducts = async function () {
-    const box = document.getElementById('iptvProductsReport');
-    if (box) box.textContent = 'Montando prévia Granorbit…';
-    const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-products', { action: 'granorbit_preview' });
-    if (!ok) { if (box) box.innerHTML = '<span class="text-red-300">Não foi possível montar a prévia.</span>'; return; }
-    if (box) box.innerHTML = '<p class="text-gray-200 font-bold">IPTV Granorbit 1 tela em promoção (sem apps parceiros, app ativo ou grátis como XCIPTV). Ajuste e confirme:</p>' +
-      (data.preview || []).map((p) => `<div class="flex flex-wrap items-center gap-2"><span class="min-w-52">${esc(p.name)} • ${esc(p.days)} dias • de R$ ${Number(p.oldPrice).toFixed(2)} ${p.exists ? '<span class="text-amber-300">(já existe)</span>' : ''}</span><label>por R$ <input id="granorbitPrice_${esc(p.id)}" type="number" min="1" step="0.01" value="${esc(p.price)}" ${p.exists ? 'disabled' : ''} class="w-24 bg-black/30 border border-white/10 rounded-xl px-2 py-1.5 text-xs text-white" /></label></div>`).join('') +
-      (data.toCreate ? '<button onclick="createGranorbitProducts()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar e criar Granorbit na grade</button>' : '<p class="text-emerald-300">Todos já estão na grade ✅</p>');
-  };
-  window.createGranorbitProducts = async function () {
-    const box = document.getElementById('iptvProductsReport');
-    const prices = {};
-    document.querySelectorAll('[id^="granorbitPrice_"]').forEach((el) => { prices[el.id.replace('granorbitPrice_', '')] = Number(el.value); });
-    const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-products', { action: 'granorbit_create', prices });
-    if (box) box.innerHTML = ok ? `<span class="text-emerald-300">${(data.created || []).length} produto(s) Granorbit criado(s) na grade ✅</span>` : '<span class="text-red-300">Não foi possível criar. Tente de novo.</span>';
-    if (ok && typeof loadState === 'function') loadState();
-  };
-
   let hiddenManualIptvIds = [];
   window.previewHideManualIptv = async function () {
     const box = document.getElementById('iptvProductsReport');
@@ -1672,10 +1653,10 @@
     const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-products', { action: 'hide_preview' });
     if (!ok) { if (box) box.innerHTML = '<span class="text-red-300">Não foi possível conferir.</span>'; return; }
     if (box) box.innerHTML = data.toHide
-      ? '<p class="text-gray-200 font-bold">' + data.toHide + ' IPTV manual(is) serão ocultados, deixando só os automáticos Warez/Granorbit (sem apagar):</p>' +
+      ? '<p class="text-gray-200 font-bold">' + data.toHide + ' IPTV manual(is) serão ocultados, deixando só o Warez (sem apagar):</p>' +
         (data.preview || []).map((p) => `<p>• ${esc(p.name)} • R$ ${Number(p.price || 0).toFixed(2)}</p>`).join('') +
         '<button onclick="applyHideManualIptv()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar ocultar IPTV manual</button>'
-      : '<p class="text-emerald-300">Nenhum IPTV manual ativo. Só automáticos na grade ✅</p>';
+      : '<p class="text-emerald-300">Nenhum IPTV manual ativo. Só Warez na grade ✅</p>';
   };
   window.applyHideManualIptv = async function () {
     const box = document.getElementById('iptvProductsReport');
@@ -1903,3 +1884,36 @@
     }
   });
 })();
+
+  // Teste grátis IPTV por servidor: na aba Warez o banner cria o teste
+  // pela API (cliente logado, 1 por cliente); Granorbit/Todos mantém o
+  // link de teste atual do painel.
+  function iptvTrialProvider() {
+    try { return typeof selectedIptvProvider !== 'undefined' ? selectedIptvProvider : 'todos'; } catch { return 'todos'; }
+  }
+  function updateIptvTrialBanner() {
+    const banner = document.getElementById('iptvTestBanner');
+    if (!banner) return;
+    const provider = iptvTrialProvider();
+    const strong = banner.querySelector('strong');
+    const span = banner.querySelector('a span');
+    if (strong) strong.textContent = provider === 'wmanage' ? 'Teste Grátis Warez' : provider === 'granorbit' ? 'Teste Automático Granorbit' : 'Teste Automático';
+    if (span) span.textContent = provider === 'wmanage' ? 'Teste Grátis Warez (Gerar Agora)' : provider === 'granorbit' ? 'Teste Automático Granorbit (Gerar Agora)' : 'Teste Automático (Gerar Agora)';
+  }
+  document.addEventListener('click', async (event) => {
+    const tab = event.target.closest && event.target.closest('#iptvServerTabs button');
+    if (tab) setTimeout(updateIptvTrialBanner, 0);
+    const link = event.target.closest && event.target.closest('#iptvTestBanner a');
+    if (!link || iptvTrialProvider() !== 'wmanage') return;
+    event.preventDefault();
+    const { data } = supabaseClient ? await supabaseClient.auth.getSession() : { data: {} };
+    if (!data || !data.session) { openAccount(); showToast('Entre na sua conta para gerar o teste grátis Warez.', 'info'); return; }
+    showToast('Gerando seu teste grátis Warez...', 'info');
+    try {
+      const res = await fetch('/api/order-action', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + data.session.access_token }, body: JSON.stringify({ action: 'iptv_trial', provider: 'wmanage' }) });
+      const out = await res.json().catch(() => ({}));
+      if (res.ok && out.content) { showToast('Teste criado! Acesso salvo em Compras.', 'success'); openAccount(); }
+      else if (out.error === 'trial_already_used') { showToast('Você já usou o teste grátis Warez. Veja em Compras.', 'info'); openAccount(); }
+      else showToast('Não foi possível gerar o teste agora. Tente de novo ou chame no suporte.', 'error');
+    } catch { showToast('Não foi possível gerar o teste agora.', 'error'); }
+  });
