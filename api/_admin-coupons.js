@@ -1,5 +1,6 @@
 const { configured, send, db, authUser, readJson, logServerError } = require("./_lib");
 const { normalizeCouponCode, validateCouponInput } = require("./_coupon");
+const { logAdminAction } = require("./_audit");
 
 // Cupons no Admin: listar/criar/editar/ativar/excluir. Admin-only no
 // servidor (sessão + profiles.is_admin); a tabela coupons não tem grant
@@ -13,7 +14,7 @@ module.exports = async (req, res) => {
   if (!user) return send(res, 401, { error: "login_required", stage: "auth" });
   let stage = "admin_check";
   try {
-    const [profile] = await db(`profiles?id=eq.${user.id}&select=is_admin`);
+    const [profile] = await db(`profiles?id=eq.${user.id}&select=is_admin,email`);
     if (!profile || !profile.is_admin) return send(res, 403, { error: "admin_only", stage });
     const body = await readJson(req);
     const action = String(body.action || "list");
@@ -33,6 +34,11 @@ module.exports = async (req, res) => {
         prefer: "resolution=merge-duplicates,return=representation",
         body: JSON.stringify(row),
       });
+      await logAdminAction(db, {
+        actorId: user.id, actorEmail: user.email || profile.email,
+        action: "coupon_save", entity: "coupon", entityId: saved.code,
+        summary: `Cupom ${saved.code} salvo`,
+      });
       return send(res, 200, { ok: true, coupon: saved });
     }
     if (action === "toggle" || action === "delete") {
@@ -41,6 +47,11 @@ module.exports = async (req, res) => {
       stage = action === "toggle" ? "coupons_toggle" : "coupons_delete";
       if (action === "delete") {
         await db(`coupons?code=eq.${encodeURIComponent(code)}`, { method: "DELETE" });
+        await logAdminAction(db, {
+          actorId: user.id, actorEmail: user.email || profile.email,
+          action: "coupon_delete", entity: "coupon", entityId: code,
+          summary: `Cupom ${code} excluído`,
+        });
         return send(res, 200, { ok: true, deleted: code });
       }
       const [saved] = await db(`coupons?code=eq.${encodeURIComponent(code)}`, {
@@ -48,6 +59,12 @@ module.exports = async (req, res) => {
         body: JSON.stringify({ active: body.active === true, updated_at: new Date().toISOString() }),
       });
       if (!saved) return send(res, 404, { error: "coupon_not_found", stage });
+      await logAdminAction(db, {
+        actorId: user.id, actorEmail: user.email || profile.email,
+        action: saved.active ? "coupon_activate" : "coupon_pause",
+        entity: "coupon", entityId: code,
+        summary: `Cupom ${code} ${saved.active ? "ativado" : "pausado"}`,
+      });
       return send(res, 200, { ok: true, coupon: saved });
     }
     return send(res, 400, { error: "invalid_action", stage: "validate" });

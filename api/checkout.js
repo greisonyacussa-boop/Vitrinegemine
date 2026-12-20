@@ -4,6 +4,23 @@ const { iptvProductReady, loadIptvProvider, providerReady } = require("./_iptv")
 const { buildPreference } = require("./_preference");
 const { normalizeCouponCode, computeCouponDiscount, COUPON_ERROR_MESSAGES } = require("./_coupon");
 const { notifyOrderCreated, dispatchPendingPush } = require("./_push");
+const { checkRateLimit, sendRateLimited, clientIp } = require("./_rate-limit");
+
+// Tentativa de cupom tem limite por IP (e por conta, quando logado):
+// código de cupom não pode ser adivinhado testando sem parar.
+async function couponRateLimited(req, user) {
+  const byIp = await checkRateLimit(req, {
+    bucket: "coupon_attempt", key: clientIp(req), limit: 30, windowSeconds: 600,
+  });
+  if (!byIp.allowed) return byIp;
+  if (user) {
+    const byUser = await checkRateLimit(req, {
+      bucket: "coupon_attempt_user", key: user.id, limit: 30, windowSeconds: 600,
+    });
+    if (!byUser.allowed) return byUser;
+  }
+  return null;
+}
 
 // Cupom pelo código (service role; a tabela não é pública). Migration
 // pendente vira coupon_unavailable, nunca desconto inventado.
@@ -59,6 +76,11 @@ module.exports = async (req, res) => {
   if (!wanted.size) return send(res, 400, { error: "empty_cart" });
 
   if (isValidateCoupon) {
+    const limited = await couponRateLimited(req, user);
+    if (limited) {
+      return sendRateLimited(res, limited,
+        "Muitas tentativas de cupom. Aguarde alguns minutos e tente de novo.");
+    }
     try {
       const ids = [...wanted.keys()].join(",");
       const rows = await db(`products?id=in.(${ids})&active=eq.true&select=id,price`);
@@ -155,6 +177,11 @@ module.exports = async (req, res) => {
     let discountCents = 0;
     let couponCode = null;
     if (body.couponCode) {
+      const limited = await couponRateLimited(req, user);
+      if (limited) {
+        return sendRateLimited(res, limited,
+          "Muitas tentativas de cupom. Aguarde alguns minutos e tente de novo.");
+      }
       stage = "coupon_validate";
       const loaded = await loadCoupon(body.couponCode);
       if (loaded.error) return couponError(res, loaded);

@@ -10,7 +10,17 @@
   <meta property="og:title" content="UltraView | Loja Digital Premium" />
   <meta property="og:description" content="Produtos digitais com entrega na plataforma. Pague online e receba em Meus pedidos." />
   <meta property="og:url" content="https://vitrinegeminee.vercel.app/" />
-  <meta name="twitter:card" content="summary" />
+  <meta property="og:image" content="https://vitrinegeminee.vercel.app/assets/img/logo-ultraview.svg" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="UltraView | Loja Digital Premium" />
+  <meta name="twitter:description" content="Produtos digitais com entrega na plataforma. Pague online e receba em Meus pedidos." />
+  <meta name="twitter:image" content="https://vitrinegeminee.vercel.app/assets/img/logo-ultraview.svg" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://vitrinegeminee.vercel.app/" />
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"WebSite","name":"UltraView","url":"https://vitrinegeminee.vercel.app/","inLanguage":"pt-BR","description":"Loja de produtos digitais com entrega na plataforma: streaming, IA, IPTV, redes sociais e licenças."}
+  </script>
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#0a0a0f" />
   <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml" />
@@ -413,6 +423,9 @@
           <li><button type="button" onclick="openAccount()" class="hover:text-cyan-300 transition"><i class="fa-solid fa-user mr-2 text-cyan-300"></i>Minha conta e meus pedidos</button></li>
           <li><button type="button" onclick="openAccount()" class="hover:text-cyan-300 transition"><i class="fa-solid fa-headset mr-2 text-emerald-400"></i>Suporte pelo site</button></li>
           <li><a href="#compraProtegida" class="hover:text-cyan-300 transition"><i class="fa-solid fa-shield-halved mr-2 text-violet-300"></i>Como funciona a compra</a></li>
+          <li><a href="/termos.html" class="hover:text-cyan-300 transition"><i class="fa-solid fa-file-contract mr-2 text-gray-400"></i>Termos de uso</a></li>
+          <li><a href="/privacidade.html" class="hover:text-cyan-300 transition"><i class="fa-solid fa-user-shield mr-2 text-gray-400"></i>Privacidade (LGPD)</a></li>
+          <li><a href="/reembolso.html" class="hover:text-cyan-300 transition"><i class="fa-solid fa-rotate-left mr-2 text-gray-400"></i>Reembolso e cancelamento</a></li>
         </ul>
       </nav>
       <div>
@@ -499,6 +512,7 @@
         <i class="fa-solid fa-lock text-base"></i>
         <span>Pagar online</span>
       </button>
+      <p class="text-[11px] text-gray-500 text-center">Ao pagar, você concorda com os <a href="/termos.html" target="_blank" rel="noopener" class="text-cyan-300 underline">Termos de uso</a> e a <a href="/privacidade.html" target="_blank" rel="noopener" class="text-cyan-300 underline">Privacidade</a>. Veja também <a href="/reembolso.html" target="_blank" rel="noopener" class="text-cyan-300 underline">Reembolso e cancelamento</a>.</p>
 
       <button
         type="button" onclick="openAccount()"
@@ -833,13 +847,13 @@
                   Backup & Restauração (JSON)
                 </h3>
                 <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">
-                  Exporte uma cópia de segurança do seu catálogo e configurações ou restaure a partir de um arquivo JSON.
+                  Exporte pelo servidor uma cópia completa do catálogo (inclui a mensagem de entrega de cada produto) e das configurações, ou restaure a partir do arquivo. Guarde o backup em lugar seguro: ele contém as mensagens de resgate. Importar atualiza os produtos do arquivo e não apaga os demais.
                 </p>
 
                 <div class="mt-4 space-y-3">
                   <button type="button" onclick="exportBackup()" class="w-full py-3 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-sm font-semibold flex items-center justify-center gap-2 transition">
                     <i class="fa-solid fa-download text-cyan-400"></i>
-                    Exportar Catálogo e Configurações (.json)
+                    Exportar backup completo do catálogo (.json)
                   </button>
 
                   <label class="w-full py-3 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer transition">
@@ -3778,15 +3792,23 @@
         return;
       }
       const email = document.getElementById('adminEmailInput').value.trim();
+      const gate = window.ultraviewAuthGate ? window.ultraviewAuthGate('login', email) : { ok: true };
+      if (!gate.ok) {
+        errEl.textContent = gate.message;
+        errEl.classList.remove('hidden');
+        return;
+      }
       submitBtn.disabled = true;
       submitBtn.textContent = 'Autenticando...';
       try {
         const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) {
+          if (window.ultraviewAuthRecord) window.ultraviewAuthRecord('login', email, false);
           errEl.textContent = 'E-mail ou senha inválidos no Supabase.';
           errEl.classList.remove('hidden');
           return;
         }
+        if (window.ultraviewAuthRecord) window.ultraviewAuthRecord('login', email, true);
         await refreshAdminFlag();
         if (!isAdminAuthenticated) {
           errEl.textContent = 'Esta conta não é admin. Promova o usuário no Supabase (profiles.is_admin).';
@@ -4679,46 +4701,84 @@ create policy "Leitura publica settings" on public.store_settings for select usi
       showToast('SQL copiado! Cole no SQL Editor do Supabase.', 'success');
     }
 
-    function exportBackup() {
-      const payload = {
-        exportedAt: new Date().toISOString(),
-        settings,
-        products,
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `backup-${settings.brandName.toLowerCase().replace(/\s+/g, '-')}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast('Backup exportado em JSON!', 'success');
+    async function adminSecurityApi(payload) {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      const token = sessionData && sessionData.session && sessionData.session.access_token;
+      if (!token) return { ok: false, data: { message: 'Entre como admin para usar o backup.' } };
+      const res = await fetch('/api/admin?action=security', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify(payload),
+      });
+      return { ok: res.ok, data: await res.json().catch(() => ({})) };
+    }
+
+    async function exportBackup() {
+      // Backup completo vem do servidor: inclui a mensagem de entrega,
+      // que nunca fica no navegador. Guarde o arquivo em lugar seguro.
+      try {
+        const { ok, data } = await adminSecurityApi({ action: 'backup_export' });
+        if (!ok || !data.backup) {
+          showToast(data.message || 'Não foi possível exportar o backup pelo servidor.', 'error');
+          return;
+        }
+        const blob = new Blob([JSON.stringify(data.backup, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'backup-ultraview-' + new Date().toISOString().slice(0, 10) + '.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Backup completo exportado (' + data.backup.products.length + ' produtos). Guarde em lugar seguro!', 'success');
+      } catch (err) {
+        showToast('Erro de conexão ao exportar o backup.', 'error');
+      }
     }
 
     function importBackup(event) {
       const file = event.target.files[0];
       if (!file) return;
+      if (file.size > 8 * 1024 * 1024) {
+        showToast('Arquivo de backup muito grande (máximo 8 MB).', 'error');
+        event.target.value = '';
+        return;
+      }
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = async (e) => {
+        let data;
         try {
-          const data = JSON.parse(e.target.result);
-          if (Array.isArray(data.products)) {
-            products = data.products;
-            saveProducts();
-          }
-          if (data.settings && typeof data.settings === 'object') {
-            settings = { ...DEFAULT_SETTINGS, ...data.settings };
-            saveSettingsToStorage();
-          }
-          applyBranding();
-          updateAdminStats();
-          renderAdminProducts();
-          renderStoreProducts();
-          populateSettingsForm();
-          showToast('Backup importado com sucesso!', 'success');
+          data = JSON.parse(e.target.result);
         } catch (err) {
           showToast('Arquivo JSON inválido.', 'error');
+          return;
         }
+        if (!data || !Array.isArray(data.products) || !data.products.length) {
+          showToast('Arquivo sem produtos. Confira se é o backup da loja.', 'error');
+          return;
+        }
+        // Restaura no servidor (valida produto a produto). Não apaga
+        // produto que não está no arquivo.
+        openConfirmModal('Importar backup',
+          'Importar ' + data.products.length + ' produto(s) do arquivo? Os produtos com o mesmo código serão atualizados; os demais da loja continuam.',
+          async () => {
+            try {
+              const { ok, data: result } = await adminSecurityApi({ action: 'backup_import', backup: data });
+              if (!ok) {
+                showToast(result.message || 'Não foi possível importar o backup.', 'error');
+                return;
+              }
+              showToast('Backup importado: ' + result.imported + ' produto(s)' +
+                (result.skipped ? ', ' + result.skipped + ' ignorado(s)' : '') + '. Recarregando o catálogo…', 'success');
+              await loadState();
+              applyBranding();
+              updateAdminStats();
+              renderAdminProducts();
+              renderStoreProducts();
+              populateSettingsForm();
+            } catch (err) {
+              showToast('Erro de conexão ao importar o backup.', 'error');
+            }
+          });
       };
       reader.readAsText(file);
       event.target.value = '';
