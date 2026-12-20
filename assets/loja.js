@@ -1933,6 +1933,6 @@
       const out = await res.json().catch(() => ({}));
       if (res.ok && out.content) { showToast('Teste criado! Acesso salvo em Compras.', 'success'); openAccount(); }
       else if (out.error === 'trial_already_used') { showToast('Você já usou o teste grátis Warez. Veja em Compras.', 'info'); openAccount(); }
-      else showToast('Não foi possível gerar o teste agora. Tente de novo ou chame no suporte.', 'error');
+      else showToast('Não foi possível gerar o teste: ' + (out.detail || out.error || 'erro') + (out.stage ? ' (' + out.stage + (out.status ? ' HTTP ' + out.status : '') + ')' : ''), 'error');
     } catch { showToast('Não foi possível gerar o teste agora.', 'error'); }
   });
