@@ -913,7 +913,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-semibold text-gray-300 mb-1.5">URL da Imagem (opcional)</label>
-            <input type="url" id="prodImage" oninput="updateImagePreview(this.value)" placeholder="https://..." class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
+            <input type="text" inputmode="url" autocomplete="off" spellcheck="false" id="prodImage" oninput="updateImagePreview(this.value)" placeholder="https://... ou /assets/img/..." class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
             <!-- Pré-visualização instantânea da imagem -->
             <div id="prodImagePreviewBox" class="mt-2.5 hidden">
               <p class="text-[11px] text-gray-400 mb-1">Pré-visualização:</p>
@@ -3861,12 +3861,35 @@
     }
     function toggleSmmFields() { toggleDeliveryFields(); }
 
+    // Imagem do produto: vazia (opcional), arte própria da loja em
+    // /assets/... ou URL externa https. Qualquer outro esquema
+    // (javascript:, data:, blob:, http:, //host) é recusado, para o
+    // campo não travar no caminho relativo nem aceitar endereço perigoso.
+    function isValidProductImageUrl(value) {
+      const cleanUrl = (value || '').trim();
+      if (!cleanUrl) return true;
+      if (/[\s"'<>`\\\u0000-\u001f\u007f]/.test(cleanUrl)) return false;
+      if (cleanUrl.startsWith('/assets/')) {
+        if (/%(?:2e|2f|5c)/i.test(cleanUrl)) return false;
+        if (cleanUrl.split(/[?#]/)[0].split('/').some((seg) => seg === '..' || seg === '.')) return false;
+        return /^\/assets\/(?:[A-Za-z0-9._~%-]+\/)*[A-Za-z0-9._~%-]+(?:\?[A-Za-z0-9._~%=&+-]*)?(?:#[A-Za-z0-9._~-]*)?$/.test(cleanUrl);
+      }
+      try {
+        const parsed = new URL(cleanUrl);
+        return parsed.protocol === 'https:' && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
+      } catch (_) {
+        return false;
+      }
+    }
+
     function updateImagePreview(url) {
       const box = document.getElementById('prodImagePreviewBox');
       const img = document.getElementById('prodImagePreview');
       const cleanUrl = (url || '').trim();
       if (cleanUrl) {
-        img.src = cleanUrl;
+        img.src = isValidProductImageUrl(cleanUrl)
+          ? cleanUrl
+          : 'https://placehold.co/600x240/13131f/f43f5e?text=Imagem+Invalida';
         img.onerror = () => {
           img.onerror = null;
           img.src = 'https://placehold.co/600x240/13131f/f43f5e?text=Imagem+Indisponivel';
@@ -3924,6 +3947,11 @@
         icon: document.getElementById('prodIcon').value,
       };
 
+      if (!isValidProductImageUrl(data.image)) {
+        showToast('URL da imagem inválida: use https://... ou o caminho da loja, ex.: /assets/img/redes-seguidores.svg', 'error');
+        document.getElementById('prodImage').focus();
+        return;
+      }
       if (data.deliveryType === 'auto' && !data.deliveryMessage) {
         showToast('Produto automático precisa da mensagem de entrega (como resgatar). Sem ela, fica indisponível.', 'error');
         return;
