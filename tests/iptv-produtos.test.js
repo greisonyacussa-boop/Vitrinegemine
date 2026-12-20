@@ -68,3 +68,20 @@ test("endpoint admin, desativação dos antigos e botão na Automações", () =>
   assert.match(loja, /previewIptvServerProducts/);
   assert.match(loja, /createIptvServerProducts/);
 });
+
+test("ocultar IPTV manual deixa só Warez, sem tocar outros produtos", () => {
+  const { manualIptvToHide } = require("../api/_iptv-products");
+  const rows = [
+    { id: "a", name: "IPTV Plano Mensal", category: "IPTV", delivery_type: "manual", active: true },
+    { id: "b", name: "IPTV Vitalício", category: "IPTV", delivery_type: "auto", active: true },
+    { id: "c", name: "IPTV Warez Mensal 1 Tela", category: "IPTV", delivery_type: "iptv", iptv_provider_id: "wmanage", active: true },
+    { id: "d", name: "IPTV Outro", category: "IPTV", delivery_type: "iptv", iptv_provider_id: "servidor2", active: true },
+    { id: "e", name: "Spotify Premium", category: "Streaming", delivery_type: "manual", active: true },
+    { id: "f", name: "IPTV antigo", category: "IPTV", delivery_type: "manual", active: false },
+  ];
+  assert.deepEqual(manualIptvToHide(rows).map((r) => r.id), ["a", "b", "d"]);
+  const read = (f) => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+  assert.match(read("assets/loja.js"), /Ocultar IPTV manual/);
+  assert.match(read("assets/loja.js"), /hide_preview/);
+  assert.match(read("api/_iptv-products-handler.js"), /hide_undo/);
+});

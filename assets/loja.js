@@ -1142,6 +1142,7 @@
             <button onclick="saveIptvProvider()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Salvar servidor IPTV</button>
             <button onclick="loadIptvProviders()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Atualizar lista</button>
             <button onclick="previewIptvServerProducts()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold">Criar produtos IPTV do servidor</button>
+            <button onclick="previewHideManualIptv()" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold">Ocultar IPTV manual</button>
           </div>
           <div id="iptvProductsReport" class="text-xs text-gray-400 space-y-1.5 mt-3"></div>
           <div id="iptvTestReport" class="text-xs text-gray-400 space-y-1.5 mt-3"></div>
@@ -1641,7 +1642,36 @@
     document.querySelectorAll('[id^="iptvPrice_"]').forEach((el) => { prices[el.id.replace('iptvPrice_', '')] = Number(el.value); });
     const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-products', { action: 'create', prices });
     if (!ok) { if (box) box.innerHTML = '<span class="text-red-300">Não foi possível criar. Tente de novo.</span>'; return; }
-    if (box) box.innerHTML = `<span class="text-emerald-300">${(data.created || []).length} produto(s) IPTV Warez criado(s) na grade${(data.disabled || []).length ? ` e ${data.disabled.length} antigo(s) desativado(s)` : ''} ✅ Os IPTV manuais de outro servidor não foram mexidos.</span>`;
+    if (box) box.innerHTML = `<span class="text-emerald-300">${(data.created || []).length} produto(s) IPTV Warez criado(s) na grade${(data.disabled || []).length ? ` e ${data.disabled.length} antigo(s) desativado(s)` : ''} ✅ Use Ocultar IPTV manual para deixar só o Warez.</span>`;
+    if (typeof loadState === 'function') loadState();
+  };
+
+  let hiddenManualIptvIds = [];
+  window.previewHideManualIptv = async function () {
+    const box = document.getElementById('iptvProductsReport');
+    if (box) box.textContent = 'Conferindo IPTV manuais…';
+    const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-products', { action: 'hide_preview' });
+    if (!ok) { if (box) box.innerHTML = '<span class="text-red-300">Não foi possível conferir.</span>'; return; }
+    if (box) box.innerHTML = data.toHide
+      ? '<p class="text-gray-200 font-bold">' + data.toHide + ' IPTV manual(is) serão ocultados, deixando só o Warez (sem apagar):</p>' +
+        (data.preview || []).map((p) => `<p>• ${esc(p.name)} • R$ ${Number(p.price || 0).toFixed(2)}</p>`).join('') +
+        '<button onclick="applyHideManualIptv()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Confirmar ocultar IPTV manual</button>'
+      : '<p class="text-emerald-300">Nenhum IPTV manual ativo. Só Warez na grade ✅</p>';
+  };
+  window.applyHideManualIptv = async function () {
+    const box = document.getElementById('iptvProductsReport');
+    const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-products', { action: 'hide_apply' });
+    if (!ok) { if (box) box.innerHTML = '<span class="text-red-300">Não foi possível ocultar.</span>'; return; }
+    hiddenManualIptvIds = data.hiddenIds || [];
+    if (box) box.innerHTML = `<span class="text-emerald-300">${data.hidden || 0} IPTV manual(is) ocultado(s). Só Warez na grade ✅</span>` +
+      (hiddenManualIptvIds.length ? ' <button onclick="undoHideManualIptv()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Desfazer</button>' : '');
+    if (typeof loadState === 'function') loadState();
+  };
+  window.undoHideManualIptv = async function () {
+    const box = document.getElementById('iptvProductsReport');
+    const { ok, data } = await iptvAdminFetch('/api/admin?action=iptv-products', { action: 'hide_undo', ids: hiddenManualIptvIds });
+    if (ok && box) box.innerHTML = `<span class="text-emerald-300">${(data.restored || []).length} IPTV manual(is) restaurado(s).</span>`;
+    hiddenManualIptvIds = [];
     if (typeof loadState === 'function') loadState();
   };
 

@@ -93,9 +93,20 @@ function buildIptvServerProducts(existingIds, prices) {
   }));
 }
 
+// Ocultar IPTV manual: produto IPTV ativo que NÃO é entrega IPTV do
+// provedor Warez (wmanage). Categoria/nome IPTV, entrega diferente de
+// iptv ou provedor diferente. Warez e outros produtos ficam.
+function isIptvProduct(row) {
+  return /iptv/i.test(String(row.category || "")) || /iptv/i.test(String(row.name || ""));
+}
+function manualIptvToHide(rows) {
+  return (rows || []).filter((r) => r && r.active !== false && isIptvProduct(r) &&
+    !(r.delivery_type === "iptv" && String(r.iptv_provider_id || "wmanage") === "wmanage"));
+}
+
 function legacyIptvIdsToDisable(existingIds) {
   const existing = new Set((existingIds || []).map(String));
   return IPTV_LEGACY_IDS.filter((id) => existing.has(id));
 }
 
-module.exports = { IPTV_SERVER_PLANS, IPTV_LEGACY_IDS, buildIptvServerProducts, legacyIptvIdsToDisable };
+module.exports = { IPTV_SERVER_PLANS, IPTV_LEGACY_IDS, buildIptvServerProducts, legacyIptvIdsToDisable, manualIptvToHide };
