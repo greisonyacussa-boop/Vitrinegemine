@@ -1305,7 +1305,7 @@
     const out = typeof effectiveStock === 'function' && effectiveStock(p) <= 0;
     const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-32 object-cover" onerror="this.style.display='none'" />`
       : `<div class="w-full h-32 bg-gradient-to-br from-violet-600/30 to-cyan-600/20 flex items-center justify-center text-violet-300 text-3xl"><i class="fa-solid fa-bolt"></i></div>`;
-    return `<article class="relative min-w-[220px] max-w-[220px] bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden hover:border-violet-500/40 transition">
+    return `<article class="product-card card-glow relative min-w-[220px] max-w-[220px] bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden hover:border-violet-500/40">
       <div class="cursor-pointer" onclick="openProductDetailById('${p.id}')" title="Ver produto" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductDetailById('${p.id}')}">${img}</div>
       <div class="absolute top-2 right-2">${typeof favoriteButtonHtml === 'function' ? favoriteButtonHtml(p) : ''}</div>${productYoutubeId(p) ? '<span class="absolute bottom-2 left-2 backdrop-blur-md rounded-full bg-black/60 border border-white/20 text-[10px] font-bold text-white px-2 py-0.5"><i class="fa-brands fa-youtube text-rose-500 mr-1"></i>Vídeo</span>' : ''}<div class="p-3.5">
       <p class="text-[10px] text-cyan-300 font-semibold">${esc(p.category || '')}</p>

@@ -22,7 +22,21 @@
   {"@context":"https://schema.org","@type":"WebSite","name":"UltraView","url":"https://vitrinegeminee.vercel.app/","inLanguage":"pt-BR","description":"Loja de produtos digitais com entrega na plataforma: streaming, IA, IPTV, redes sociais e licenças."}
   </script>
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#0a0a0f" />
+  <meta name="theme-color" id="themeColorMeta" content="#0a0a0f" />
+  <script>
+    // Tema antes da pintura: escolha salva > preferência do aparelho > escuro.
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem('ultraview_theme_v1'); } catch (e) {}
+      var theme = (saved === 'light' || saved === 'dark') ? saved
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+      document.documentElement.classList.toggle('light', theme === 'light');
+      var meta = document.getElementById('themeColorMeta');
+      if (meta) meta.setAttribute('content', theme === 'light' ? '#f4f6fb' : '#0a0a0f');
+    })();
+  </script>
   <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/assets/img/icon.svg" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -102,6 +116,78 @@
     input[type=number] {
       -moz-appearance: textfield;
     }
+
+    /* ===== Interface premium: tema claro/escuro, menu inferior, animações ===== */
+    html { scroll-behavior: smooth; }
+    body, header, footer, .product-card, .skeleton-card { transition: background-color .25s ease, color .25s ease, border-color .25s ease; }
+    @keyframes uv-card-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .product-card { animation: uv-card-in .45s ease both; }
+    .card-glow { transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+    .card-glow:hover { transform: translateY(-3px); }
+    @keyframes uv-shimmer { from { transform: translateX(-100%);} to { transform: translateX(100%);} }
+    .skeleton-card { position: relative; }
+    .skeleton-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.07) 50%, transparent 70%); animation: uv-shimmer 1.4s infinite; pointer-events: none; }
+    #backToTopBtn { opacity: 0; pointer-events: none; transform: translateY(8px); transition: opacity .25s ease, transform .25s ease; }
+    #backToTopBtn.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+    .bottom-nav-btn[aria-current="page"] { color: #22d3ee; }
+    .bottom-nav-btn[aria-current="page"] i { transform: translateY(-1px) scale(1.08); }
+    .bottom-nav-btn i { transition: transform .2s ease; }
+    @media (max-width: 767px) {
+      body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+      #toastContainer { bottom: calc(84px + env(safe-area-inset-bottom)); }
+    }
+    /* Tema claro: superfícies e textos; banners/botões coloridos mantêm contraste. */
+    html[data-theme="light"] body { background-color: #f4f6fb; color: #111827; }
+    html[data-theme="light"] .glass-header { background: rgba(255,255,255,.92); border-color: rgba(17,24,39,.08); }
+    html[data-theme="light"] footer { background-color: #eef1f8 !important; border-color: rgba(17,24,39,.08) !important; }
+    html[data-theme="light"] [class*="bg-[#13131f]"],
+    html[data-theme="light"] [class*="bg-[#10101c]"],
+    html[data-theme="light"] [class*="bg-[#11111b]"],
+    html[data-theme="light"] [class*="bg-[#141424]"],
+    html[data-theme="light"] [class*="bg-[#181826]"] { background-color: #ffffff !important; }
+    html[data-theme="light"] [class*="bg-[#0a0a0f]"],
+    html[data-theme="light"] [class*="bg-[#0d0d14]"],
+    html[data-theme="light"] [class*="bg-[#0d0d16]"],
+    html[data-theme="light"] [class*="bg-[#12101a]"] { background-color: #f4f6fb !important; }
+    html[data-theme="light"] .bg-brand-bg { background-color: #f4f6fb !important; }
+    html[data-theme="light"] [class*="border-white/"] { border-color: rgba(17,24,39,.1) !important; }
+    html[data-theme="light"] [class*="bg-white/5"] { background-color: rgba(17,24,39,.05) !important; }
+    html[data-theme="light"] [class*="bg-white/10"] { background-color: rgba(17,24,39,.08) !important; }
+    html[data-theme="light"] [class*="hover:bg-white/10"]:hover { background-color: rgba(17,24,39,.1) !important; }
+    html[data-theme="light"] .text-white { color: #111827 !important; }
+    html[data-theme="light"] .text-gray-100, html[data-theme="light"] .text-gray-200 { color: #1f2937 !important; }
+    html[data-theme="light"] .text-gray-300 { color: #374151 !important; }
+    html[data-theme="light"] .text-gray-400 { color: #4b5563 !important; }
+    html[data-theme="light"] .text-gray-500 { color: #6b7280 !important; }
+    html[data-theme="light"] input, html[data-theme="light"] select, html[data-theme="light"] textarea { color: #111827; }
+    html[data-theme="light"] input::placeholder, html[data-theme="light"] textarea::placeholder { color: #6b7280; }
+    /* Texto branco continua branco sobre fundos coloridos/escuros. */
+    html[data-theme="light"] [class*="bg-gradient"] .text-white,
+    html[data-theme="light"] [class*="bg-gradient"].text-white,
+    html[data-theme="light"] [class*="bg-violet-6"].text-white,
+    html[data-theme="light"] [class*="bg-emerald-6"].text-white,
+    html[data-theme="light"] [class*="bg-rose-"].text-white,
+    html[data-theme="light"] [class*="bg-cyan-4"].text-white,
+    html[data-theme="light"] [class*="bg-black/"] .text-white,
+    html[data-theme="light"] [class*="bg-black/"].text-white,
+    html[data-theme="light"] #homeBanner .text-white,
+    html[data-theme="light"] #iptvTestBanner .text-white,
+    html[data-theme="light"] #compraProtegida .text-white { color: #ffffff !important; }
+    html[data-theme="light"] #homeBanner .text-gray-300,
+    html[data-theme="light"] #iptvTestBanner .text-gray-300,
+    html[data-theme="light"] #compraProtegida .text-gray-300 { color: #d1d5db !important; }
+    html[data-theme="light"] .hero-glow { background: radial-gradient(circle at 20% 20%, rgba(124,58,237,.12), transparent 45%), radial-gradient(circle at 80% 30%, rgba(6,182,212,.1), transparent 45%); }
+    html[data-theme="light"] ::-webkit-scrollbar-track { background: #e5e7eb; }
+    html[data-theme="light"] ::-webkit-scrollbar-thumb { background: #c4b5fd; }
+    html[data-theme="light"] .skeleton-card::after { background: linear-gradient(100deg, transparent 30%, rgba(17,24,39,.06) 50%, transparent 70%); }
+    html[data-theme="light"] .product-card, html[data-theme="light"] .skeleton-card { box-shadow: 0 6px 24px -12px rgba(17,24,39,.18); }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+      .product-card { animation: none; }
+      .card-glow:hover { transform: none; }
+      .skeleton-card::after { animation: none; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-brand-bg text-gray-100 antialiased selection:bg-violet-600 selection:text-white">
@@ -137,6 +223,16 @@
 
         <!-- Ações do Cabeçalho -->
         <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Tema claro/escuro -->
+          <button
+            type="button" id="themeToggleBtn" onclick="toggleTheme()"
+            class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-medium text-gray-300 hover:text-white transition"
+            title="Alternar tema claro e escuro" aria-label="Alternar tema claro e escuro" aria-pressed="false"
+          >
+            <i id="themeToggleIcon" class="fa-solid fa-sun text-amber-300"></i>
+            <span id="themeToggleLabel" class="hidden sm:inline">Claro</span>
+          </button>
+
           <!-- Favoritos -->
           <button
             onclick="toggleFavoritesView()"
@@ -364,12 +460,13 @@
 
     <h2 id="catalogTitle" class="text-lg font-extrabold text-white mb-4">Catálogo completo</h2>
     <!-- Grid de Produtos -->
-    <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5" aria-live="polite">
+    <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5" aria-live="polite" aria-busy="true">
+      <span class="sr-only" role="status">Carregando produtos…</span>
       <!-- Skeleton enquanto o catálogo carrega -->
-      <div class="animate-pulse bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden"><div class="h-44 bg-white/5"></div><div class="p-4 space-y-3"><div class="h-4 bg-white/10 rounded w-3/4"></div><div class="h-3 bg-white/5 rounded"></div><div class="h-10 bg-white/5 rounded-xl"></div></div></div>
-      <div class="animate-pulse bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden"><div class="h-44 bg-white/5"></div><div class="p-4 space-y-3"><div class="h-4 bg-white/10 rounded w-2/3"></div><div class="h-3 bg-white/5 rounded"></div><div class="h-10 bg-white/5 rounded-xl"></div></div></div>
-      <div class="animate-pulse bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden"><div class="h-44 bg-white/5"></div><div class="p-4 space-y-3"><div class="h-4 bg-white/10 rounded w-3/4"></div><div class="h-3 bg-white/5 rounded"></div><div class="h-10 bg-white/5 rounded-xl"></div></div></div>
-      <div class="animate-pulse bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden"><div class="h-44 bg-white/5"></div><div class="p-4 space-y-3"><div class="h-4 bg-white/10 rounded w-1/2"></div><div class="h-3 bg-white/5 rounded"></div><div class="h-10 bg-white/5 rounded-xl"></div></div></div>
+      <div class="skeleton-card animate-pulse bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden" aria-hidden="true"><div class="h-44 bg-white/5"></div><div class="p-4 space-y-3"><div class="h-4 bg-white/10 rounded w-3/4"></div><div class="h-3 bg-white/5 rounded"></div><div class="h-10 bg-white/5 rounded-xl"></div></div></div>
+      <div class="skeleton-card animate-pulse bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden" aria-hidden="true"><div class="h-44 bg-white/5"></div><div class="p-4 space-y-3"><div class="h-4 bg-white/10 rounded w-2/3"></div><div class="h-3 bg-white/5 rounded"></div><div class="h-10 bg-white/5 rounded-xl"></div></div></div>
+      <div class="skeleton-card animate-pulse bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden" aria-hidden="true"><div class="h-44 bg-white/5"></div><div class="p-4 space-y-3"><div class="h-4 bg-white/10 rounded w-3/4"></div><div class="h-3 bg-white/5 rounded"></div><div class="h-10 bg-white/5 rounded-xl"></div></div></div>
+      <div class="skeleton-card animate-pulse bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden" aria-hidden="true"><div class="h-44 bg-white/5"></div><div class="p-4 space-y-3"><div class="h-4 bg-white/10 rounded w-1/2"></div><div class="h-3 bg-white/5 rounded"></div><div class="h-10 bg-white/5 rounded-xl"></div></div></div>
     </div>
     <div id="catalogSentinel" class="h-10"></div>
     <p id="catalogMoreLabel" class="text-center text-xs text-gray-500 pb-4"></p>
@@ -1105,6 +1202,23 @@
   </div>
 
   <!-- ==================== CONTAINER DE TOASTS ==================== -->
+  <!-- Menu inferior (celular) -->
+  <nav id="bottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 glass-header border-t border-white/10" style="padding-bottom: env(safe-area-inset-bottom);" aria-label="Navegação principal">
+    <div class="grid grid-cols-5">
+      <button type="button" data-bottom-nav="inicio" onclick="bottomNavGo('inicio')" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-gray-400" aria-current="page"><i class="fa-solid fa-house text-base"></i>Início</button>
+      <button type="button" data-bottom-nav="categorias" onclick="bottomNavGo('categorias')" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-gray-400"><i class="fa-solid fa-layer-group text-base"></i>Categorias</button>
+      <button type="button" data-bottom-nav="favoritos" onclick="bottomNavGo('favoritos')" class="bottom-nav-btn relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-gray-400"><i class="fa-solid fa-heart text-base"></i>Favoritos<span id="bottomFavBadge" class="hidden absolute top-1 right-[22%] min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold items-center justify-center">0</span></button>
+      <button type="button" data-bottom-nav="carrinho" onclick="bottomNavGo('carrinho')" class="bottom-nav-btn relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-gray-400"><i class="fa-solid fa-cart-shopping text-base"></i>Carrinho<span id="bottomCartBadge" class="hidden absolute top-1 right-[22%] min-w-[18px] h-[18px] px-1 rounded-full bg-cyan-400 text-[#0a0a0f] text-[10px] font-extrabold items-center justify-center">0</span></button>
+      <button type="button" data-bottom-nav="conta" onclick="bottomNavGo('conta')" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-gray-400"><i class="fa-solid fa-user text-base"></i>Conta</button>
+    </div>
+  </nav>
+
+  <!-- Voltar ao topo -->
+  <button type="button" id="backToTopBtn" onclick="backToTop()" aria-label="Voltar ao topo" title="Voltar ao topo"
+    class="fixed right-4 bottom-24 md:bottom-6 z-40 w-11 h-11 rounded-full bg-gradient-to-r from-violet-600 to-cyan-600 text-white shadow-lg shadow-violet-600/30 flex items-center justify-center active:scale-95">
+    <i class="fa-solid fa-arrow-up"></i>
+  </button>
+
   <div id="toastContainer" class="fixed bottom-5 right-5 z-[80] flex flex-col gap-2.5 max-w-xs w-full pointer-events-none"></div>
 
   <!-- ==================== LÓGICA JAVASCRIPT ==================== -->
@@ -1164,6 +1278,7 @@
       FAVORITES: 'ultraview_favorites_v1',
       COUPON: 'ultraview_coupon_v1',
       SORT: 'ultraview_catalog_sort_v1',
+      THEME: 'ultraview_theme_v1',
     };
 
     const CATEGORIES = [
@@ -2803,6 +2918,7 @@
       badge.textContent = favorites.size;
       badge.classList.toggle('hidden', favorites.size === 0);
       badge.classList.toggle('flex', favorites.size > 0);
+      if (typeof syncBottomNavBadges === 'function') syncBottomNavBadges();
     }
     function toggleFavorite(productId) {
       const product = products.find((p) => p.id === productId);
@@ -2819,6 +2935,87 @@
       if (typeof renderMarketplaceSections === 'function') renderMarketplaceSections();
       if (typeof refreshProductDetailFavorite === 'function') refreshProductDetailFavorite(productId);
     }
+
+    // ---------- Interface premium: tema, menu inferior, voltar ao topo ----------
+    function resolveTheme(saved, prefersLight) {
+      if (saved === 'light' || saved === 'dark') return saved;
+      return prefersLight ? 'light' : 'dark';
+    }
+    function currentTheme() {
+      return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    }
+    function applyTheme(theme, persist) {
+      const next = theme === 'light' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      document.documentElement.classList.toggle('dark', next === 'dark');
+      document.documentElement.classList.toggle('light', next === 'light');
+      const meta = document.getElementById('themeColorMeta');
+      if (meta) meta.setAttribute('content', next === 'light' ? '#f4f6fb' : '#0a0a0f');
+      const btn = document.getElementById('themeToggleBtn');
+      const icon = document.getElementById('themeToggleIcon');
+      const label = document.getElementById('themeToggleLabel');
+      if (btn) btn.setAttribute('aria-pressed', next === 'light' ? 'true' : 'false');
+      if (icon) icon.className = next === 'light' ? 'fa-solid fa-moon text-violet-400' : 'fa-solid fa-sun text-amber-300';
+      if (label) label.textContent = next === 'light' ? 'Escuro' : 'Claro';
+      if (persist) { try { localStorage.setItem(STORAGE_KEYS.THEME, next); } catch (e) {} }
+      return next;
+    }
+    function toggleTheme() {
+      return applyTheme(currentTheme() === 'light' ? 'dark' : 'light', true);
+    }
+    function prefersReducedMotion() {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+    function scrollBehavior() { return prefersReducedMotion() ? 'auto' : 'smooth'; }
+    function backToTop() { window.scrollTo({ top: 0, behavior: scrollBehavior() }); }
+    function syncBottomNavBadges() {
+      const fav = document.getElementById('bottomFavBadge');
+      if (fav) {
+        fav.textContent = favorites.size;
+        fav.classList.toggle('hidden', favorites.size === 0);
+        fav.classList.toggle('flex', favorites.size > 0);
+      }
+      const cartBadgeEl = document.getElementById('bottomCartBadge');
+      if (cartBadgeEl) {
+        const total = cart.reduce((acc, i) => acc + (i.qty || 0), 0);
+        cartBadgeEl.textContent = total;
+        cartBadgeEl.classList.toggle('hidden', total === 0);
+        cartBadgeEl.classList.toggle('flex', total > 0);
+      }
+    }
+    function updateBottomNav(active) {
+      const current = active || (showFavoritesOnly ? 'favoritos' : (selectedCategory === 'Todos' && !searchQuery ? 'inicio' : 'categorias'));
+      document.querySelectorAll('[data-bottom-nav]').forEach((btn) => {
+        if (btn.dataset.bottomNav === current) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      });
+      syncBottomNavBadges();
+    }
+    function bottomNavGo(target) {
+      if (target === 'inicio') {
+        resetFilters();
+        backToTop();
+      } else if (target === 'categorias') {
+        document.getElementById('categoryTabs')?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
+      } else if (target === 'favoritos') {
+        if (!showFavoritesOnly) toggleFavoritesView();
+        else document.getElementById('catalogTitle')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+      } else if (target === 'carrinho') {
+        toggleCart(true);
+      } else if (target === 'conta') {
+        openAccount();
+      }
+      updateBottomNav(target);
+    }
+    function initInterfacePremium() {
+      applyTheme(currentTheme(), false);
+      const btn = document.getElementById('backToTopBtn');
+      const onScroll = () => { if (btn) btn.classList.toggle('show', window.scrollY > 600); };
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+      updateBottomNav();
+    }
+
     function toggleFavoritesView() {
       showFavoritesOnly = !showFavoritesOnly;
       if (showFavoritesOnly) {
@@ -3403,6 +3600,9 @@
     }
     function renderStoreProducts() {
       setupCatalogObserver();
+      const gridEl = document.getElementById('productsGrid');
+      if (gridEl) gridEl.setAttribute('aria-busy', 'false');
+      if (typeof updateBottomNav === 'function') updateBottomNav();
       const grid = document.getElementById('productsGrid');
       const emptyState = document.getElementById('emptyState');
       const iptvBanner = document.getElementById('iptvTestBanner');
@@ -3469,7 +3669,7 @@
         ? 'Não achamos exatamente isso — mostrando os produtos mais próximos.'
         : (filtered.length > visible.length ? `Mostrando ${visible.length} de ${filtered.length} produtos — role para carregar mais` : '');
       grid.innerHTML = visible
-        .map((p) => {
+        .map((p, idx) => {
           const isOut = effectiveStock(p) <= 0;
           const grad = getCategoryGradient(p.category);
           const fallbackUrl = `https://placehold.co/600x360/13131f/7c3aed?text=${encodeURIComponent(p.name)}`;
@@ -3481,7 +3681,7 @@
               </div>`;
 
           return `
-            <article class="group bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden flex flex-col justify-between card-glow transition-all duration-300 hover:border-violet-500/40 ${isOut ? 'opacity-75' : ''}">
+            <article class="product-card group bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden flex flex-col justify-between card-glow hover:border-violet-500/40 ${isOut ? 'opacity-75' : ''}" style="animation-delay:${Math.min(idx, 11) * 40}ms">
               <div>
                 <!-- Foto em Destaque com Badges Sobrepostos -->
                 <div class="relative w-full h-44 overflow-hidden bg-[#0a0a0f] border-b border-white/10 cursor-pointer" onclick="openProductDetailById('${p.id}')" title="Ver produto">
@@ -3643,6 +3843,7 @@
       const totalQty = cart.reduce((acc, i) => acc + i.qty, 0);
       document.getElementById('cartBadge').textContent = totalQty;
       document.getElementById('cartDrawerCount').textContent = totalQty;
+      if (typeof syncBottomNavBadges === 'function') syncBottomNavBadges();
     }
 
     function renderCart() {
@@ -4814,6 +5015,7 @@ create policy "Leitura publica settings" on public.store_settings for select usi
     // 12. INICIALIZAÇÃO
     // =========================================================================
     window.addEventListener('DOMContentLoaded', async () => {
+      initInterfacePremium();
       await initStoreConfig();
       await loadState();
       applyBranding();
