@@ -256,6 +256,8 @@
         Exibindo <span id="productCountLabel" class="text-white font-semibold">0</span> produtos
       </div>
     </div>
+    <!-- Sub-abas IPTV por servidor (só na categoria IPTV) -->
+    <div id="iptvServerTabs" class="hidden items-center gap-2 overflow-x-auto pb-1.5 -mt-3 mb-7" aria-label="Servidores IPTV"></div>
 
     <!-- Banner Especial de Teste IPTV (Exibido na aba IPTV ou Todos) -->
     <div id="iptvTestBanner" class="mb-7 rounded-2xl bg-gradient-to-r from-[#161627] via-[#1b1830] to-[#122029] border border-violet-500/30 p-5 sm:p-6 shadow-xl">
@@ -2420,6 +2422,7 @@
     let settings = { ...DEFAULT_SETTINGS };
     let cart = [];
     let selectedCategory = 'Todos';
+    let selectedIptvProvider = 'todos';
     let searchQuery = '';
     const CATALOG_PAGE_SIZE = 24;
     let catalogVisibleCount = CATALOG_PAGE_SIZE;
@@ -2717,9 +2720,66 @@
 
     function selectCategory(category) {
       selectedCategory = category;
+      selectedIptvProvider = 'todos';
       catalogVisibleCount = CATALOG_PAGE_SIZE;
       renderCategoryTabs();
       renderStoreProducts();
+    }
+
+    const IPTV_PROVIDER_LABELS = { wmanage: 'Warez', granorbit: 'Granorbit' };
+    function iptvProviderOf(p) {
+      if (!p || (p.category || '').trim().toLowerCase() !== 'iptv') return null;
+      if (p.deliveryType === 'iptv' && p.iptvProviderId) return String(p.iptvProviderId).toLowerCase();
+      const name = (p.name || '').toLowerCase();
+      if (name.includes('granorbit')) return 'granorbit';
+      if (name.includes('warez')) return 'wmanage';
+      return null;
+    }
+    function iptvProviderLabel(id) {
+      if (IPTV_PROVIDER_LABELS[id]) return IPTV_PROVIDER_LABELS[id];
+      return String(id || '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+    function selectIptvProvider(provider) {
+      selectedIptvProvider = provider || 'todos';
+      catalogVisibleCount = CATALOG_PAGE_SIZE;
+      renderStoreProducts();
+    }
+    function renderIptvServerTabs() {
+      const box = document.getElementById('iptvServerTabs');
+      if (!box) return;
+      const inIptv = (selectedCategory || '').trim().toLowerCase() === 'iptv';
+      const counts = {};
+      let total = 0;
+      if (inIptv) {
+        for (const p of products) {
+          if (!p.active || (p.category || '').trim().toLowerCase() !== 'iptv') continue;
+          total += 1;
+          const provider = iptvProviderOf(p);
+          if (provider) counts[provider] = (counts[provider] || 0) + 1;
+        }
+      }
+      const providers = Object.keys(counts).sort((a, b) => {
+        const order = ['wmanage', 'granorbit'];
+        const ia = order.indexOf(a), ib = order.indexOf(b);
+        if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        return iptvProviderLabel(a).localeCompare(iptvProviderLabel(b));
+      });
+      if (!inIptv || providers.length === 0) {
+        box.classList.add('hidden');
+        box.classList.remove('flex');
+        box.innerHTML = '';
+        return;
+      }
+      if (selectedIptvProvider !== 'todos' && !counts[selectedIptvProvider]) selectedIptvProvider = 'todos';
+      const tabs = [{ id: 'todos', label: 'Todos', count: total },
+        ...providers.map((id) => ({ id, label: iptvProviderLabel(id), count: counts[id] }))];
+      box.classList.remove('hidden');
+      box.classList.add('flex');
+      box.innerHTML = tabs.map((tab) => {
+        const isActive = tab.id === selectedIptvProvider;
+        const safeId = tab.id.replace(/[^a-z0-9_-]/gi, '');
+        return `<button onclick="selectIptvProvider('${safeId}')" aria-pressed="${isActive}" class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition whitespace-nowrap border ${isActive ? 'bg-cyan-600 border-cyan-500 text-white shadow-lg shadow-cyan-600/25' : 'bg-[#13131f] border-white/10 text-gray-300 hover:text-white hover:border-white/20'}">${tab.label} <span class="opacity-75">(${tab.count})</span></button>`;
+      }).join('');
     }
 
 
@@ -2736,6 +2796,7 @@
 
     function resetFilters() {
       selectedCategory = 'Todos';
+      selectedIptvProvider = 'todos';
       handleSearch('');
       renderCategoryTabs();
       renderStoreProducts();
@@ -2819,7 +2880,8 @@
       const homeTop = document.getElementById('homeTopCategories');
       if (homeTop) homeTop.classList.toggle('hidden', !isHomeView);
       const catalogTitle = document.getElementById('catalogTitle');
-      if (catalogTitle) catalogTitle.textContent = searchQuery ? 'Resultados da busca' : (selectedCategory === 'Todos' ? 'Catálogo completo' : selectedCategory);
+      renderIptvServerTabs();
+      if (catalogTitle) catalogTitle.textContent = searchQuery ? 'Resultados da busca' : (selectedCategory === 'Todos' ? 'Catálogo completo' : (selectedCategory === 'IPTV' && selectedIptvProvider !== 'todos' ? `IPTV • ${iptvProviderLabel(selectedIptvProvider)}` : selectedCategory));
       if (iptvBanner) {
         if (!searchQuery && (selectedCategory === 'IPTV' || selectedCategory === 'Todos')) {
           iptvBanner.classList.remove('hidden');
@@ -2838,7 +2900,8 @@
           (p.name || '').toLowerCase().includes(searchQuery) ||
           (p.description || '').toLowerCase().includes(searchQuery) ||
           prodCat.includes(searchQuery);
-        return matchesCat && matchesSearch;
+        const matchesProvider = selectedCategory !== 'IPTV' || selectedIptvProvider === 'todos' || iptvProviderOf(p) === selectedIptvProvider;
+        return matchesCat && matchesSearch && matchesProvider;
       });
 
       document.getElementById('productCountLabel').textContent = filtered.length;
