@@ -107,6 +107,7 @@
   }
   // ---- Área do cliente: compras em tabela + filtros + chat ----
   let purchaseFilters = { query: '', periodDays: 0, status: 'todos' };
+  let myReviewsByItem = {};
   const STATUS_BADGE = {
     awaiting_payment: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
     paid: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
@@ -131,6 +132,40 @@
     const input = document.getElementById('purchaseSearch');
     if (input && key === 'query') { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
   };
+
+  function reviewFormHtml(order, item) {
+    if (!item || item.delivery_status !== 'delivered' || !item.product_id) return '';
+    const mine = myReviewsByItem[item.id] || {};
+    const rating = Number(mine.rating || 0);
+    return `<div class="mt-3 rounded-xl bg-black/25 border border-white/10 px-4 py-3" data-review-item="${esc(item.id)}">
+      <p class="text-sm font-semibold text-white">${rating ? 'Sua avaliação' : 'Avalie este produto'}</p>
+      <div class="flex gap-1 mt-2" role="radiogroup" aria-label="Nota de 1 a 5">
+        ${[1,2,3,4,5].map((n)=>`<button type="button" onclick="setReviewRating('${esc(item.id)}',${n})" aria-label="${n} estrela${n===1?'':'s'}" class="text-2xl ${n<=rating?'text-amber-300':'text-gray-600'} hover:text-amber-200"><i class="fa-solid fa-star"></i></button>`).join('')}
+      </div>
+      <input id="reviewComment-${esc(item.id)}" maxlength="500" value="${esc(mine.comment || '')}" placeholder="Comentário (opcional)" class="mt-2 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
+      <button type="button" onclick="saveProductReview('${esc(order.id)}','${esc(item.id)}','${esc(item.product_id)}',this)" class="mt-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-sm font-bold">${rating ? 'Atualizar avaliação' : 'Enviar avaliação'}</button>
+    </div>`;
+  }
+  window.setReviewRating = function (itemId, rating) {
+    myReviewsByItem[itemId] = { ...(myReviewsByItem[itemId] || {}), rating };
+    paintMyOrders();
+  };
+  window.saveProductReview = async function (orderId, itemId, productId, btn) {
+    const rating = Number((myReviewsByItem[itemId] || {}).rating || 0);
+    if (!(rating >= 1 && rating <= 5)) { showToast('Toque numa estrela para dar a nota.', 'error'); return; }
+    const user = await currentUser();
+    if (!user) { showToast('Entre na sua conta para avaliar.', 'error'); return; }
+    const comment = (document.getElementById('reviewComment-' + itemId)?.value || '').trim().slice(0, 500) || null;
+    if (btn) btn.disabled = true;
+    const { error } = await supabaseClient.from('product_reviews').upsert(
+      { order_item_id: itemId, order_id: orderId, product_id: productId, user_id: user.id, rating, comment, updated_at: new Date().toISOString() },
+      { onConflict: 'order_item_id' });
+    if (btn) btn.disabled = false;
+    if (error) { showToast('Não foi possível salvar a avaliação. A migration de avaliações já rodou no banco?', 'error'); return; }
+    myReviewsByItem[itemId] = { rating, comment };
+    showToast('Avaliação salva. Obrigado!', 'success');
+    paintMyOrders();
+  };
   function purchasesHtml() {
     const list = filteredPurchases();
     const rows = list.map((o) => {
@@ -140,6 +175,7 @@
       return `<tr class="border-t border-white/5 align-top">
         <td class="py-5 pr-4"><div class="flex gap-4"><button onclick="openOrderProduct('${o.id}')" class="shrink-0" title="Ver produto">${img}</button><div><button onclick="openOrderProduct('${o.id}')" class="text-left text-base font-semibold text-white hover:text-violet-300">${esc(first.name_snapshot || 'Pedido')}${(o.order_items||[]).length > 1 ? ` +${o.order_items.length - 1} item(ns)` : ''}</button><p class="text-sm text-gray-500 mt-1">Pedido ${esc(String(o.id).slice(0, 8))}</p>
         ${(o.order_items||[]).flatMap((it)=>(it.deliveries||[]).map((d)=>`<div class="mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3 mt-3"><p class="text-sm font-semibold text-emerald-300">Seu acesso:</p><p class="text-base text-emerald-100 break-all whitespace-pre-wrap select-all">${esc(d.content)}</p></div>`)).join('')}
+        ${(o.order_items||[]).map((it)=>reviewFormHtml(o,it)).join('')}
         </div></div></td>
         <td class="py-5 pr-4 text-base text-gray-400 whitespace-nowrap">${new Date(o.created_at).toLocaleDateString('pt-BR')}</td>
         <td class="py-5 pr-4 text-lg font-bold text-white whitespace-nowrap">${formatBRL(o.total_cents / 100)}</td>
@@ -313,6 +349,7 @@
         <p class="text-sm text-cyan-300 font-semibold">${esc(prod.category || '')}</p>
         <h4 class="text-3xl font-extrabold text-white leading-tight mt-1">${esc(prod.name)}</h4>
         <p class="text-sm text-gray-500 mt-2">UltraView • entrega na plataforma</p>
+        ${typeof ratingHtml === 'function' ? ratingHtml(prod) : ''}
         ${priceWithDiscountHtml(prod, 'text-4xl font-extrabold text-white mt-5')}
         <p class="text-base text-gray-300 whitespace-pre-wrap leading-relaxed mt-5">${esc(prod.description || 'Produto digital com entrega aqui na plataforma após a confirmação do pagamento.')}</p>
         <div class="mt-6 space-y-3 text-sm">
@@ -361,6 +398,7 @@
         <p class="text-sm text-cyan-300 font-semibold">${esc(prod.category || '')}</p>
         <h4 class="text-3xl font-extrabold text-white leading-tight mt-1">${esc(prod.name)}</h4>
         <p class="text-sm text-gray-500 mt-2">UltraView • entrega na plataforma</p>
+        ${typeof ratingHtml === 'function' ? ratingHtml(prod) : ''}
         ${priceWithDiscountHtml(prod, 'text-4xl font-extrabold text-white mt-5')}
         <p class="text-base text-gray-300 whitespace-pre-wrap leading-relaxed mt-5">${esc(prod.description || 'Produto digital com entrega aqui na plataforma após a confirmação do pagamento.')}</p>
         <button onclick="addToCart('${prod.id}'); closeProductDetail(); closeAccount(); toggleCart(true);" ${out ? 'disabled' : ''}
@@ -944,6 +982,11 @@
       .limit(200);
     if (error) { box.textContent = 'Não foi possível carregar seus pedidos.'; return; }
     myOrdersCache = orders || [];
+    try {
+      const { data: reviews } = await supabaseClient.rpc('my_product_reviews');
+      myReviewsByItem = {};
+      (reviews || []).forEach((r) => { myReviewsByItem[r.order_item_id] = r; });
+    } catch (e) { /* migration de avaliações pendente */ }
     paintMyOrders();
   }
 
@@ -1268,6 +1311,7 @@
       <p class="text-[10px] text-cyan-300 font-semibold">${esc(p.category || '')}</p>
       <h3 class="text-sm font-bold text-white leading-snug line-clamp-2 min-h-[2.5rem] cursor-pointer hover:text-violet-300" onclick="openProductDetailById('${p.id}')" title="Ver produto">${esc(p.name)}</h3>
       <p class="text-[11px] text-gray-500 mt-1">UltraView • entrega na plataforma</p>
+      ${typeof ratingHtml === 'function' ? ratingHtml(p) : ''}
       ${priceWithDiscountHtml(p, 'text-lg font-extrabold text-white mt-2')}
       <button onclick="addToCart('${p.id}')" ${out?'disabled':''} class="mt-2 w-full py-2 rounded-xl text-xs font-bold ${out?'bg-white/5 text-gray-500':'bg-emerald-600 hover:bg-emerald-500 text-white'}">${out?'Esgotado':'Adicionar ao carrinho'}</button>
       </div></article>`;
@@ -1499,7 +1543,7 @@
       </section>
 
       <nav id="adminOrdersSubnav" aria-label="Seções de pedidos e entregas" class="sticky top-[68px] z-30 flex gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[#10101c]/95 backdrop-blur p-2 shadow-lg shadow-black/40">
-        ${[['visao','Visão geral','fa-chart-simple'],['conversas','Conversas','fa-comments'],['pedidos','Pedidos','fa-receipt'],['entregas','Entregas','fa-box-open'],['automacoes','Automações','fa-bolt'],['cupons','Cupons','fa-ticket'],['comunicado','Comunicado','fa-bullhorn'],['registro','Registro de ações','fa-shield-halved']].map(([key,label,icon])=>`
+        ${[['visao','Visão geral','fa-chart-simple'],['conversas','Conversas','fa-comments'],['pedidos','Pedidos','fa-receipt'],['entregas','Entregas','fa-box-open'],['automacoes','Automações','fa-bolt'],['cupons','Cupons','fa-ticket'],['comunicado','Comunicado','fa-bullhorn'],['relatorios','Relatórios','fa-chart-line'],['registro','Registro de ações','fa-shield-halved']].map(([key,label,icon])=>`
         <button type="button" data-admin-subtab="${key}" aria-pressed="${key==='visao'}" onclick="setAdminOrdersSection('${key}')" class="admin-subtab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition ${key==='visao' ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/25' : 'bg-white/5 text-gray-300 hover:bg-white/10'}"><i class="fa-solid ${icon} mr-1.5"></i>${label}${key==='conversas' ? ' <span id="adminSubtabUnreadBadge" class="hidden ml-1 text-[10px] font-bold bg-rose-500 text-white rounded-full px-1.5 py-0.5"></span>' : ''}${key==='entregas' ? ' <span id="adminSubtabPendingBadge" class="hidden ml-1 text-[10px] font-bold bg-amber-500 text-black rounded-full px-1.5 py-0.5"></span>' : ''}</button>`).join('')}
       </nav>
 
@@ -1614,6 +1658,17 @@
         <div id="adminPendingDeliveries" class="grid lg:grid-cols-2 gap-3 text-sm text-gray-400">Carregando…</div>
       </section>
 
+
+      <div data-admin-subpanel="relatorios" class="hidden">
+        <section aria-label="Relatórios de vendas e gestão" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
+          <div class="flex items-center justify-between gap-3">
+            <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-chart-line text-emerald-300 mr-2"></i>Relatórios de vendas e gestão</h3>
+            <button onclick="loadAdminReports()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Atualizar</button>
+          </div>
+          <p class="text-xs text-gray-500 mt-1 mb-4">Só pedidos pagos (pago, aguardando entrega ou entregue), pela data do pagamento. Receita é o total cobrado, já com desconto de cupom.</p>
+          <div id="adminReports" class="space-y-4 text-sm text-gray-400">Toque em Atualizar para gerar.</div>
+        </section>
+      </div>
       <div data-admin-subpanel="registro" class="hidden">
         <section aria-label="Registro de ações do admin" class="rounded-3xl border border-white/10 bg-[#10101c] p-5 max-w-3xl">
           <div class="flex items-center justify-between gap-3">
@@ -1707,6 +1762,7 @@
     document.getElementById('adminOrdersSubnav')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     if (section === 'cupons' && typeof loadAdminCoupons === 'function') loadAdminCoupons();
     if (section === 'registro' && typeof loadAdminAuditLog === 'function') loadAdminAuditLog();
+    if (section === 'relatorios' && typeof loadAdminReports === 'function') loadAdminReports();
   };
 
   window.adminStatGo = function (go) {
@@ -1718,6 +1774,55 @@
       if (typeof paintAdminOrdersList === 'function') paintAdminOrdersList(true);
     }
     setAdminOrdersSection('pedidos');
+  };
+
+
+  window.loadAdminReports = async function () {
+    const box = document.getElementById('adminReports');
+    if (!box) return;
+    box.textContent = 'Gerando relatório…';
+    try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      const res = await fetch('/api/admin?action=reports', { headers: { Authorization: 'Bearer ' + (sessionData?.session?.access_token || '') } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) { box.innerHTML = '<p class="text-amber-300 text-xs">' + esc(data.message || 'Não foi possível gerar o relatório.') + '</p>'; return; }
+      const label = { today: 'Hoje', last7: 'Últimos 7 dias', last30: 'Últimos 30 dias' };
+      const cards = Object.entries(data.periods || {}).map(([key, r]) => `
+        <div class="rounded-2xl bg-black/25 border border-white/10 p-4">
+          <p class="text-xs font-bold text-gray-400 uppercase">${label[key] || key}</p>
+          <p class="text-2xl font-extrabold text-white mt-1">${formatBRL(r.revenueCents / 100)}</p>
+          <p class="text-xs text-gray-400 mt-1">${r.orders} pedido(s) pago(s) • ticket médio ${formatBRL(r.averageTicketCents / 100)}${r.discountCents ? ' • desconto em cupons ' + formatBRL(r.discountCents / 100) : ''}</p>
+        </div>`).join('');
+      const top = (data.periods?.last30?.topProducts || []);
+      const coupons = (data.periods?.last30?.coupons || []);
+      const stock = data.stockAlerts || [];
+      const balances = data.balances || [];
+      box.innerHTML = `
+        <div class="grid sm:grid-cols-3 gap-3">${cards}</div>
+        <div class="grid lg:grid-cols-2 gap-4">
+          <div class="rounded-2xl bg-black/25 border border-white/10 p-4">
+            <h4 class="text-sm font-extrabold text-white mb-2">Produtos mais vendidos (30 dias)</h4>
+            ${top.length ? top.map((p,i)=>`<p class="text-xs text-gray-300 py-1 border-b border-white/5">${i+1}. <b class="text-white">${esc(p.name)}</b> — ${p.quantity} un. • ${formatBRL(p.revenueCents/100)} <span class="text-gray-500">(antes do cupom)</span></p>`).join('') : '<p class="text-xs text-gray-500">Nenhuma venda paga nos últimos 30 dias.</p>'}
+            <h4 class="text-sm font-extrabold text-white mt-4 mb-2">Cupons usados (30 dias)</h4>
+            ${coupons.length ? coupons.map((c)=>`<p class="text-xs text-gray-300 py-1 border-b border-white/5"><b class="text-white">${esc(c.code)}</b> — ${c.orders} pedido(s) • desconto ${formatBRL(c.discountCents/100)} • receita ${formatBRL(c.revenueCents/100)}</p>`).join('') : '<p class="text-xs text-gray-500">Nenhum cupom usado em pedido pago.</p>'}
+          </div>
+          <div class="space-y-4">
+            <div class="rounded-2xl bg-black/25 border ${stock.length?'border-rose-500/40':'border-white/10'} p-4">
+              <h4 class="text-sm font-extrabold text-white mb-2">Estoque baixo ou esgotado</h4>
+              ${stock.length ? stock.map((p)=>`<p class="text-xs py-1 border-b border-white/5 ${p.stock<=0?'text-rose-300':'text-amber-300'}"><b>${esc(p.name)}</b> — ${p.stock<=0?'esgotado':p.stock+' unidade(s)'}</p>`).join('') : '<p class="text-xs text-emerald-300">Nenhum produto manual/automático com 3 ou menos unidades.</p>'}
+              <p class="text-[11px] text-gray-500 mt-2">Produtos Ggram/IPTV não usam estoque manual e ficam fora desta lista.</p>
+            </div>
+            <div class="rounded-2xl bg-black/25 border border-white/10 p-4">
+              <h4 class="text-sm font-extrabold text-white mb-2">Saldos dos provedores</h4>
+              ${balances.map((b)=> b.ok
+                ? `<p class="text-xs text-gray-300 py-1 border-b border-white/5"><b class="text-white">${esc(b.provider)}</b> — ${b.credits !== undefined ? esc(b.credits) + ' crédito(s)' : formatBRL(b.balance)}</p>`
+                : `<p class="text-xs text-amber-300 py-1 border-b border-white/5"><b>${esc(b.provider)}</b> — ${esc(b.message || 'Saldo indisponível.')}</p>`).join('') || '<p class="text-xs text-gray-500">Nenhum provedor consultado.</p>'}
+            </div>
+          </div>
+        </div>`;
+    } catch (err) {
+      box.innerHTML = '<p class="text-amber-300 text-xs">Erro de conexão ao gerar o relatório.</p>';
+    }
   };
 
   window.loadAdminAuditLog = async function () {
@@ -1785,6 +1890,8 @@
     const alerts = [];
     if (pendingCount > 0) alerts.push(`<button onclick="switchAdminTab('orders');setAdminOrdersSection('entregas')" class="w-full text-left p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm">⚠️ <b>${pendingCount}</b> entrega(s) aguardando você em Pedidos & Entregas. Toque para abrir.</button>`);
     if (semMensagem.length) alerts.push(`<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs sm:text-sm">⚠️ <b>${semMensagem.length}</b> produto(s) automático(s) sem mensagem de entrega (indisponíveis): ${semMensagem.slice(0, 5).map((p) => esc(p.name)).join(', ')}${semMensagem.length > 5 ? '…' : ''}</div>`);
+    const estoqueCritico = products.filter((p) => p.active && ['manual','auto'].includes(p.deliveryType) && Number(p.stock || 0) <= 3);
+    if (estoqueCritico.length) alerts.push(`<div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-200 text-xs sm:text-sm">⚠️ <b>${estoqueCritico.length}</b> produto(s) com estoque baixo ou esgotado: ${estoqueCritico.slice(0, 5).map((p) => esc(p.name) + ' (' + Number(p.stock || 0) + ')').join(', ')}${estoqueCritico.length > 5 ? '…' : ''}</div>`);
     if (typeof ggramBalanceCache === 'number') {
       const low = ggramBalanceCache < 10;
       alerts.push(`<div class="p-3 rounded-xl ${low ? 'bg-rose-500/10 border-rose-500/30 text-rose-200' : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-200'} border text-xs sm:text-sm">${low ? '⚠️ Saldo Ggram baixo:' : 'Saldo Ggram:'} <b>${formatBRL(ggramBalanceCache)}</b>${low ? ' — recarregue para não travar entregas de seguidores.' : ''}</div>`);

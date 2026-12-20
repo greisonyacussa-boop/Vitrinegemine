@@ -2624,6 +2624,8 @@
         iptvPackageIptv: row.iptv_package_iptv ?? null,
         iptvPackageP2p: row.iptv_package_p2p ?? null,
         iptvAccessNexus: row.iptv_access_nexus ?? null,
+        ratingAvg: row.rating_avg === null || row.rating_avg === undefined ? null : Number(row.rating_avg),
+        ratingCount: Number(row.rating_count || 0),
         hasDeliveryMessage: row.has_delivery_message === true,
         availableStock:
           row.available_stock === undefined || row.available_stock === null
@@ -2864,6 +2866,14 @@
       return pct >= 1 ? pct : 0;
     }
     window.discountPercent = discountPercent;
+    // Média real: sem avaliação de cliente, nenhuma estrela aparece.
+    function ratingHtml(p) {
+      const count = Number(p && p.ratingCount || 0);
+      const avg = Number(p && p.ratingAvg || 0);
+      if (!count || !(avg > 0)) return '';
+      return `<p class="text-[11px] text-amber-300 font-semibold mt-1"><i class="fa-solid fa-star"></i> ${avg.toFixed(1).replace('.', ',')} <span class="text-gray-500 font-normal">(${count} ${count === 1 ? 'avaliação de cliente' : 'avaliações de clientes'})</span></p>`;
+    }
+    window.ratingHtml = ratingHtml;
     function categoryIconClass(category) {
       const c = String(category || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
       if (c === 'todos') return 'fa-solid fa-border-all';
@@ -3504,7 +3514,7 @@
                 <div class="p-4 pb-0">
                   <h3 class="text-base font-bold text-white leading-snug cursor-pointer hover:text-violet-300" onclick="openProductDetailById('${p.id}')">${p.name}</h3>
                   <p class="text-[11px] text-gray-500 mt-1 flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-violet-600/30 border border-violet-500/40 inline-flex items-center justify-center text-[9px] text-violet-200 font-bold">U</span> UltraView <span class="text-emerald-400">• entrega na plataforma</span></p>
-                  <p class="text-xs text-gray-400 mt-1.5 line-clamp-2 leading-relaxed">${p.description}</p>
+                  <p class="text-xs text-gray-400 mt-1.5 line-clamp-2 leading-relaxed">${p.description}</p>${ratingHtml(p)}
                 </div>
               </div>
 
