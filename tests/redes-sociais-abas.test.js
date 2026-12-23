@@ -80,7 +80,7 @@ test('filtro por rede combina com categoria e busca', () => {
   assert.ok(html.includes('inCategory.filter((p) => productMatchesSearch(p, searchQuery))'));
   assert.ok(html.includes("selCat === 'redes sociais' && isSocialProduct(p)"));
   assert.ok(html.includes('Redes Sociais • ${socialNetworkLabel(selectedSocialNetwork)}'));
-  assert.ok(html.includes("selectedSocialNetwork = 'todos';\n      handleSearch('')"));
+  assert.ok(html.includes("selectedSocialNetwork = 'todos';\n      searchQuery = ''"));
 });
 
 test('clicar numa rede na home abre Redes Sociais filtrado', () => {

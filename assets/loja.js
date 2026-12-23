@@ -1243,7 +1243,7 @@
   async function refreshNotificationsBadge() {
     if (!supabaseClient) return;
     const user = await currentUser();
-    const badges = [document.getElementById('notifBadge'), document.getElementById('notifTopBadge')];
+    const badges = [document.getElementById('notifBadge'), document.getElementById('notifTopBadge'), document.getElementById('notifBottomBadge')];
     if (!user) { badges.forEach((b) => b && b.classList.add('hidden')); return; }
     const { count, error } = await supabaseClient.from('notifications')
       .select('id', { count: 'exact', head: true })
@@ -1404,47 +1404,24 @@
       <button onclick="addToCart('${p.id}')" ${out?'disabled':''} class="mt-2 w-full py-2 rounded-xl text-xs font-bold ${out?'bg-white/5 text-gray-500':'bg-emerald-600 hover:bg-emerald-500 text-white'}">${out?'Esgotado':'Adicionar ao carrinho'}</button>
       </div></article>`;
   }
-  window.renderAutomaticHighlights = function (isHomeView) {
-    const box = document.getElementById('automaticHighlights');
-    if (!box) return;
-    if (!isHomeView || !Array.isArray(products) || typeof pickAutomaticHighlights !== 'function') {
-      box.classList.add('hidden');
-      return;
-    }
-    const items = pickAutomaticHighlights(products);
-    box.classList.toggle('hidden', !items.length);
-    if (!items.length) { box.innerHTML = ''; return; }
-    const scrollLeft = box.querySelector('[data-auto-highlight-row]')?.scrollLeft || 0;
-    const markup = `<div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 sm:p-5">
-      <div class="flex items-start justify-between gap-3 mb-4">
-        <div class="min-w-0"><h2 class="text-lg font-extrabold text-white"><i class="fa-solid fa-bolt mr-2 text-emerald-400" aria-hidden="true"></i>Entrega automática</h2>
-        <p class="text-xs sm:text-sm text-gray-400 mt-1">Acesso ou processamento iniciado após a confirmação do pagamento.</p></div>
-        <button type="button" onclick="showAutomaticCatalog()" class="shrink-0 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Ver todos <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i></button>
-      </div>
-      <div data-auto-highlight-row class="flex gap-3 sm:gap-4 overflow-x-auto pb-2">${items.map(sectionCard).join('')}</div>
-    </div>`;
-    if (box._autoHighlightMarkup !== markup || !box.firstElementChild) {
-      box.innerHTML = markup;
-      box._autoHighlightMarkup = markup;
-      box.querySelector('[data-auto-highlight-row]').scrollLeft = scrollLeft;
-    }
-  };
+  // Histórico fica recolhido e não ocupa espaço até ser aberto.
   window.renderMarketplaceSections = function () {
     const box=document.getElementById('marketplaceSections'); if(!box || !Array.isArray(products)) return;
     const active=products.filter((p)=>typeof isStoreVisibleProduct==='function'?isStoreVisibleProduct(p):p.active);
-    if(!active.length){box.innerHTML='';return;}
-    const cats=[...new Set(active.map((p)=>p.category).filter(Boolean))];
-    const featured=active.filter((p)=>p.badge).slice(0,10);
     const recentIds=typeof recentlyViewedIds==='function'?recentlyViewedIds():[];
     const recent=recentIds.map((id)=>active.find((p)=>p.id===id)).filter(Boolean).slice(0,10);
-    const popular=[...active].sort((a,b)=>(b.stock||0)-(a.stock||0)).slice(0,10);
-    const row=(title,items)=>items.length?`<section class="mb-8"><h2 class="text-lg font-extrabold text-white mb-3">${title}</h2><div class="flex gap-4 overflow-x-auto pb-2">${items.map(sectionCard).join('')}</div></section>`:'';
-    box.innerHTML=`
-      <section class="mb-8"><h2 class="text-lg font-extrabold text-white mb-3">Categorias</h2>
-      <div class="flex gap-2.5 overflow-x-auto pb-2">${cats.map((c)=>`<button data-store-category="${esc(c)}" onclick="selectCategory(this.dataset.storeCategory);document.getElementById('categoryTabs').scrollIntoView({behavior:'smooth',block:'center'})" class="shrink-0 px-4 py-3 rounded-2xl bg-[#13131f] border border-white/10 hover:border-violet-500/40 text-left flex items-center gap-3"><span class="w-10 h-10 shrink-0 rounded-xl bg-violet-500/15 border border-violet-500/25 flex items-center justify-center text-violet-300"><i class="${typeof categoryIconClass === 'function' ? categoryIconClass(c) : 'fa-solid fa-bolt'}"></i></span><span><span class="block text-sm font-bold text-white">${esc(c)}</span><span class="text-[11px] text-gray-500">${active.filter((p)=>p.category===c).length} produto(s)</span></span></button>`).join('')}</div></section>
-      ${recent.length?`<section class="mb-8"><div class="flex items-center justify-between gap-3 mb-3"><h2 class="text-lg font-extrabold text-white">Vistos recentemente</h2><button type="button" onclick="clearRecentlyViewed()" class="text-[11px] font-semibold text-gray-400 hover:text-white">Limpar</button></div><div class="flex gap-4 overflow-x-auto pb-2">${recent.map(sectionCard).join('')}</div></section>`:''}
-      ${row('Em destaque', featured.length?featured:popular.slice(0,6))}
-      ${row('Mais procurados', popular)}`;
+    if (!recent.length) { box.innerHTML=''; box._recentMarkup=''; return; }
+    const markup = `<details id="recentProductsDisclosure" class="mb-3 rounded-xl border border-white/10 bg-[#13131f]">
+      <summary class="px-3 py-2.5 text-xs font-semibold text-gray-300 cursor-pointer"><i class="fa-solid fa-clock-rotate-left mx-1" aria-hidden="true"></i> Vistos recentemente</summary>
+      <div class="px-3 pb-3"><div class="flex justify-end mb-2"><button type="button" onclick="clearRecentlyViewed()" class="text-xs font-semibold text-gray-400 hover:text-white">Limpar</button></div><div data-recent-row class="flex gap-3 overflow-x-auto pb-2">${recent.map(sectionCard).join('')}</div></div>
+    </details>`;
+    if (box._recentMarkup === markup && box.firstElementChild) return;
+    const open = Boolean(box.querySelector('details')?.open);
+    const scrollLeft = box.querySelector('[data-recent-row]')?.scrollLeft || 0;
+    box.innerHTML = markup;
+    box._recentMarkup = markup;
+    box.querySelector('details').open = open;
+    box.querySelector('[data-recent-row]').scrollLeft = scrollLeft;
   };
 
   // ---------- Admin flag (perfil com is_admin) ----------

@@ -8,7 +8,7 @@ const loja = fs.readFileSync(path.join(__dirname, '..', 'assets/loja.js'), 'utf8
 function load({ smmConfigured = true, iptvConfigured = true } = {}) {
   const code = html.slice(html.indexOf('    function effectiveStock(p)'), html.indexOf('    async function loadState()'));
   return new Function('smmConfigured', 'iptvConfigured', 'iptvProvidersConfigured', 'isStoreVisibleProduct',
-    code + '\nreturn {isAutomaticDeliveryAvailable,automaticDeliveryBadgeHtml,pickAutomaticHighlights};'
+    code + '\nreturn {isAutomaticDeliveryAvailable,automaticDeliveryBadgeHtml};'
   )(smmConfigured, iptvConfigured, { wmanage: iptvConfigured, granorbit: true },
     p => Boolean(p && p.active && p.iptvProviderId !== 'granorbit'));
 }
@@ -33,25 +33,19 @@ test('selos diferenciam entrega, ativação e processamento; manual não tem sel
   assert.equal(badge(manual), '');
   assert.match(loja, /O prazo de conclusão pode variar/);
 });
-test('destaque inicial exclui indisponíveis e reserva espaço para processamento', () => {
-  const {pickAutomaticHighlights: pick} = load();
-  assert.deepEqual(pick([manual,api,auto,iptv,{...auto,stock:0}],2).map(p=>p.id), ['auto','api']);
-  assert.deepEqual(pick([manual, {...auto, stock:0}]), []);
-  assert.deepEqual(pick([auto,iptv,api]).map(p=>p.id), ['auto','iptv','api']);
-});
 test('filtro participa de busca, categoria, favoritos e preço; navegação inicial limpa filtro', () => {
   assert.match(html,/id="autoDeliveryFilter"[^>]*aria-pressed="false"[^>]*onclick="toggleAutomaticDelivery\(\)"/);
   assert.match(html,/const matchesAutomatic = !showAutomaticOnly \|\| isAutomaticDeliveryAvailable\(p\)/);
   assert.match(html,/return matchesCat && matchesProvider && matchesNetwork && matchesFavorite && matchesPrice && matchesAutomatic/);
   assert.match(html,/closestSearchProducts\(inCategory, searchQuery\)/);
-  assert.match(html,/function resetFilters\(\) \{\s*showAutomaticOnly = false/);
-  assert.match(html,/function showAutomaticCatalog\(\) \{[\s\S]*?showAutomaticOnly = true;[\s\S]*?renderStoreProducts\(\)/);
+  assert.match(html,/function resetFilters\(\) \{[\s\S]*?showAutomaticOnly = false/);
+  assert.match(html,/function toggleAutomaticDelivery\(\) \{\s*showAutomaticOnly = !showAutomaticOnly;[\s\S]*?renderStoreProducts\(\)/);
   assert.match(html,/const isHomeView = [^;]*&& !showAutomaticOnly;/);
 });
-test('selos no catálogo, nos cards de destaque e no detalhe; botão ver todos abre o filtro', () => {
+test('selos no catálogo, no histórico e no detalhe, sem carrossel adicional', () => {
   assert.match(html,/\$\{automaticDeliveryBadgeHtml\(p\)\}/);
   assert.match(loja,/automaticDeliveryBadgeHtml\(prod\)/);
   assert.match(loja,/automaticDeliveryBadgeHtml\(p\)/);
-  assert.match(loja,/onclick="showAutomaticCatalog\(\)"/);
-  assert.match(loja,/items = pickAutomaticHighlights\(products\)/);
+  assert.doesNotMatch(html,/id="automaticHighlights"/);
+  assert.doesNotMatch(loja,/renderAutomaticHighlights/);
 });

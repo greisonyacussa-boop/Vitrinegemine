@@ -4,10 +4,11 @@ const fs = require('fs');
 const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 
-test('home sem hero Acesso Premium e sem selos', () => {
+test('home com introdução compacta e uma única navegação de categorias', () => {
   assert.ok(!html.includes('Acesso Premium'));
   assert.ok(!html.includes('Pagamento via Pix / WhatsApp'));
-  assert.ok(html.includes('Categorias em destaque'));
+  assert.ok(html.includes('id="categoryTabs"'));
+  assert.ok(!html.includes('Categorias em destaque'));
 });
 
 test('teste IPTV só automático, sem manual WhatsApp', () => {
@@ -16,3 +17,4 @@ test('teste IPTV só automático, sem manual WhatsApp', () => {
   assert.ok(!html.includes('Teste Manual'));
   assert.ok(!html.includes('requestManualIptvTest'));
 });
+
