@@ -362,7 +362,7 @@
   };
   function deliveryLabel(prod) {
     if (prod.deliveryType === 'auto') return 'Entrega automática na plataforma, logo após a confirmação do pagamento.';
-    if (prod.deliveryType === 'api') return 'Entrega automática após o pagamento, usando o link ou usuário que você informar.';
+    if (prod.deliveryType === 'api') return 'Pedido enviado automaticamente ao provedor após a confirmação do pagamento, usando o link ou usuário informado. O prazo de conclusão pode variar.';
     if (prod.deliveryType === 'iptv') return 'Acesso IPTV criado automaticamente após o pagamento, com usuário, senha e vencimento no seu pedido.';
     return 'Entrega manual pela UltraView aqui na plataforma, após a confirmação do pagamento.';
   }
@@ -425,6 +425,7 @@
       <div>
         <p class="text-sm text-cyan-300 font-semibold">${esc(prod.category || '')}</p>
         <h4 class="text-3xl font-extrabold text-white leading-tight mt-1">${esc(prod.name)}</h4>
+        ${typeof automaticDeliveryBadgeHtml === 'function' ? automaticDeliveryBadgeHtml(prod) : ''}
         <p class="text-sm text-gray-500 mt-2">UltraView • entrega na plataforma</p>
         ${typeof ratingHtml === 'function' ? ratingHtml(prod) : ''}
         ${priceWithDiscountHtml(prod, 'text-4xl font-extrabold text-white mt-5')}
@@ -476,6 +477,7 @@
       <div>
         <p class="text-sm text-cyan-300 font-semibold">${esc(prod.category || '')}</p>
         <h4 class="text-3xl font-extrabold text-white leading-tight mt-1">${esc(prod.name)}</h4>
+        ${typeof automaticDeliveryBadgeHtml === 'function' ? automaticDeliveryBadgeHtml(prod) : ''}
         <p class="text-sm text-gray-500 mt-2">UltraView • entrega na plataforma</p>
         ${typeof ratingHtml === 'function' ? ratingHtml(prod) : ''}
         ${priceWithDiscountHtml(prod, 'text-4xl font-extrabold text-white mt-5')}
@@ -1396,11 +1398,37 @@
       <p class="text-[10px] text-cyan-300 font-semibold">${esc(p.category || '')}</p>
       <h3 class="text-sm font-bold text-white leading-snug line-clamp-2 min-h-[2.5rem] cursor-pointer hover:text-violet-300" onclick="openProductDetailById('${p.id}')" title="Ver produto">${esc(p.name)}</h3>
       <p class="text-[11px] text-gray-500 mt-1">UltraView • entrega na plataforma</p>
+      ${typeof automaticDeliveryBadgeHtml === 'function' ? automaticDeliveryBadgeHtml(p) : ''}
       ${typeof ratingHtml === 'function' ? ratingHtml(p) : ''}
       ${priceWithDiscountHtml(p, 'text-lg font-extrabold text-white mt-2')}
       <button onclick="addToCart('${p.id}')" ${out?'disabled':''} class="mt-2 w-full py-2 rounded-xl text-xs font-bold ${out?'bg-white/5 text-gray-500':'bg-emerald-600 hover:bg-emerald-500 text-white'}">${out?'Esgotado':'Adicionar ao carrinho'}</button>
       </div></article>`;
   }
+  window.renderAutomaticHighlights = function (isHomeView) {
+    const box = document.getElementById('automaticHighlights');
+    if (!box) return;
+    if (!isHomeView || !Array.isArray(products) || typeof pickAutomaticHighlights !== 'function') {
+      box.classList.add('hidden');
+      return;
+    }
+    const items = pickAutomaticHighlights(products);
+    box.classList.toggle('hidden', !items.length);
+    if (!items.length) { box.innerHTML = ''; return; }
+    const scrollLeft = box.querySelector('[data-auto-highlight-row]')?.scrollLeft || 0;
+    const markup = `<div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 sm:p-5">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div class="min-w-0"><h2 class="text-lg font-extrabold text-white"><i class="fa-solid fa-bolt mr-2 text-emerald-400" aria-hidden="true"></i>Entrega automática</h2>
+        <p class="text-xs sm:text-sm text-gray-400 mt-1">Acesso ou processamento iniciado após a confirmação do pagamento.</p></div>
+        <button type="button" onclick="showAutomaticCatalog()" class="shrink-0 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Ver todos <i class="fa-solid fa-arrow-right ml-1" aria-hidden="true"></i></button>
+      </div>
+      <div data-auto-highlight-row class="flex gap-3 sm:gap-4 overflow-x-auto pb-2">${items.map(sectionCard).join('')}</div>
+    </div>`;
+    if (box._autoHighlightMarkup !== markup || !box.firstElementChild) {
+      box.innerHTML = markup;
+      box._autoHighlightMarkup = markup;
+      box.querySelector('[data-auto-highlight-row]').scrollLeft = scrollLeft;
+    }
+  };
   window.renderMarketplaceSections = function () {
     const box=document.getElementById('marketplaceSections'); if(!box || !Array.isArray(products)) return;
     const active=products.filter((p)=>typeof isStoreVisibleProduct==='function'?isStoreVisibleProduct(p):p.active);

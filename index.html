@@ -176,6 +176,12 @@
     html[data-theme="light"] #homeBanner .text-gray-300,
     html[data-theme="light"] #iptvTestBanner .text-gray-300,
     html[data-theme="light"] #compraProtegida .text-gray-300 { color: #d1d5db !important; }
+    .automatic-delivery-badge { display: inline-flex; align-items: center; gap: .35rem; max-width: 100%; padding: .25rem .55rem; border: 1px solid #10b98155; border-radius: .5rem; color: #6ee7b7; background: #10b98116; font-size: .72rem; font-weight: 700; line-height: 1.3; }
+    .automatic-delivery-filter { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .55rem .85rem; border: 1px solid #10b98166; border-radius: .75rem; color: #6ee7b7; background: #10b98112; font-size: .8rem; font-weight: 700; }
+    .automatic-delivery-filter[aria-pressed="true"] { color: #fff; background: #047857; border-color: #10b981; }
+    .automatic-delivery-filter:focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
+    html[data-theme="light"] .automatic-delivery-badge, html[data-theme="light"] .automatic-delivery-filter { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
+    html[data-theme="light"] .automatic-delivery-filter[aria-pressed="true"] { color: #fff; background: #047857; border-color: #047857; }
     html[data-theme="light"] .hero-glow { background: radial-gradient(circle at 20% 20%, rgba(124,58,237,.12), transparent 45%), radial-gradient(circle at 80% 30%, rgba(6,182,212,.1), transparent 45%); }
     html[data-theme="light"] ::-webkit-scrollbar-track { background: #e5e7eb; }
     html[data-theme="light"] ::-webkit-scrollbar-thumb { background: #c4b5fd; }
@@ -448,6 +454,7 @@
         <!-- Renderizado dinamicamente via JS -->
       </div>
       <div class="flex items-center gap-3 flex-wrap justify-start sm:justify-end">
+        <button id="autoDeliveryFilter" type="button" class="automatic-delivery-filter" aria-pressed="false" onclick="toggleAutomaticDelivery()"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Só entrega automática</button>
         <div class="flex items-center gap-1.5 text-xs sm:text-sm text-gray-400" aria-label="Filtrar por faixa de preço">
           <span class="whitespace-nowrap">Preço</span>
           <input id="priceMinInput" type="number" min="0" step="1" inputmode="decimal" placeholder="Mín." aria-label="Preço mínimo em reais" oninput="setPriceFilterFromInputs()" class="w-20 bg-[#13131f] border border-white/10 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-gray-200 focus:outline-none focus:border-violet-500" />
@@ -505,6 +512,7 @@
     <div id="iptvCompareSection" class="hidden mb-8" aria-label="Comparar planos IPTV"></div>
 
     <!-- Destaques / mais procurados (preenchido pela loja) -->
+    <section id="automaticHighlights" class="hidden mb-8" aria-label="Produtos com entrega automática"></section>
     <div id="marketplaceSections"></div>
 
     <h2 id="catalogTitle" class="text-lg font-extrabold text-white mb-4">Catálogo completo</h2>
@@ -2794,6 +2802,7 @@
     let favorites = new Set();
     try { favorites = new Set(JSON.parse(localStorage.getItem(STORAGE_KEYS.FAVORITES) || '[]')); } catch (e) { favorites = new Set(); }
     let showFavoritesOnly = false;
+    let showAutomaticOnly = false;
     let priceMin = null;
     let priceMax = null;
     let priceFilterTimer = null;
@@ -2928,6 +2937,29 @@
         return p.iptvPlanId && p.iptvPackageIptv && p.iptvPackageP2p ? 10 : 0;
       }
       return Number(p.stock || 0);
+    }
+
+    // Exibe o selo e o filtro somente quando a automação está disponível.
+    function isAutomaticDeliveryAvailable(p) {
+      return isStoreVisibleProduct(p) && ['auto', 'api', 'iptv'].includes(p.deliveryType)
+        && (p.deliveryType !== 'auto' || p.hasDeliveryMessage === true)
+        && effectiveStock(p) > 0;
+    }
+    function automaticDeliveryBadgeHtml(p) {
+      if (!isAutomaticDeliveryAvailable(p)) return '';
+      const label = p.deliveryType === 'api' ? 'Processamento automático'
+        : p.deliveryType === 'iptv' ? 'Ativação automática' : 'Entrega automática';
+      return `<div class="mt-2"><span class="automatic-delivery-badge"><i class="fa-solid fa-bolt" aria-hidden="true"></i>${label}</span></div>`;
+    }
+    function pickAutomaticHighlights(items, limit = 8) {
+      const eligible = items.filter(isAutomaticDeliveryAvailable);
+      // Prioriza produtos com acesso entregue diretamente; reserva espaço para
+      // serviços de processamento automático, se existirem.
+      const direct = eligible.filter(p => p.deliveryType !== 'api');
+      const services = eligible.filter(p => p.deliveryType === 'api');
+      const first = direct.slice(0, limit);
+      if (services.length && first.length === limit && limit > 1) first.pop();
+      return [...first, ...services.slice(0, limit - first.length)];
     }
 
     async function loadState() {
@@ -3097,7 +3129,7 @@
       }
     }
     function updateBottomNav(active) {
-      const current = active || (showFavoritesOnly ? 'favoritos' : (selectedCategory === 'Todos' && !searchQuery ? 'inicio' : 'categorias'));
+      const current = active || (showFavoritesOnly ? 'favoritos' : (selectedCategory === 'Todos' && !searchQuery && !showAutomaticOnly ? 'inicio' : 'categorias'));
       document.querySelectorAll('[data-bottom-nav]').forEach((btn) => {
         if (btn.dataset.bottomNav === current) btn.setAttribute('aria-current', 'page');
         else btn.removeAttribute('aria-current');
@@ -3129,9 +3161,38 @@
       updateBottomNav();
     }
 
+    function syncAutomaticDeliveryFilter() {
+      document.getElementById('autoDeliveryFilter')?.setAttribute('aria-pressed', String(showAutomaticOnly));
+    }
+    function toggleAutomaticDelivery() {
+      showAutomaticOnly = !showAutomaticOnly;
+      catalogVisibleCount = CATALOG_PAGE_SIZE;
+      renderStoreProducts();
+    }
+    function showAutomaticCatalog() {
+      clearTimeout(searchDebounceTimer);
+      clearTimeout(priceFilterTimer);
+      searchQuery = '';
+      for (const id of ['searchInputDesktop', 'searchInputMobile']) {
+        const input = document.getElementById(id);
+        if (input) input.value = '';
+      }
+      selectedCategory = 'Todos';
+      selectedIptvProvider = 'todos';
+      selectedSocialNetwork = 'todos';
+      showFavoritesOnly = false;
+      priceMin = null;
+      priceMax = null;
+      showAutomaticOnly = true;
+      catalogVisibleCount = CATALOG_PAGE_SIZE;
+      renderStoreProducts();
+      document.getElementById('catalogTitle')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+    }
+
     function toggleFavoritesView() {
       showFavoritesOnly = !showFavoritesOnly;
       if (showFavoritesOnly) {
+        showAutomaticOnly = false;
         selectedCategory = 'Todos';
         selectedIptvProvider = 'todos';
         selectedSocialNetwork = 'todos';
@@ -4008,6 +4069,7 @@
     }
 
     function resetFilters() {
+      showAutomaticOnly = false;
       showFavoritesOnly = false;
       selectedCategory = 'Todos';
       selectedIptvProvider = 'todos';
@@ -4101,7 +4163,9 @@
       const emptyState = document.getElementById('emptyState');
       const iptvBanner = document.getElementById('iptvTestBanner');
 
-      const isHomeView = selectedCategory === 'Todos' && !searchQuery && !showFavoritesOnly && !priceFilterActive();
+      const isHomeView = selectedCategory === 'Todos' && !searchQuery && !showFavoritesOnly && !priceFilterActive() && !showAutomaticOnly;
+      syncAutomaticDeliveryFilter();
+      if (typeof renderAutomaticHighlights === 'function') renderAutomaticHighlights(isHomeView);
       const marketplace = document.getElementById('marketplaceSections');
       if (marketplace) marketplace.classList.toggle('hidden', !isHomeView);
       const homeTop = document.getElementById('homeTopCategories');
@@ -4126,7 +4190,8 @@
         const matchesNetwork = selectedCategory !== 'Redes Sociais' || selectedSocialNetwork === 'todos' || socialNetworkOf(p) === selectedSocialNetwork;
         const matchesFavorite = !showFavoritesOnly || favorites.has(p.id);
         const matchesPrice = matchesPriceRange(p, priceMin, priceMax);
-        return matchesCat && matchesProvider && matchesNetwork && matchesFavorite && matchesPrice;
+        const matchesAutomatic = !showAutomaticOnly || isAutomaticDeliveryAvailable(p);
+        return matchesCat && matchesProvider && matchesNetwork && matchesFavorite && matchesPrice && matchesAutomatic;
       });
       let filtered = searchQuery
         ? inCategory.filter((p) => productMatchesSearch(p, searchQuery))
@@ -4143,6 +4208,10 @@
         }
       }
 
+      if (catalogTitle && showAutomaticOnly) {
+        catalogTitle.textContent = selectedCategory === 'Todos' && !searchQuery && !showFavoritesOnly
+          ? 'Produtos com entrega automática' : catalogTitle.textContent + ' • entrega automática';
+      }
       filtered = sortCatalog(filtered, catalogSort);
       document.getElementById('productCountLabel').textContent = filtered.length;
       const moreLabel = document.getElementById('catalogMoreLabel');
@@ -4155,6 +4224,7 @@
         if (emptyTitle) emptyTitle.textContent = showFavoritesOnly ? 'Nenhum favorito ainda' : 'Nenhum produto encontrado';
         if (emptyText) emptyText.textContent = showFavoritesOnly
           ? 'Toque no coração de um produto para salvar aqui e achar rapidinho depois.'
+          : showAutomaticOnly ? 'Nenhum produto automático disponível com estes filtros. Desative o filtro ou altere a busca.'
           : (priceFilterActive() ? 'Nenhum produto nessa faixa de preço. Amplie os valores ou limpe o filtro de preço.' : 'Tente buscar por outro termo ou selecione outra categoria.');
         emptyState.classList.remove('hidden');
         return;
@@ -4211,6 +4281,7 @@
                 <div class="p-4 pb-0">
                   <h3 class="text-base font-bold text-white leading-snug cursor-pointer hover:text-violet-300" onclick="openProductDetailById('${p.id}')">${p.name}</h3>
                   <p class="text-[11px] text-gray-500 mt-1 flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-violet-600/30 border border-violet-500/40 inline-flex items-center justify-center text-[9px] text-violet-200 font-bold">U</span> UltraView <span class="text-emerald-400">• entrega na plataforma</span></p>
+                  ${automaticDeliveryBadgeHtml(p)}
                   <p class="text-xs text-gray-400 mt-1.5 line-clamp-2 leading-relaxed">${p.description}</p>${ratingHtml(p)}
                 </div>
               </div>
