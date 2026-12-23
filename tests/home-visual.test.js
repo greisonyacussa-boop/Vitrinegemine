@@ -18,14 +18,14 @@ function extractFn(src, name) {
   throw new Error(`fim de ${name} nao achado`);
 }
 
-test('banner principal com logo UltraView e selos de confianca na home', () => {
+test('introdução compacta com identidade UltraView e informações essenciais de confiança', () => {
   assert.ok(html.includes('id="homeBanner"'));
-  assert.ok(html.includes('/assets/img/logo-ultraview.svg'), 'logo oficial no banner/rodape');
+  assert.ok(html.includes('/assets/img/logo-ultraview.svg'), 'logo oficial no rodapé');
   assert.ok(html.includes('/assets/img/logo-ultraview-icone.svg'), 'icone oficial no header');
   assert.ok(fs.existsSync(path.join(root, 'assets/img/logo-ultraview.svg')));
   assert.ok(fs.existsSync(path.join(root, 'assets/img/logo-ultraview-icone.svg')));
-  const seals = html.slice(html.indexOf('id="homeTrustSeals"'), html.indexOf('Categorias em destaque'));
-  for (const t of ['Pagamento protegido', 'Mercado Pago', 'Entrega na plataforma', 'Chat do pedido', 'Suporte na loja']) {
+  const seals = html.slice(html.indexOf('id="homeTrustSeals"'), html.indexOf('</section>', html.indexOf('id="homeTrustSeals"')));
+  for (const t of ['Pagamento protegido', 'Mercado Pago', 'Entrega em Meus pedidos', 'Suporte na loja']) {
     assert.ok(seals.includes(t), `selo: ${t}`);
   }
   // banner/selos vivem na secao da home (escondida fora dela)
@@ -67,7 +67,7 @@ test('categorias com icone nas abas e na secao Categorias', () => {
   assert.strictEqual(categoryIconClass('Instagram'), 'fa-brands fa-instagram');
   assert.ok(categoryIconClass('Categoria Nova'));
   assert.ok(html.includes('categoryIconClass(cat)'), 'abas com icone');
-  assert.ok(loja.includes('categoryIconClass(c)'), 'secao Categorias com icone');
+  assert.ok(!loja.includes('data-store-category='), 'categorias não se repetem em outro carrossel');
 });
 
 test('rodape completo com suporte pelo site e links reais', () => {

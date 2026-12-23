@@ -74,7 +74,7 @@ test('vitrine mostra categoria nova com produto ativo e mantém redes como subta
   const cats = api.getStoreCategoryNames();
   assert.ok(cats.includes('Packs de vídeos') && cats.includes('Redes Sociais') && cats.includes('Todos'));
   assert.ok(!cats.includes('Instagram') && !cats.includes('Inativa') && !cats.includes('Vazia') && !cats.includes('Somente Granorbit'));
-  assert.ok(loja.includes('data-store-category="${esc(c)}"'));
+  assert.ok(html.includes('const cats = getStoreCategoryNames()'));
   assert.ok(html.includes('button.addEventListener(\'click\', () => selectCategory(cat))'));
 });
 

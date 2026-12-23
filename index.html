@@ -182,6 +182,34 @@
     .automatic-delivery-filter:focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
     html[data-theme="light"] .automatic-delivery-badge, html[data-theme="light"] .automatic-delivery-filter { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
     html[data-theme="light"] .automatic-delivery-filter[aria-pressed="true"] { color: #fff; background: #047857; border-color: #047857; }
+    /* Navegação compacta da vitrine (sem os carrosséis redundantes). */
+    #catalogControls, #categoryTabs, #catalogTitle { scroll-margin-top: 88px; }
+    #categoryTabs { scrollbar-width: thin; }
+    #categoryTabs button { flex-shrink: 0; min-height: 40px; }
+    #categoryTabs::-webkit-scrollbar { height: 3px; }
+    .catalog-filter-toggle { display: inline-flex; gap: .45rem; align-items: center; justify-content: center; min-height: 44px; padding: .55rem .85rem; border: 1px solid #ffffff22; border-radius: .75rem; color: #d1d5db; background: #13131f; font-size: .8rem; font-weight: 700; }
+    .catalog-filter-toggle[aria-expanded="true"] .catalog-filter-chevron { transform: rotate(180deg); }
+    .catalog-filter-toggle[aria-expanded="true"] { border-color: #8b5cf6; }
+    .catalog-filter-toggle:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+    #catalogFiltersPanel.hidden { display: none; }
+    #productsGrid .catalog-card-title { overflow-wrap: anywhere; }
+    #productsGrid .catalog-card-meta { min-width: 0; overflow-wrap: anywhere; }
+    #productsGrid .catalog-card-price { overflow-wrap: anywhere; }
+    html[data-theme="light"] .catalog-filter-toggle { background: #fff; color: #374151; border-color: #d1d5db; }
+    @media (max-width: 767px) {
+      #catalogControls, #categoryTabs, #catalogTitle { scroll-margin-top: 116px; }
+      .uv-desktop-action, #backToTopBtn { display: none !important; }
+      #productsGrid .catalog-card-image, #productsGrid .catalog-card-image > img, #productsGrid .catalog-card-image > .catalog-image-fallback { height: 8.5rem; }
+      #productsGrid .catalog-card-desc { -webkit-line-clamp: 1; }
+      #productsGrid .catalog-card-info { padding: .8rem .9rem 0; }
+      #productsGrid .catalog-card-actions { padding: .6rem .9rem .9rem; margin-top: .35rem; }
+      #productsGrid .catalog-card-price { font-size: 1.3rem; }
+    }
+    @media (min-width: 480px) and (max-width: 639px) {
+      #productsGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #productsGrid .catalog-card-info, #productsGrid .catalog-card-actions { padding-left: .65rem; padding-right: .65rem; }
+      #productsGrid .catalog-buy-button { padding-left: .4rem; padding-right: .4rem; font-size: .75rem; }
+    }
     html[data-theme="light"] .hero-glow { background: radial-gradient(circle at 20% 20%, rgba(124,58,237,.12), transparent 45%), radial-gradient(circle at 80% 30%, rgba(6,182,212,.1), transparent 45%); }
     html[data-theme="light"] ::-webkit-scrollbar-track { background: #e5e7eb; }
     html[data-theme="light"] ::-webkit-scrollbar-thumb { background: #c4b5fd; }
@@ -243,7 +271,7 @@
   <!-- ==================== CABEÇALHO FIXO ==================== -->
   <header class="sticky top-0 z-40 glass-header border-b border-white/10">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex flex-wrap items-center justify-between gap-3 py-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 py-2.5 sm:py-3.5">
         <!-- Logo UltraView -->
         <a href="#" onclick="resetFilters(); return false;" class="flex items-center gap-2.5 group">
           <img src="/assets/img/logo-ultraview-icone.svg" alt="UltraView" width="40" height="40" class="w-10 h-10 rounded-xl bg-[#13131f] border border-white/10 p-1 shadow-lg shadow-cyan-500/20 group-hover:scale-105 transition-transform" />
@@ -284,7 +312,7 @@
           <!-- Favoritos -->
           <button
             onclick="toggleFavoritesView()"
-            class="relative flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-medium text-gray-300 hover:text-white transition"
+            class="uv-desktop-action relative flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-medium text-gray-300 hover:text-white transition"
             title="Meus favoritos" aria-label="Meus favoritos"
           >
             <i class="fa-solid fa-heart text-rose-400"></i>
@@ -295,7 +323,7 @@
           <!-- Conta do cliente / Meus pedidos -->
           <button
             onclick="openAccount()"
-            class="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-medium text-gray-300 hover:text-white transition"
+            class="uv-desktop-action flex items-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm font-medium text-gray-300 hover:text-white transition"
             title="Minha conta e meus pedidos"
           >
             <i class="fa-solid fa-user text-cyan-300"></i>
@@ -320,7 +348,7 @@
       </div>
 
       <!-- Barra de Busca (Mobile) -->
-      <div class="md:hidden pb-3">
+      <div class="md:hidden pb-2.5">
         <div class="relative w-full">
           <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
           <input
@@ -335,144 +363,54 @@
     </div>
   </header>
 
-  <!-- ==================== SEÇÃO HERO COMPACTA ==================== -->
-  <section id="homeTopCategories" class="relative hero-glow border-b border-white/5">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-      <!-- Banner principal UltraView -->
-      <div id="homeBanner" class="relative overflow-hidden rounded-3xl border border-violet-500/30 bg-gradient-to-br from-violet-600/25 via-[#13131f] to-cyan-600/20 px-5 py-6 sm:px-8 sm:py-9 mb-6 shadow-2xl">
-        <div class="relative z-10 max-w-2xl">
-          <img src="/assets/img/logo-ultraview.svg" alt="UltraView" width="200" height="50" class="h-10 sm:h-12 w-auto" />
-          <h1 class="text-2xl sm:text-4xl font-extrabold text-white leading-tight mt-4">Produtos digitais com entrega direto na plataforma</h1>
-          <p class="text-sm sm:text-base text-gray-300 mt-2 leading-relaxed">IPTV, IAs premium, redes sociais, licenças e streaming. Pague online pelo Mercado Pago e receba em Meus pedidos, com chat de suporte dentro da compra.</p>
-          <div class="flex flex-col sm:flex-row gap-2.5 mt-5">
-            <button type="button" onclick="document.getElementById('catalogTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });" class="px-5 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-600 hover:from-violet-500 hover:to-cyan-500 text-white text-sm font-bold shadow-lg shadow-violet-600/25 transition active:scale-[0.98]"><i class="fa-solid fa-store mr-2"></i>Ver o catálogo</button>
-            <button type="button" onclick="selectCategory('IPTV'); document.getElementById('categoryTabs').scrollIntoView({ behavior: 'smooth', block: 'center' });" class="px-5 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white text-sm font-bold transition active:scale-[0.98]"><i class="fa-solid fa-tv mr-2 text-cyan-300"></i>Teste IPTV grátis</button>
-          </div>
+  <!-- ==================== INTRODUÇÃO COMPACTA ==================== -->
+  <section id="homeTopCategories" class="relative border-b border-white/5">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-3">
+      <div id="homeBanner" class="rounded-2xl border border-violet-500/25 bg-gradient-to-br from-[#21183a] via-[#13131f] to-[#10242d] px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="min-w-0">
+          <h1 class="text-xl sm:text-3xl font-extrabold text-white leading-tight">Produtos digitais</h1>
+          <p class="text-xs sm:text-sm text-gray-300 mt-1.5 leading-relaxed">IA, IPTV, aplicativos, streaming e muito mais.</p>
         </div>
-        <img src="/assets/img/logo-ultraview-icone.svg" alt="" aria-hidden="true" width="220" height="220" class="hidden md:block absolute -right-6 top-1/2 -translate-y-1/2 w-56 h-56 opacity-25 pointer-events-none" />
+        <button type="button" onclick="selectCategory('IPTV'); document.getElementById('categoryTabs').scrollIntoView({ behavior: scrollBehavior(), block: 'start' });" class="self-start sm:self-center shrink-0 px-3 py-2 rounded-xl border border-cyan-400/30 text-white text-xs sm:text-sm font-semibold hover:bg-cyan-500/10"><i class="fa-solid fa-tv mr-1.5 text-cyan-300" aria-hidden="true"></i>Teste IPTV grátis <i class="fa-solid fa-arrow-right ml-1.5" aria-hidden="true"></i></button>
       </div>
-
-      <!-- Selos de confiança -->
-      <div id="homeTrustSeals" class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 mb-7" aria-label="Como funciona a compra na UltraView">
-        <div class="flex items-start gap-2.5 rounded-2xl bg-[#13131f] border border-white/10 px-3.5 py-3">
-          <i class="fa-solid fa-lock text-emerald-400 mt-0.5"></i>
-          <p class="text-xs leading-snug text-gray-400"><b class="block text-white text-[13px]">Pagamento protegido</b>Pix, cartão ou boleto pelo Mercado Pago</p>
-        </div>
-        <div class="flex items-start gap-2.5 rounded-2xl bg-[#13131f] border border-white/10 px-3.5 py-3">
-          <i class="fa-solid fa-bolt text-cyan-300 mt-0.5"></i>
-          <p class="text-xs leading-snug text-gray-400"><b class="block text-white text-[13px]">Entrega na plataforma</b>Automática na hora ou manual em Meus pedidos</p>
-        </div>
-        <div class="flex items-start gap-2.5 rounded-2xl bg-[#13131f] border border-white/10 px-3.5 py-3">
-          <i class="fa-solid fa-comments text-violet-300 mt-0.5"></i>
-          <p class="text-xs leading-snug text-gray-400"><b class="block text-white text-[13px]">Chat do pedido</b>Suporte dentro da sua compra, sem sair da loja</p>
-        </div>
-        <button type="button" onclick="openAccount()" class="flex items-start gap-2.5 rounded-2xl bg-[#13131f] border border-emerald-500/25 hover:border-emerald-400/50 px-3.5 py-3 text-left transition">
-          <i class="fa-solid fa-headset text-emerald-400 text-base mt-0.5"></i>
-          <p class="text-xs leading-snug text-gray-400"><b class="block text-white text-[13px]">Suporte na loja</b>Pelo chat do pedido, na sua conta</p>
-        </button>
-      </div>
-
-      <!-- Mini Banner: Categorias em destaque -->
-      <div>
-        <div class="flex items-center justify-between mb-3.5">
-          <span class="text-xs font-bold uppercase tracking-wider text-violet-300 flex items-center gap-2">
-            <i class="fa-solid fa-fire text-amber-400"></i> Categorias em destaque
-          </span>
-          <span class="text-[11px] text-gray-400 hidden sm:inline">Clique para filtrar rapidamente</span>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <!-- Card 1: IPTV -->
-          <button
-            type="button"
-            onclick="selectCategory('IPTV'); document.getElementById('categoryTabs').scrollIntoView({ behavior: 'smooth', block: 'center' });"
-            class="group text-left p-4 rounded-2xl bg-gradient-to-br from-cyan-500/15 via-[#13131f] to-[#13131f] hover:from-cyan-500/25 border border-cyan-500/25 hover:border-cyan-400/50 transition-all flex items-center justify-between gap-3 shadow-lg"
-          >
-            <div class="flex items-center gap-3.5 min-w-0">
-              <div class="w-11 h-11 rounded-xl bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center text-cyan-300 shrink-0 group-hover:scale-105 transition-transform">
-                <i class="fa-solid fa-tv text-lg"></i>
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-extrabold text-white truncate">IPTV HD / 4K</span>
-                </div>
-                <p class="text-xs text-gray-400 truncate mt-0.5">Canais, filmes, séries + teste grátis</p>
-              </div>
-            </div>
-            <i class="fa-solid fa-chevron-right text-xs text-gray-500 group-hover:text-cyan-300 group-hover:translate-x-0.5 transition"></i>
-          </button>
-
-          <!-- Card 2: Inteligência Artificial -->
-          <button
-            type="button"
-            onclick="selectCategory('Inteligência Artificial'); document.getElementById('categoryTabs').scrollIntoView({ behavior: 'smooth', block: 'center' });"
-            class="group text-left p-4 rounded-2xl bg-gradient-to-br from-violet-500/15 via-[#13131f] to-[#13131f] hover:from-violet-500/25 border border-violet-500/25 hover:border-violet-400/50 transition-all flex items-center justify-between gap-3 shadow-lg"
-          >
-            <div class="flex items-center gap-3.5 min-w-0">
-              <div class="w-11 h-11 rounded-xl bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300 shrink-0 group-hover:scale-105 transition-transform">
-                <i class="fa-solid fa-robot text-lg"></i>
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-extrabold text-white truncate">IAs Premium</span>
-                </div>
-                <p class="text-xs text-gray-400 truncate mt-0.5">ChatGPT Plus, Gemini Advanced e mais</p>
-              </div>
-            </div>
-            <i class="fa-solid fa-chevron-right text-xs text-gray-500 group-hover:text-violet-300 group-hover:translate-x-0.5 transition"></i>
-          </button>
-
-          <!-- Card 3: Instagram / Redes Sociais -->
-          <button
-            type="button"
-            onclick="selectCategory('Redes Sociais'); document.getElementById('categoryTabs').scrollIntoView({ behavior: 'smooth', block: 'center' });"
-            class="group text-left p-4 rounded-2xl bg-gradient-to-br from-pink-500/15 via-[#13131f] to-[#13131f] hover:from-pink-500/25 border border-pink-500/25 hover:border-pink-400/50 transition-all flex items-center justify-between gap-3 shadow-lg"
-          >
-            <div class="flex items-center gap-3.5 min-w-0">
-              <div class="w-11 h-11 rounded-xl bg-pink-500/20 border border-pink-400/30 flex items-center justify-center text-pink-300 shrink-0 group-hover:scale-105 transition-transform">
-                <i class="fa-brands fa-instagram text-xl"></i>
-              </div>
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-extrabold text-white truncate">Instagram</span>
-                </div>
-                <p class="text-xs text-gray-400 truncate mt-0.5">Seguidores BR & INT sem senha</p>
-              </div>
-            </div>
-            <i class="fa-solid fa-chevron-right text-xs text-gray-500 group-hover:text-pink-300 group-hover:translate-x-0.5 transition"></i>
-          </button>
-        </div>
+      <div id="homeTrustSeals" class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 text-xs text-gray-400" aria-label="Como funciona a compra na UltraView">
+        <span title="Pagamento pelo Mercado Pago"><i class="fa-solid fa-lock mr-1.5 text-emerald-400" aria-hidden="true"></i>Pagamento protegido</span>
+        <span><i class="fa-solid fa-bolt mr-1.5 text-cyan-300" aria-hidden="true"></i>Entrega em Meus pedidos</span>
+        <button type="button" onclick="openAccount()" class="text-gray-400 hover:text-white"><i class="fa-solid fa-comments mr-1.5 text-violet-300" aria-hidden="true"></i>Suporte na loja</button>
       </div>
     </div>
   </section>
 
   <!-- ==================== CONTEÚDO PRINCIPAL (FILTROS + VITRINE) ==================== -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <!-- Abas de Categoria -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
-      <div id="categoryTabs" class="flex items-center gap-2 overflow-x-auto pb-1.5 sm:pb-0">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+    <!-- Navegação e filtros do catálogo -->
+    <div id="catalogControls" class="mb-4">
+      <div id="categoryTabs" class="flex items-center gap-2 overflow-x-auto pb-1.5 mb-3" aria-label="Categorias de produtos">
         <!-- Renderizado dinamicamente via JS -->
       </div>
-      <div class="flex items-center gap-3 flex-wrap justify-start sm:justify-end">
-        <button id="autoDeliveryFilter" type="button" class="automatic-delivery-filter" aria-pressed="false" onclick="toggleAutomaticDelivery()"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Só entrega automática</button>
-        <div class="flex items-center gap-1.5 text-xs sm:text-sm text-gray-400" aria-label="Filtrar por faixa de preço">
-          <span class="whitespace-nowrap">Preço</span>
-          <input id="priceMinInput" type="number" min="0" step="1" inputmode="decimal" placeholder="Mín." aria-label="Preço mínimo em reais" oninput="setPriceFilterFromInputs()" class="w-20 bg-[#13131f] border border-white/10 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-gray-200 focus:outline-none focus:border-violet-500" />
-          <span aria-hidden="true">–</span>
-          <input id="priceMaxInput" type="number" min="0" step="1" inputmode="decimal" placeholder="Máx." aria-label="Preço máximo em reais" oninput="setPriceFilterFromInputs()" class="w-20 bg-[#13131f] border border-white/10 rounded-xl px-2.5 py-2 text-xs sm:text-sm text-gray-200 focus:outline-none focus:border-violet-500" />
-          <button id="priceClearBtn" type="button" onclick="clearPriceFilter()" class="hidden px-2.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-gray-300 hover:text-white" title="Limpar filtro de preço">Limpar</button>
+      <div class="flex items-center flex-wrap justify-between gap-2">
+        <button id="autoDeliveryFilter" type="button" class="automatic-delivery-filter" aria-pressed="false" onclick="toggleAutomaticDelivery()"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Entrega automática</button>
+        <button id="catalogFiltersToggle" type="button" aria-expanded="false" aria-controls="catalogFiltersPanel" onclick="toggleCatalogFilters()" class="catalog-filter-toggle"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Filtros <span id="catalogFiltersActive" class="hidden rounded-full bg-violet-600 text-white text-[10px] px-1.5 py-0.5">0</span><i class="fa-solid fa-chevron-down text-[10px] catalog-filter-chevron" aria-hidden="true"></i></button>
+      </div>
+      <div id="catalogFiltersPanel" class="hidden mt-3 p-3 bg-[#13131f] border border-white/10 rounded-xl flex flex-wrap items-end gap-3">
+        <div class="flex-1 min-w-0 space-y-1.5" aria-label="Filtrar por faixa de preço">
+          <span class="block text-xs font-semibold text-gray-400">Faixa de preço (R$)</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <input id="priceMinInput" type="number" min="0" step="1" inputmode="decimal" placeholder="Mín." aria-label="Preço mínimo em reais" oninput="setPriceFilterFromInputs()" class="w-20 bg-[#13131f] border border-white/10 rounded-xl px-2.5 py-2 text-sm text-gray-200 focus:outline-none focus:border-violet-500" />
+            <span aria-hidden="true" class="text-gray-400">–</span>
+            <input id="priceMaxInput" type="number" min="0" step="1" inputmode="decimal" placeholder="Máx." aria-label="Preço máximo em reais" oninput="setPriceFilterFromInputs()" class="w-20 bg-[#13131f] border border-white/10 rounded-xl px-2.5 py-2 text-sm text-gray-200 focus:outline-none focus:border-violet-500" />
+            <button id="priceClearBtn" type="button" onclick="clearPriceFilter()" class="hidden px-2.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-gray-300 hover:text-white" title="Limpar filtro de preço">Limpar</button>
+          </div>
         </div>
-        <label class="flex items-center gap-2 text-xs sm:text-sm text-gray-400 whitespace-nowrap">Ordenar
-          <select id="catalogSort" onchange="setCatalogSort(this.value)" aria-label="Ordenar produtos" class="bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-xs sm:text-sm text-gray-200 focus:outline-none focus:border-violet-500">
+        <label class="flex flex-col gap-1.5 text-xs font-semibold text-gray-400 min-w-0">Ordenar por
+          <select id="catalogSort" onchange="setCatalogSort(this.value)" aria-label="Ordenar produtos" class="bg-[#13131f] border border-white/10 rounded-xl px-3 py-2 text-sm text-gray-200 focus:outline-none focus:border-violet-500">
             <option value="relevancia">Relevância</option>
+            <option value="destaques">Em destaque</option>
             <option value="preco-menor">Menor preço</option>
             <option value="preco-maior">Maior preço</option>
             <option value="nome">Nome (A–Z)</option>
           </select>
         </label>
-        <div class="text-xs sm:text-sm text-gray-400 whitespace-nowrap">
-          Exibindo <span id="productCountLabel" class="text-white font-semibold">0</span> produtos
-        </div>
       </div>
     </div>
     <!-- Sub-abas IPTV por servidor (só na categoria IPTV) -->
@@ -511,13 +449,15 @@
     <!-- Comparação de planos IPTV Warez x Granorbit (só na aba IPTV) -->
     <div id="iptvCompareSection" class="hidden mb-8" aria-label="Comparar planos IPTV"></div>
 
-    <!-- Destaques / mais procurados (preenchido pela loja) -->
-    <section id="automaticHighlights" class="hidden mb-8" aria-label="Produtos com entrega automática"></section>
+    <!-- Histórico opcional, recolhido até o cliente abrir -->
     <div id="marketplaceSections"></div>
 
-    <h2 id="catalogTitle" class="text-lg font-extrabold text-white mb-4">Catálogo completo</h2>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-3">
+      <h2 id="catalogTitle" class="text-lg font-extrabold text-white">Catálogo completo</h2>
+      <span class="text-xs sm:text-sm text-gray-400"><span id="productCountLabel" class="text-white font-semibold">0</span> produtos</span>
+    </div>
     <!-- Grid de Produtos -->
-    <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5" aria-live="polite" aria-busy="true">
+    <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5" aria-live="polite" aria-busy="true">
       <span class="sr-only" role="status">Carregando produtos…</span>
       <!-- Skeleton enquanto o catálogo carrega -->
       <div class="skeleton-card animate-pulse bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden" aria-hidden="true"><div class="h-44 bg-white/5"></div><div class="p-4 space-y-3"><div class="h-4 bg-white/10 rounded w-3/4"></div><div class="h-3 bg-white/5 rounded"></div><div class="h-10 bg-white/5 rounded-xl"></div></div></div>
@@ -1317,7 +1257,7 @@
       <button type="button" data-bottom-nav="categorias" onclick="bottomNavGo('categorias')" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-gray-400"><i class="fa-solid fa-layer-group text-base"></i>Categorias</button>
       <button type="button" data-bottom-nav="favoritos" onclick="bottomNavGo('favoritos')" class="bottom-nav-btn relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-gray-400"><i class="fa-solid fa-heart text-base"></i>Favoritos<span id="bottomFavBadge" class="hidden absolute top-1 right-[22%] min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold items-center justify-center">0</span></button>
       <button type="button" data-bottom-nav="carrinho" onclick="bottomNavGo('carrinho')" class="bottom-nav-btn relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-gray-400"><i class="fa-solid fa-cart-shopping text-base"></i>Carrinho<span id="bottomCartBadge" class="hidden absolute top-1 right-[22%] min-w-[18px] h-[18px] px-1 rounded-full bg-cyan-400 text-[#0a0a0f] text-[10px] font-extrabold items-center justify-center">0</span></button>
-      <button type="button" data-bottom-nav="conta" onclick="bottomNavGo('conta')" class="bottom-nav-btn flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-gray-400"><i class="fa-solid fa-user text-base"></i>Conta</button>
+      <button type="button" data-bottom-nav="conta" onclick="bottomNavGo('conta')" class="bottom-nav-btn relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-gray-400"><i class="fa-solid fa-user text-base"></i>Conta<span id="notifBottomBadge" class="hidden absolute top-0.5 right-[18%] min-w-[18px] text-[10px] text-center font-bold bg-rose-600 text-white rounded-full px-1 py-0.5"></span></button>
     </div>
   </nav>
 
@@ -2798,7 +2738,7 @@
     let searchQuery = '';
     let catalogSort = 'relevancia';
     try { catalogSort = localStorage.getItem(STORAGE_KEYS.SORT) || 'relevancia'; } catch (e) {}
-    if (!['relevancia', 'preco-menor', 'preco-maior', 'nome'].includes(catalogSort)) catalogSort = 'relevancia';
+    if (!['relevancia', 'destaques', 'preco-menor', 'preco-maior', 'nome'].includes(catalogSort)) catalogSort = 'relevancia';
     let favorites = new Set();
     try { favorites = new Set(JSON.parse(localStorage.getItem(STORAGE_KEYS.FAVORITES) || '[]')); } catch (e) { favorites = new Set(); }
     let showFavoritesOnly = false;
@@ -2951,17 +2891,6 @@
         : p.deliveryType === 'iptv' ? 'Ativação automática' : 'Entrega automática';
       return `<div class="mt-2"><span class="automatic-delivery-badge"><i class="fa-solid fa-bolt" aria-hidden="true"></i>${label}</span></div>`;
     }
-    function pickAutomaticHighlights(items, limit = 8) {
-      const eligible = items.filter(isAutomaticDeliveryAvailable);
-      // Prioriza produtos com acesso entregue diretamente; reserva espaço para
-      // serviços de processamento automático, se existirem.
-      const direct = eligible.filter(p => p.deliveryType !== 'api');
-      const services = eligible.filter(p => p.deliveryType === 'api');
-      const first = direct.slice(0, limit);
-      if (services.length && first.length === limit && limit > 1) first.pop();
-      return [...first, ...services.slice(0, limit - first.length)];
-    }
-
     async function loadState() {
       const cachedCatalog = readCachedCatalog();
       if (cachedCatalog && cachedCatalog.length) { products = cachedCatalog; renderStoreProducts(); }
@@ -3168,27 +3097,24 @@
       showAutomaticOnly = !showAutomaticOnly;
       catalogVisibleCount = CATALOG_PAGE_SIZE;
       renderStoreProducts();
+      document.getElementById('catalogControls')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     }
-    function showAutomaticCatalog() {
-      clearTimeout(searchDebounceTimer);
-      clearTimeout(priceFilterTimer);
-      searchQuery = '';
-      for (const id of ['searchInputDesktop', 'searchInputMobile']) {
-        const input = document.getElementById(id);
-        if (input) input.value = '';
-      }
-      selectedCategory = 'Todos';
-      selectedIptvProvider = 'todos';
-      selectedSocialNetwork = 'todos';
-      showFavoritesOnly = false;
-      priceMin = null;
-      priceMax = null;
-      showAutomaticOnly = true;
-      catalogVisibleCount = CATALOG_PAGE_SIZE;
-      renderStoreProducts();
-      document.getElementById('catalogTitle')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+    function toggleCatalogFilters(force) {
+      const panel = document.getElementById('catalogFiltersPanel');
+      const button = document.getElementById('catalogFiltersToggle');
+      if (!panel || !button) return;
+      const open = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
+      if (!open && panel.contains(document.activeElement)) button.focus();
+      panel.classList.toggle('hidden', !open);
+      button.setAttribute('aria-expanded', String(open));
     }
-
+    function syncCatalogFiltersBadge() {
+      const badge = document.getElementById('catalogFiltersActive');
+      if (!badge) return;
+      const count = Number(priceFilterActive()) + Number(catalogSort !== 'relevancia');
+      badge.textContent = String(count);
+      badge.classList.toggle('hidden', count === 0);
+    }
     function toggleFavoritesView() {
       showFavoritesOnly = !showFavoritesOnly;
       if (showFavoritesOnly) {
@@ -3203,7 +3129,7 @@
       renderStoreProducts();
     }
     function setCatalogSort(value) {
-      catalogSort = ['relevancia', 'preco-menor', 'preco-maior', 'nome'].includes(value) ? value : 'relevancia';
+      catalogSort = ['relevancia', 'destaques', 'preco-menor', 'preco-maior', 'nome'].includes(value) ? value : 'relevancia';
       try { localStorage.setItem(STORAGE_KEYS.SORT, catalogSort); } catch (e) {}
       catalogVisibleCount = CATALOG_PAGE_SIZE;
       renderStoreProducts();
@@ -3211,7 +3137,8 @@
     // Relevância mantém a ordem atual (busca já vem por semelhança).
     function sortCatalog(list, sort) {
       const arr = [...list];
-      if (sort === 'preco-menor') arr.sort((a, b) => Number(a.price) - Number(b.price) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
+      if (sort === 'destaques') arr.sort((a, b) => Number(Boolean(b.badge)) - Number(Boolean(a.badge)));
+      else if (sort === 'preco-menor') arr.sort((a, b) => Number(a.price) - Number(b.price) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
       else if (sort === 'preco-maior') arr.sort((a, b) => Number(b.price) - Number(a.price) || String(a.name).localeCompare(String(b.name), 'pt-BR'));
       else if (sort === 'nome') arr.sort((a, b) => String(a.name).localeCompare(String(b.name), 'pt-BR'));
       return arr;
@@ -3248,6 +3175,7 @@
       if (minEl && document.activeElement !== minEl) minEl.value = priceMin === null ? '' : priceMin;
       if (maxEl && document.activeElement !== maxEl) maxEl.value = priceMax === null ? '' : priceMax;
       if (clearBtn) clearBtn.classList.toggle('hidden', !priceFilterActive());
+      syncCatalogFiltersBadge();
     }
     function setPriceFilter(min, max) {
       const range = normalizePriceRange(min, max);
@@ -3296,6 +3224,7 @@
       try {
         localStorage.setItem(STORAGE_KEYS.RECENT,
           JSON.stringify(pushRecentlyViewed(recentlyViewedIds(), productId)));
+        if (typeof renderMarketplaceSections === 'function') renderMarketplaceSections();
       } catch (e) {}
     }
     function clearRecentlyViewed() {
@@ -4069,14 +3998,22 @@
     }
 
     function resetFilters() {
+      clearTimeout(searchDebounceTimer);
+      clearTimeout(priceFilterTimer);
       showAutomaticOnly = false;
       showFavoritesOnly = false;
       selectedCategory = 'Todos';
       selectedIptvProvider = 'todos';
       selectedSocialNetwork = 'todos';
-      handleSearch('');
+      searchQuery = '';
+      for (const id of ['searchInputDesktop', 'searchInputMobile']) {
+        const input = document.getElementById(id);
+        if (input) input.value = '';
+      }
       priceMin = null;
       priceMax = null;
+      catalogVisibleCount = CATALOG_PAGE_SIZE;
+      toggleCatalogFilters(false);
       syncPriceFilterInputs();
       renderCategoryTabs();
       renderStoreProducts();
@@ -4165,9 +4102,9 @@
 
       const isHomeView = selectedCategory === 'Todos' && !searchQuery && !showFavoritesOnly && !priceFilterActive() && !showAutomaticOnly;
       syncAutomaticDeliveryFilter();
-      if (typeof renderAutomaticHighlights === 'function') renderAutomaticHighlights(isHomeView);
       const marketplace = document.getElementById('marketplaceSections');
       if (marketplace) marketplace.classList.toggle('hidden', !isHomeView);
+      if (isHomeView && typeof renderMarketplaceSections === 'function') renderMarketplaceSections();
       const homeTop = document.getElementById('homeTopCategories');
       if (homeTop) homeTop.classList.toggle('hidden', !isHomeView);
       const catalogTitle = document.getElementById('catalogTitle');
@@ -4243,7 +4180,7 @@
           const iconClass = (p.icon || 'fa-bolt').includes(' ') ? p.icon : `fa-solid ${p.icon || 'fa-bolt'}`;
           const visualBlock = p.image
             ? `<img src="${p.image}" alt="${p.name}" loading="lazy" decoding="async" width="600" height="360" onerror="this.onerror=null;this.src='${fallbackUrl}';" class="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-500" />`
-            : `<div class="w-full h-44 bg-gradient-to-br ${grad} flex items-center justify-center group-hover:scale-105 transition-transform duration-500">
+            : `<div class="catalog-image-fallback w-full h-44 bg-gradient-to-br ${grad} flex items-center justify-center group-hover:scale-105 transition-transform duration-500">
                 <i class="${iconClass} text-5xl opacity-90 drop-shadow-lg"></i>
               </div>`;
 
@@ -4251,64 +4188,45 @@
             <article class="product-card group bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden flex flex-col justify-between card-glow hover:border-violet-500/40 ${isOut ? 'opacity-75' : ''}" style="animation-delay:${Math.min(idx, 11) * 40}ms">
               <div>
                 <!-- Foto em Destaque com Badges Sobrepostos -->
-                <div class="relative w-full h-44 overflow-hidden bg-[#0a0a0f] border-b border-white/10 cursor-pointer" onclick="openProductDetailById('${p.id}')" title="Ver produto">
+                <div class="catalog-card-image relative w-full h-44 overflow-hidden bg-[#0a0a0f] border-b border-white/10 cursor-pointer" onclick="openProductDetailById('${p.id}')" title="Ver produto">
                   ${visualBlock}
                   <div class="absolute inset-0 bg-gradient-to-t from-[#13131f]/80 via-transparent to-black/40 pointer-events-none"></div>
 
-                  <!-- Badge de Categoria e Destaque no Topo -->
-                  <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-semibold text-cyan-200 bg-black/70 backdrop-blur-md border border-cyan-400/30 px-2.5 py-0.5 rounded-full truncate">
-                      ${escapeCategoryText(p.category)}
-                    </span>
-                    ${
-                      p.badge
-                        ? `<span class="text-[11px] font-bold text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 px-2.5 py-0.5 rounded-full shrink-0 shadow-lg">${p.badge}</span>`
-                        : ''
-                    }
-                  </div>
-
-                  <!-- Badge de Estoque Sobreposto na Base da Foto -->
-                  <div class="absolute bottom-2.5 left-2.5">
-                    <div class="backdrop-blur-md rounded-lg bg-black/55">
-                      ${getStockBadgeHTML(effectiveStock(p))}
-                    </div>
-                  </div>
-                  ${p.videoUrl ? '<div class="absolute bottom-2.5 left-1/2 -translate-x-1/2"><span class="backdrop-blur-md rounded-full bg-black/60 border border-white/20 text-[11px] font-bold text-white px-2.5 py-1"><i class="fa-brands fa-youtube text-rose-500 mr-1"></i>Vídeo</span></div>' : ''}
+                  <!-- Disponibilidade excepcional e vídeo; estoque normal não precisa de selo -->
+                  ${effectiveStock(p) <= 3 ? `<div class="absolute bottom-2.5 left-2.5 max-w-[calc(100%-3.25rem)]"><div class="backdrop-blur-md rounded-lg bg-black/55">${getStockBadgeHTML(effectiveStock(p))}</div></div>` : ''}
+                  ${p.videoUrl ? '<div class="absolute top-2.5 left-2.5"><span class="backdrop-blur-md rounded-full bg-black/60 border border-white/20 text-[11px] font-bold text-white px-2.5 py-1"><i class="fa-brands fa-youtube text-rose-500 mr-1"></i>Vídeo</span></div>' : ''}
                   <div class="absolute bottom-2.5 right-2.5">${favoriteButtonHtml(p)}</div>
                 </div>
 
                 <!-- Nome e Descrição -->
-                <div class="p-4 pb-0">
-                  <h3 class="text-base font-bold text-white leading-snug cursor-pointer hover:text-violet-300" onclick="openProductDetailById('${p.id}')">${p.name}</h3>
-                  <p class="text-[11px] text-gray-500 mt-1 flex items-center gap-1.5"><span class="w-4 h-4 rounded-full bg-violet-600/30 border border-violet-500/40 inline-flex items-center justify-center text-[9px] text-violet-200 font-bold">U</span> UltraView <span class="text-emerald-400">• entrega na plataforma</span></p>
+                <div class="catalog-card-info p-4 pb-0">
+                  <p class="catalog-card-meta text-[11px] font-semibold text-gray-400 mb-1">${escapeCategoryText(p.category)}${p.badge ? ` <span class="text-violet-300">· ${escapeCategoryText(p.badge)}</span>` : ''}</p>
+                  <h3 class="catalog-card-title text-base font-bold text-white leading-snug cursor-pointer hover:text-violet-300" onclick="openProductDetailById('${p.id}')">${p.name}</h3>
                   ${automaticDeliveryBadgeHtml(p)}
-                  <p class="text-xs text-gray-400 mt-1.5 line-clamp-2 leading-relaxed">${p.description}</p>${ratingHtml(p)}
+                  <p class="catalog-card-desc text-xs text-gray-400 mt-1.5 line-clamp-2 leading-relaxed">${p.description}</p>${ratingHtml(p)}
                 </div>
               </div>
 
-              <div class="p-4 pt-3.5 mt-3 border-t border-white/10 space-y-3">
+              <div class="catalog-card-actions p-4 pt-3 mt-2 space-y-2">
                 <div class="flex items-end justify-between gap-2">
                   <div>
-                    ${discountPercent(p.basePrice, p.price) ? `<span class="block text-[11px] text-gray-500">De <s>${formatBRL(p.basePrice)}</s> por</span>` : '<span class="block text-[11px] text-gray-400">Por apenas</span>'}
-                    <span class="text-2xl font-extrabold text-white tracking-tight">${formatBRL(p.price)}</span>
+                    ${discountPercent(p.basePrice, p.price) ? `<span class="block text-[11px] text-gray-500">De <s>${formatBRL(p.basePrice)}</s> por</span>` : ''}
+                    <span class="catalog-card-price text-2xl font-extrabold text-white tracking-tight">${formatBRL(p.price)}</span>
                     ${discountPercent(p.basePrice, p.price) ? `<span class="ml-1.5 align-middle text-[11px] font-extrabold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded-full">-${discountPercent(p.basePrice, p.price)}%</span>` : ''}
                   </div>
-                  <span class="text-[11px] text-emerald-400 font-medium flex items-center gap-1">
-                    <i class="fa-brands fa-pix"></i> Pix
-                  </span>
                 </div>
 
                 <button
                   onclick="addToCart('${p.id}')"
                   ${isOut ? 'disabled' : ''}
-                  class="w-full py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] ${
+                  class="catalog-buy-button w-full py-2.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98] ${
                     isOut
                       ? 'bg-white/5 text-gray-500 border border-white/10 cursor-not-allowed'
                       : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20'
                   }"
                 >
                   <i class="fa-solid ${isOut ? 'fa-ban' : 'fa-cart-plus'}"></i>
-                  <span>${isOut ? 'Produto Esgotado' : 'Adicionar ao Carrinho'}</span>
+                  <span>${isOut ? 'Esgotado' : 'Adicionar ao carrinho'}</span>
                 </button>
               </div>
             </article>

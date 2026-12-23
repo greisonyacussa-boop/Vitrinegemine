@@ -12,7 +12,8 @@ test('compra protegida saiu das seções da home', () => {
   assert.ok(start !== -1 && end > start, 'renderMarketplaceSections presente');
   const sections = loja.slice(start, end);
   assert.ok(!sections.includes('Compra protegida'), 'sem bloco de compra protegida na home');
-  assert.ok(sections.includes("row('Mais procurados', popular)"), 'demais seções da home preservadas');
+  assert.ok(sections.includes('recentProductsDisclosure'), 'histórico opcional preservado');
+  assert.ok(!sections.includes('Mais procurados'), 'sem carrossel duplicado');
 });
 
 test('compra protegida fica no rodapé, depois do catálogo, compacta e uma vez só', () => {
@@ -36,3 +37,4 @@ test('compra protegida fica no rodapé, depois do catálogo, compacta e uma vez 
   assert.ok(blockHtml.includes('text-[11px]'), 'texto compacto');
   assert.ok(blockHtml.includes('px-4 py-3.5'), 'respiro compacto');
 });
+
