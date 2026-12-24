@@ -269,9 +269,11 @@
       const prod = findOrderProduct(it);
       if (!prod || !prod.active || (typeof isGranorbitProduct === 'function' && isGranorbitProduct(prod))) { missing.push(it.name_snapshot); return; }
       for (let i = 0; i < (it.quantity || 1); i += 1) {
-        const before = (cart.find((c) => c.productId === prod.id) || {}).qty || 0;
-        addToCart(prod.id);
-        const after = (cart.find((c) => c.productId === prod.id) || {}).qty || 0;
+        const vName = it.variant_name || (String(it.name_snapshot || '').startsWith(prod.name + ' — ')
+          ? String(it.name_snapshot).slice(prod.name.length + 3) : null);
+        const before = (cart.find((c) => c.productId === prod.id && (c.variant || null) === (vName || null)) || {}).qty || 0;
+        addToCart(prod.id, vName || undefined);
+        const after = (cart.find((c) => c.productId === prod.id && (c.variant || null) === (vName || (typeof productVariants === 'function' && productVariants(prod)[0] || {}).name || null)) || {}).qty || 0;
         if (after > before) added += 1;
       }
     });
@@ -366,6 +368,43 @@
     if (prod.deliveryType === 'iptv') return 'Acesso IPTV criado automaticamente após o pagamento, com usuário, senha e vencimento no seu pedido.';
     return 'Entrega manual pela UltraView aqui na plataforma, após a confirmação do pagamento.';
   }
+
+  function detailVariants(prod) {
+    return typeof productVariants === 'function' ? productVariants(prod) : [];
+  }
+  let detailVariantName = null;
+  window.selectDetailVariant = function (productId, name) {
+    detailVariantName = name;
+    const prod = products.find((x) => x.id === productId);
+    if (!prod) return;
+    if (typeof selectedVariantByProduct !== 'undefined') selectedVariantByProduct[productId] = name;
+    const price = typeof variantPrice === 'function' ? variantPrice(prod, name) : prod.price;
+    document.querySelectorAll('[data-detail-price]').forEach((el) => { el.textContent = formatBRL(price); });
+    document.querySelectorAll('[data-variant-chip]').forEach((el) => {
+      const active = el.getAttribute('data-variant-chip') === name;
+      el.className = 'px-4 py-2.5 rounded-xl border text-sm font-bold ' + (active
+        ? 'bg-violet-600 border-violet-400 text-white' : 'bg-white/5 border-white/15 text-gray-200 hover:border-violet-400');
+      el.setAttribute('aria-pressed', String(active));
+    });
+  };
+  function variantChipsHtml(prod) {
+    const list = detailVariants(prod);
+    if (!list.length) return '';
+    const selected = detailVariantName && list.some((v) => v.name === detailVariantName)
+      ? detailVariantName : list[0].name;
+    detailVariantName = selected;
+    return `<div class="mt-5"><p class="text-sm font-bold text-white mb-2">Escolha a opção</p>
+      <div class="flex flex-wrap gap-2">${list.map((v) => `
+        <button type="button" data-variant-chip="${esc(v.name)}" aria-pressed="${v.name === selected}"
+          ${v.stock === 0 ? 'disabled' : ''} onclick="selectDetailVariant('${prod.id}', this.getAttribute('data-variant-chip'))"
+          class="px-4 py-2.5 rounded-xl border text-sm font-bold ${v.name === selected ? 'bg-violet-600 border-violet-400 text-white' : 'bg-white/5 border-white/15 text-gray-200'} ${v.stock === 0 ? 'opacity-40 cursor-not-allowed' : ''}">
+          ${esc(v.name)} — ${formatBRL(v.price)}${v.stock === 0 ? ' (esgotado)' : ''}</button>`).join('')}
+      </div></div>`;
+  }
+  window.addDetailToCart = function (productId) {
+    addToCart(productId, detailVariantName || undefined);
+  };
+
   // Relacionados: mesma categoria (ou mesma rede/servidor), ativos,
   // com estoque primeiro. Nunca o próprio produto.
   function relatedProducts(prod, max = 8) {
@@ -429,13 +468,14 @@
         <p class="text-sm text-gray-500 mt-2">UltraView • entrega na plataforma</p>
         ${typeof ratingHtml === 'function' ? ratingHtml(prod) : ''}
         ${priceWithDiscountHtml(prod, 'text-4xl font-extrabold text-white mt-5')}
+        ${variantChipsHtml(prod)}
         <p class="text-base text-gray-300 whitespace-pre-wrap leading-relaxed mt-5">${esc(prod.description || 'Produto digital com entrega aqui na plataforma após a confirmação do pagamento.')}</p>
         <div class="mt-6 space-y-3 text-sm">
           <p class="flex gap-2 text-gray-300"><i class="fa-solid fa-bolt text-emerald-400 mt-0.5"></i><span>${deliveryLabel(prod)}</span></p>
           <p class="flex gap-2 text-gray-300"><i class="fa-solid fa-shield-halved text-violet-400 mt-0.5"></i><span>Garantia UltraView durante o período contratado. Deu problema, chama no chat do pedido.</span></p>
           <p class="flex gap-2 text-gray-300"><i class="fa-solid fa-lock text-cyan-400 mt-0.5"></i><span>Pagamento online protegido pelo Mercado Pago.</span></p>
         </div>
-        <button onclick="addToCart('${prod.id}'); closeProductDetail(); toggleCart(true);" ${out ? 'disabled' : ''}
+        <button onclick="addDetailToCart('${prod.id}'); closeProductDetail(); toggleCart(true);" ${out ? 'disabled' : ''}
           class="hidden sm:block mt-7 w-full py-4 rounded-2xl text-base font-bold ${out ? 'bg-white/5 text-gray-500' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
           ${out ? 'Esgotado no momento' : '<i class="fa-solid fa-cart-shopping"></i> Comprar agora'}</button>
         <button id="detailFavoriteBtn" type="button" onclick="toggleFavorite('${prod.id}')" aria-pressed="${typeof isFavorite === 'function' && isFavorite(prod.id)}" class="mt-3 w-full py-3.5 rounded-2xl bg-white/5 border border-rose-400/30 text-rose-200 text-sm font-semibold"><i class="fa-${typeof isFavorite === 'function' && isFavorite(prod.id) ? 'solid' : 'regular'} fa-heart mr-2"></i>${typeof isFavorite === 'function' && isFavorite(prod.id) ? 'Salvo nos favoritos' : 'Salvar nos favoritos'}</button>
@@ -445,8 +485,8 @@
     </div>
     ${relatedHtml(prod)}
     <div class="sm:hidden fixed bottom-0 left-0 right-0 z-[76] bg-[#11111b]/95 backdrop-blur border-t border-white/10 p-4 flex items-center gap-3">
-      <span class="text-xl font-extrabold text-white">${formatBRL(prod.price)}</span>
-      <button onclick="addToCart('${prod.id}'); closeProductDetail(); toggleCart(true);" ${out ? 'disabled' : ''}
+      <span data-detail-price class="text-xl font-extrabold text-white">${formatBRL(typeof variantPrice === 'function' ? variantPrice(prod, detailVariantName) : prod.price)}</span>
+      <button onclick="addDetailToCart('${prod.id}'); closeProductDetail(); toggleCart(true);" ${out ? 'disabled' : ''}
         class="flex-1 py-3.5 rounded-2xl text-base font-bold ${out ? 'bg-white/5 text-gray-500' : 'bg-emerald-600 text-white'}">${out ? 'Esgotado' : 'Comprar agora'}</button>
     </div>`;
   }
@@ -481,8 +521,9 @@
         <p class="text-sm text-gray-500 mt-2">UltraView • entrega na plataforma</p>
         ${typeof ratingHtml === 'function' ? ratingHtml(prod) : ''}
         ${priceWithDiscountHtml(prod, 'text-4xl font-extrabold text-white mt-5')}
+        ${variantChipsHtml(prod)}
         <p class="text-base text-gray-300 whitespace-pre-wrap leading-relaxed mt-5">${esc(prod.description || 'Produto digital com entrega aqui na plataforma após a confirmação do pagamento.')}</p>
-        <button onclick="addToCart('${prod.id}'); closeProductDetail(); closeAccount(); toggleCart(true);" ${out ? 'disabled' : ''}
+        <button onclick="addDetailToCart('${prod.id}'); closeProductDetail(); closeAccount(); toggleCart(true);" ${out ? 'disabled' : ''}
           class="mt-7 w-full py-4 rounded-2xl text-base font-bold ${out ? 'bg-white/5 text-gray-500' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
           ${out ? 'Esgotado no momento' : '<i class="fa-solid fa-cart-shopping"></i> Comprar agora'}</button>
         ${shareButtonHtml(prod)}
@@ -1381,6 +1422,12 @@
 
   // Preço com riscado + selo de desconto, só quando o preço base é maior.
   function priceWithDiscountHtml(p, priceClass) {
+    const variants = typeof productVariants === 'function' ? productVariants(p) : [];
+    if (variants.length) {
+      const v = variants[0];
+      const pctV = v.basePrice && typeof discountPercent === 'function' ? discountPercent(v.basePrice, v.price) : 0;
+      return `${pctV ? `<p class="text-[11px] text-gray-500 mt-3">De <s>${formatBRL(v.basePrice)}</s> por</p>` : ''}<p class="${priceClass}"><span data-detail-price>${formatBRL(v.price)}</span>${pctV ? ` <span class="align-middle text-[11px] font-extrabold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded-full">-${pctV}%</span>` : ''}</p>`;
+    }
     const pct = typeof discountPercent === 'function' ? discountPercent(p.basePrice, p.price) : 0;
     if (!pct) return `<p class="${priceClass}">${formatBRL(p.price)}</p>`;
     return `<p class="text-[11px] text-gray-500 mt-3">De <s>${formatBRL(p.basePrice)}</s> por</p>
@@ -1401,7 +1448,7 @@
       ${typeof automaticDeliveryBadgeHtml === 'function' ? automaticDeliveryBadgeHtml(p) : ''}
       ${typeof ratingHtml === 'function' ? ratingHtml(p) : ''}
       ${priceWithDiscountHtml(p, 'text-lg font-extrabold text-white mt-2')}
-      <button onclick="addToCart('${p.id}')" ${out?'disabled':''} class="mt-2 w-full py-2 rounded-xl text-xs font-bold ${out?'bg-white/5 text-gray-500':'bg-emerald-600 hover:bg-emerald-500 text-white'}">${out?'Esgotado':'Adicionar ao carrinho'}</button>
+      <button onclick="${detailVariants(p).length ? `openProductDetailById('${p.id}')` : `addToCart('${p.id}')`}" ${out?'disabled':''} class="mt-2 w-full py-2 rounded-xl text-xs font-bold ${out?'bg-white/5 text-gray-500':'bg-emerald-600 hover:bg-emerald-500 text-white'}">${out?'Esgotado':detailVariants(p).length?'Escolher opção':'Adicionar ao carrinho'}</button>
       </div></article>`;
   }
   // Histórico fica recolhido e não ocupa espaço até ser aberto.
@@ -1457,7 +1504,7 @@
       body: JSON.stringify({
         action: 'validate_coupon',
         couponCode: code,
-        items: cart.map((i) => ({ id: i.productId, quantity: i.qty, renewOfItemId: i.renewOfItemId || null })),
+        items: cart.map((i) => ({ id: i.productId, quantity: i.qty, variant: i.variant || null, renewOfItemId: i.renewOfItemId || null })),
       }),
     });
     return { ok: res.ok, data: await res.json().catch(() => ({})) };
@@ -1705,7 +1752,7 @@
           Authorization: `Bearer ${sessionData.session.access_token}`,
         },
         body: JSON.stringify({
-          items: cart.map((i) => ({ id: i.productId, quantity: i.qty, target: i.target || null, renewOfItemId: i.renewOfItemId || null })),
+          items: cart.map((i) => ({ id: i.productId, quantity: i.qty, variant: i.variant || null, target: i.target || null, renewOfItemId: i.renewOfItemId || null })),
           couponCode: appliedCoupon ? appliedCoupon.code : null,
           useWallet: Boolean(useWalletInCart && loyaltyState && loyaltyState.balanceCents > 0),
         }),
@@ -1716,6 +1763,8 @@
           ? (data.message || 'Não foi possível usar o saldo agora. Tente de novo.')
           : String(data.error || '').startsWith('coupon_')
           ? (data.message || 'Cupom inválido para este carrinho. Confira e tente de novo.')
+          : data.error === 'variant_unavailable'
+          ? (data.message || 'Esta opção não está mais disponível. Escolha outra no produto.')
           : data.error === 'out_of_stock'
           ? `Sem estoque para: ${data.product || 'um item do carrinho'}`
           : data.error === 'delivery_message_missing'

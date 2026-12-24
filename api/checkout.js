@@ -6,6 +6,7 @@ const { normalizeCouponCode, computeCouponDiscount, COUPON_ERROR_MESSAGES } = re
 const { notifyOrderCreated, dispatchPendingPush } = require("./_push");
 const { checkRateLimit, sendRateLimited, clientIp } = require("./_rate-limit");
 const { walletUseCents, LOYALTY_ERROR_MESSAGES } = require("./_loyalty");
+const { resolveVariant } = require("./_variants");
 
 // Tentativa de cupom tem limite por IP (e por conta, quando logado):
 // código de cupom não pode ser adivinhado testando sem parar.
@@ -68,7 +69,9 @@ module.exports = async (req, res) => {
     const id = String((it && it.id) || "").trim();
     const qty = Math.min(10, Math.max(1, Number(it && it.quantity) || 1));
     if (/^[A-Za-z0-9_-]{1,80}$/.test(id)) {
-      const prev = wanted.get(id) || { qty: 0, target: null, renewOfItemId: null };
+      const variantName = String((it && it.variant) || "").trim().slice(0, 60) || null;
+      const key = id + "|" + (variantName || "").toLowerCase();
+      const prev = wanted.get(key) || { id, variantName, qty: 0, target: null, renewOfItemId: null };
       prev.qty += qty;
       if (it && it.target) prev.target = String(it.target);
       // Renovação IPTV em um clique: item antigo entregue que este
@@ -76,7 +79,7 @@ module.exports = async (req, res) => {
       if (it && /^[0-9a-f-]{36}$/i.test(String(it.renewOfItemId || ""))) {
         prev.renewOfItemId = String(it.renewOfItemId);
       }
-      wanted.set(id, prev);
+      wanted.set(key, prev);
     }
   }
   if (!wanted.size) return send(res, 400, { error: "empty_cart" });
@@ -88,14 +91,26 @@ module.exports = async (req, res) => {
         "Muitas tentativas de cupom. Aguarde alguns minutos e tente de novo.");
     }
     try {
-      const ids = [...wanted.keys()].join(",");
-      const rows = await db(`products?id=in.(${ids})&active=eq.true&select=id,name,price,delivery_type,iptv_provider_id`);
-      if (!rows || rows.length !== wanted.size) return send(res, 409, { error: "product_unavailable" });
-      if (rows.some((r) => isGranorbitProduct(r) && !wanted.get(r.id).renewOfItemId)) {
+      const ids = [...new Set([...wanted.values()].map((w) => w.id))].join(",");
+      let rows;
+      try {
+        rows = await db(`products?id=in.(${ids})&active=eq.true&select=id,name,price,variants,delivery_type,iptv_provider_id`);
+      } catch (err) {
+        if (!err || ![400, 404].includes(err.status)) throw err;
+        rows = await db(`products?id=in.(${ids})&active=eq.true&select=id,name,price,delivery_type,iptv_provider_id`);
+      }
+      const byId = new Map((rows || []).map((r) => [r.id, r]));
+      if ([...wanted.values()].some((w) => !byId.has(w.id))) return send(res, 409, { error: "product_unavailable" });
+      if ([...wanted.values()].some((w) => isGranorbitProduct(byId.get(w.id)) && !w.renewOfItemId)) {
         return send(res, 409, { error: "product_unavailable", message: "Este plano não está mais à venda. Veja os planos IPTV Warez na loja." });
       }
-      const subtotalCents = rows.reduce(
-        (sum, r) => sum + Math.round(Number(r.price) * 100) * wanted.get(r.id).qty, 0);
+      let subtotalCents = 0;
+      for (const w of wanted.values()) {
+        const r = byId.get(w.id);
+        const { variant } = resolveVariant(r, w.variantName);
+        if (w.variantName && !variant) return send(res, 409, { error: "variant_unavailable", product: r.name, message: "Esta opção não está mais disponível. Escolha outra no produto." });
+        subtotalCents += Math.round(Number(variant ? variant.price : r.price) * 100) * w.qty;
+      }
       const loaded = await loadCoupon(body.couponCode);
       if (loaded.error) return couponError(res, loaded);
       const result = computeCouponDiscount(loaded.coupon, subtotalCents);
@@ -115,18 +130,37 @@ module.exports = async (req, res) => {
   let couponCodeForCleanup = null;
   let couponClaimed = false;
   try {
-    const ids = [...wanted.keys()].join(",");
-    const productCols = "id,name,price,stock,delivery_type,delivery_message,smm_provider_url,smm_service_id,smm_quantity,smm_min_quantity,smm_max_quantity,iptv_plan_id,iptv_package_iptv,iptv_package_p2p,iptv_duration_days,iptv_connections,iptv_access_nexus";
+    const ids = [...new Set([...wanted.values()].map((w) => w.id))].join(",");
+    const productCols = "id,name,price,variants,stock,delivery_type,delivery_message,smm_provider_url,smm_service_id,smm_quantity,smm_min_quantity,smm_max_quantity,iptv_plan_id,iptv_package_iptv,iptv_package_p2p,iptv_duration_days,iptv_connections,iptv_access_nexus";
     let products;
     try {
       products = await db(`products?id=in.(${ids})&active=eq.true&select=${productCols},iptv_provider_id`);
     } catch (err) {
-      // Migration multi-servidor pendente: segue no provedor padrão.
+      // Migration pendente (multi-servidor ou variantes): segue sem as
+      // colunas novas; produto sem variante compra igual a hoje.
       if (!err || ![400, 404].includes(err.status)) throw err;
-      products = await db(`products?id=in.(${ids})&active=eq.true&select=${productCols}`);
+      products = await db(`products?id=in.(${ids})&active=eq.true&select=${productCols.replace("variants,", "")}`);
     }
-    if (products.length !== wanted.size) {
+    const productById = new Map(products.map((p) => [p.id, p]));
+    if ([...wanted.values()].some((w) => !productById.has(w.id))) {
       return send(res, 409, { error: "product_unavailable" });
+    }
+    // Uma linha por item do carrinho (mesmo produto em variantes
+    // diferentes vira linhas separadas, cada uma com seu preço).
+    products = [...wanted.values()].map((w) => {
+      const base = productById.get(w.id);
+      const { variant } = resolveVariant(base, w.variantName);
+      return { ...base, _wanted: w, variant, variantName: variant ? variant.name : null,
+        price: variant ? variant.price : base.price };
+    });
+    if (products.some((p) => p._wanted.variantName && !p.variant)) {
+      const bad = products.find((p) => p._wanted.variantName && !p.variant);
+      return send(res, 409, { error: "variant_unavailable", product: bad.name,
+        message: "Esta opção não está mais disponível. Escolha outra no produto." });
+    }
+    if (products.some((p) => p.variant && p.variant.stock !== null && p.variant.stock < p._wanted.qty)) {
+      const bad = products.find((p) => p.variant && p.variant.stock !== null && p.variant.stock < p._wanted.qty);
+      return send(res, 409, { error: "out_of_stock", product: `${bad.name} — ${bad.variantName}` });
     }
 
     // API (SMM) products: need the provider key, a configured service and
@@ -136,11 +170,11 @@ module.exports = async (req, res) => {
       if (!smmConfigured()) {
         return send(res, 409, { error: "smm_not_configured", product: p.name });
       }
-      const totalQty = providerQuantity(p, wanted.get(p.id).qty);
+      const totalQty = providerQuantity(p, p._wanted.qty);
       if (!totalQty) {
         return send(res, 409, { error: "smm_product_unconfigured", product: p.name });
       }
-      const target = normalizeTarget(wanted.get(p.id).target);
+      const target = normalizeTarget(p._wanted.target);
       if (!target) {
         return send(res, 400, { error: "missing_target", product: p.name });
       }
@@ -151,7 +185,7 @@ module.exports = async (req, res) => {
     // Venda nova IPTV só Warez. Granorbit só passa como renovação de
     // acesso já entregue, validada abaixo (dono, entregue, mesmo servidor).
     for (const p of products) {
-      if (isGranorbitProduct(p) && !wanted.get(p.id).renewOfItemId) {
+      if (isGranorbitProduct(p) && !p._wanted.renewOfItemId) {
         return send(res, 409, { error: "product_unavailable", product: p.name,
           message: "Este plano não está mais à venda. Veja os planos IPTV Warez na loja." });
       }
@@ -179,7 +213,7 @@ module.exports = async (req, res) => {
       if (!String(p.delivery_message || "").trim()) {
         return send(res, 409, { error: "delivery_message_missing", product: p.name });
       }
-      if (Number(p.stock || 0) < wanted.get(p.id).qty) {
+      if (Number(p.stock || 0) < p._wanted.qty) {
         return send(res, 409, { error: "out_of_stock", product: p.name });
       }
     }
@@ -189,7 +223,7 @@ module.exports = async (req, res) => {
       return send(res, 409, { error: "product_unavailable" });
     }
     const subtotalCents = products.reduce(
-      (sum, p) => sum + p.price_cents * wanted.get(p.id).qty, 0);
+      (sum, p) => sum + p.price_cents * p._wanted.qty, 0);
     // Cupom validado no servidor, sobre os preços do banco. Total final
     // nunca abaixo de R$ 1,00 (regra em _coupon.js).
     let discountCents = 0;
@@ -213,7 +247,7 @@ module.exports = async (req, res) => {
     // Qualquer divergência recusa o pedido inteiro (nunca cria outro
     // acesso achando que renovou).
     for (const p of products) {
-      const renewOfItemId = wanted.get(p.id).renewOfItemId;
+      const renewOfItemId = p._wanted.renewOfItemId;
       if (!renewOfItemId) continue;
       if (p.delivery_type !== "iptv") {
         return send(res, 409, { error: "iptv_renew_invalid", product: p.name,
@@ -296,9 +330,10 @@ module.exports = async (req, res) => {
     const orderItemRows = products.map((p) => ({
         order_id: order.id,
         product_id: p.id,
-        name_snapshot: p.name,
+        name_snapshot: p.variantName ? `${p.name} — ${p.variantName}` : p.name,
+        variant_name: p.variantName,
         price_cents: p.price_cents,
-        quantity: wanted.get(p.id).qty,
+        quantity: p._wanted.qty,
         delivery_type: p.delivery_type,
         delivery_target: p.delivery_type === "api" ? p.delivery_target : null,
         provider_url: p.delivery_type === "api" ? (p.smm_provider_url || null) : null,
@@ -319,7 +354,7 @@ module.exports = async (req, res) => {
       if (!err || ![400, 404].includes(err.status)) throw err;
       await db("order_items", {
         method: "POST",
-        body: JSON.stringify(orderItemRows.map(({ iptv_provider_id, renew_of_item_id, ...rest }) => rest)),
+        body: JSON.stringify(orderItemRows.map(({ iptv_provider_id, renew_of_item_id, variant_name, ...rest }) => rest)),
       });
     }
 

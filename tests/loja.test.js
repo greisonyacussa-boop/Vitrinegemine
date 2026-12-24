@@ -137,7 +137,7 @@ test("entrega automática por mensagem: campo, view sem vazar, fulfilment e chec
   }
   const checkout = read("api/checkout.js");
   assert.ok(checkout.includes("delivery_message_missing"));
-  assert.ok(checkout.includes("Number(p.stock || 0) < wanted.get(p.id).qty"));
+  assert.ok(checkout.includes("Number(p.stock || 0) < p._wanted.qty"));
   assert.ok(!checkout.includes("delivery_stock"));
   const html = read("index.html");
   assert.ok(html.includes('id="prodDeliveryMessage"'));
