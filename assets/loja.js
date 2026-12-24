@@ -1380,8 +1380,8 @@
     const warez=order && (order.order_items||[]).some((it)=>it.delivery_type==='iptv' && it.delivery_status==='delivered' && (!it.iptv_provider_id || it.iptv_provider_id==='wmanage'));
     if(!warez){ box.innerHTML=''; return; }
     const apps=['Max Player','BrasilIPTV','HDPlayer','SeePlayer','Flex Player'];
-    box.innerHTML=`<form onsubmit="activateIptvApp(event)" class="mt-4 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 p-4 space-y-2">
-      <p class="text-sm font-bold text-cyan-200">Ativar aplicativo na TV</p>
+    box.innerHTML=`<form onsubmit="activateIptvApp(event)" class="iptv-activate-box mt-4 rounded-2xl border p-4 space-y-2">
+      <p class="iptv-activate-title text-sm font-bold">Ativar aplicativo na TV</p>
       <p class="text-xs text-gray-300">Abra o app na TV, escolha ele abaixo e informe o MAC/código do dispositivo (e a device key, se o app mostrar).</p>
       <div class="grid sm:grid-cols-2 gap-2">
         <select id="iptvApp" class="bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white">${apps.map((a)=>`<option>${a}</option>`).join('')}</select>

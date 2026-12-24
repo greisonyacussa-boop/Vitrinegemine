@@ -6,4 +6,8 @@ test('tema claro entrega/chat contraste e largura',()=>{
  assert.match(html,/\.delivery-box \{[^}]*max-width: 640px/);
  assert.match(js,/delivery-box/);assert.match(js,/chat-bubble-system/);
  assert.doesNotMatch(js,/text-emerald-100 break-all/);
+ assert.match(html,/data-theme="light"\] \.chat-bubble-system \*/);
+ assert.match(html,/data-theme="light"\] \.iptv-activate-title/);
+ assert.match(js,/iptv-activate-box/);assert.match(js,/iptv-activate-title/);
+ assert.doesNotMatch(js,/text-cyan-200">Ativar aplicativo/);
 });
