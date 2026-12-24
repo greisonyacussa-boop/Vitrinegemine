@@ -47,11 +47,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <!-- Ícones Font Awesome -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+  <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'" />
+  <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" /></noscript>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Supabase JS v2 via CDN -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -126,6 +129,7 @@
     .card-glow:hover { transform: translateY(-3px); }
     @keyframes uv-shimmer { from { transform: translateX(-100%);} to { transform: translateX(100%);} }
     .skeleton-card { position: relative; }
+    .product-card { content-visibility: auto; contain-intrinsic-size: auto 420px; }
     .skeleton-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.07) 50%, transparent 70%); animation: uv-shimmer 1.4s infinite; pointer-events: none; }
     #backToTopBtn { opacity: 0; pointer-events: none; transform: translateY(8px); transition: opacity .25s ease, transform .25s ease; }
     #backToTopBtn.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
@@ -2987,13 +2991,17 @@
       if (isCloudMode && supabaseClient) {
         try {
           // Admin de verdade: perfil com is_admin (cliente logado não é admin)
-          if (typeof refreshAdminFlag === 'function') await refreshAdminFlag();
+          if (typeof refreshAdminFlag === 'function') refreshAdminFlag().catch(() => {});
 
           // Busca produtos no Supabase (view com estoque/mensagem configurada;
           // se a migration da loja ainda não rodou, cai para a tabela)
-          let { data: dbProducts, error: prodErr } = await supabaseClient
+          const catalogPromise = supabaseClient
             .from('public_catalog')
-            .select('*');
+            .select('id,name,category,description,base_price,price,variants,stock,badge,icon,image,video_url,active,created_at,delivery_type,smm_provider_url,smm_service_id,smm_quantity,smm_min_quantity,smm_max_quantity,iptv_provider_id,iptv_plan_id,iptv_duration_days,iptv_connections,iptv_package_iptv,iptv_package_p2p,iptv_access_nexus,has_delivery_message,available_stock,rating_avg,rating_count');
+          const settingsPromise = supabaseClient
+            .from('store_settings').select('*').eq('id', 1).maybeSingle();
+          const categoriesPromise = loadCatalogCategories().catch(() => {});
+          let { data: dbProducts, error: prodErr } = await catalogPromise;
           if (prodErr) {
             ({ data: dbProducts, error: prodErr } = await supabaseClient
               .from('products')
@@ -3012,19 +3020,14 @@
             products = JSON.parse(JSON.stringify(DEFAULT_PRODUCTS));
           }
 
-          // Busca configurações no Supabase (id = 1)
-          const { data: dbSettings, error: setErr } = await supabaseClient
-            .from('store_settings')
-            .select('*')
-            .eq('id', 1)
-            .maybeSingle();
+          const { data: dbSettings, error: setErr } = await settingsPromise;
 
           if (!setErr && dbSettings) {
             settings = mapSettingsFromDB(dbSettings);
           } else {
             settings = { ...DEFAULT_SETTINGS };
           }
-          await loadCatalogCategories();
+          await categoriesPromise;
           cacheCatalog();
           return;
         } catch (err) {
@@ -4261,7 +4264,7 @@
           const fallbackUrl = `https://placehold.co/600x360/13131f/7c3aed?text=${encodeURIComponent(p.name)}`;
           const iconClass = (p.icon || 'fa-bolt').includes(' ') ? p.icon : `fa-solid ${p.icon || 'fa-bolt'}`;
           const visualBlock = p.image
-            ? `<img src="${p.image}" alt="${p.name}" loading="lazy" decoding="async" width="600" height="360" onerror="this.onerror=null;this.src='${fallbackUrl}';" class="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-500" />`
+            ? `<img src="${p.image}" alt="${p.name}" loading="${idx < 4 ? 'eager' : 'lazy'}" ${idx < 4 ? 'fetchpriority="high"' : 'fetchpriority="low"'} decoding="async" width="600" height="360" onerror="this.onerror=null;this.src='${fallbackUrl}';" class="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-500" />`
             : `<div class="catalog-image-fallback w-full h-44 bg-gradient-to-br ${grad} flex items-center justify-center group-hover:scale-105 transition-transform duration-500">
                 <i class="${iconClass} text-5xl opacity-90 drop-shadow-lg"></i>
               </div>`;
@@ -5817,6 +5820,6 @@ create policy "Leitura publica settings" on public.store_settings for select usi
       }
     });
   </script>
-  <script src="assets/loja.js"></script>
+  <script defer src="assets/loja.js"></script>
 </body>
 </html>
