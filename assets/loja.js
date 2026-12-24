@@ -197,8 +197,8 @@
       const prod = products.find((x) => x.name === first.name_snapshot);
       const img = prod && prod.image ? `<img src="${esc(prod.image)}" alt="" loading="lazy" decoding="async" class="w-16 h-16 rounded-xl object-cover border border-white/10" onerror="this.style.display='none'" />` : `<span class="w-16 h-16 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300"><i class="fa-solid fa-bolt"></i></span>`;
       return `<tr class="border-t border-white/5 align-top">
-        <td class="py-5 pr-4"><div class="flex gap-4"><button onclick="openOrderProduct('${o.id}')" class="shrink-0" title="Ver produto">${img}</button><div><button onclick="openOrderProduct('${o.id}')" class="text-left text-base font-semibold text-white hover:text-violet-300">${esc(first.name_snapshot || 'Pedido')}${(o.order_items||[]).length > 1 ? ` +${o.order_items.length - 1} item(ns)` : ''}</button><p class="text-sm text-gray-500 mt-1">Pedido ${esc(String(o.id).slice(0, 8))}</p>
-        ${(o.order_items||[]).flatMap((it)=>(it.deliveries||[]).map((d)=>`<div class="mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3 mt-3"><p class="text-sm font-semibold text-emerald-300">Seu acesso:</p><p class="text-base text-emerald-100 break-all whitespace-pre-wrap select-all">${esc(d.content)}</p></div>`)).join('')}
+        <td class="py-5 pr-4"><div class="flex gap-4 min-w-0"><button onclick="openOrderProduct('${o.id}')" class="shrink-0" title="Ver produto">${img}</button><div><button onclick="openOrderProduct('${o.id}')" class="text-left text-base font-semibold text-white hover:text-violet-300">${esc(first.name_snapshot || 'Pedido')}${(o.order_items||[]).length > 1 ? ` +${o.order_items.length - 1} item(ns)` : ''}</button><p class="text-sm text-gray-500 mt-1">Pedido ${esc(String(o.id).slice(0, 8))}</p>
+        ${(o.order_items||[]).flatMap((it)=>(it.deliveries||[]).map((d)=>`<div class="delivery-box mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3 mt-3"><p class="text-sm font-semibold text-emerald-300">Seu acesso:</p><p class="text-base text-emerald-100 delivery-text whitespace-pre-wrap select-all">${esc(d.content)}</p></div>`)).join('')}
         ${(o.order_items||[]).map((it)=>renewIptvHtml(o,it)).join('')}
         ${(o.order_items||[]).map((it)=>reviewFormHtml(o,it)).join('')}
         </div></div></td>
@@ -245,9 +245,9 @@
             <p class="text-xs text-gray-200">${it.quantity}x ${esc(it.name_snapshot)}</p>
             <p class="text-[11px] text-gray-500">${esc(ITEM_STATUS[it.delivery_status] || it.delivery_status)}${it.delivery_type === 'api' && it.delivery_target ? ` • para: ${esc(it.delivery_target)}` : ''}${it.delivery_type === 'api' && it.provider_remains !== null && it.provider_remains !== undefined ? ` • faltam ${esc(it.provider_remains)}` : ''}</p>
             ${(it.deliveries || []).map((d) => `
-              <div class="mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-2">
+              <div class="delivery-box mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-2">
                 <p class="text-[11px] font-semibold text-emerald-300 mb-0.5">Seu acesso:</p>
-                <p class="text-xs text-emerald-100 break-all whitespace-pre-wrap select-all">${esc(d.content)}</p>
+                <p class="text-xs text-emerald-100 delivery-text whitespace-pre-wrap select-all">${esc(d.content)}</p>
               </div>`).join('')}
           </div>`).join('')}
       </div>`;
@@ -1370,9 +1370,9 @@
   function chatBubble(m) {
     const mine = m.sender_role === (isAdminAuthenticated ? 'admin' : 'customer');
     const label = m.sender_role==='system' ? 'UltraView • entrega' : m.sender_role==='admin' ? (isAdminAuthenticated ? 'Você • UltraView' : 'UltraView') : (isAdminAuthenticated ? 'Cliente' : 'Você');
-    return `<div class="${mine?'text-right':''}"><div class="inline-block max-w-[85%] text-left rounded-2xl px-5 py-3.5 leading-relaxed ${m.sender_role==='system'?'bg-emerald-500/10 border border-emerald-500/30 text-emerald-100':mine?'bg-violet-600 text-white':'bg-white/5 border border-white/10 text-gray-100'}">
+    return `<div class="${mine?'text-right':''}"><div class="chat-bubble inline-block text-left rounded-2xl px-5 py-3.5 leading-relaxed ${m.sender_role==='system'?'chat-bubble-system bg-emerald-500/10 border border-emerald-500/30 text-emerald-100':mine?'bg-violet-600 text-white':'chat-bubble-other bg-white/5 border border-white/10 text-gray-100'}">
       <p class="text-[10px] opacity-70 font-semibold">${label} • ${new Date(m.created_at).toLocaleString('pt-BR')}</p>
-      <p class="text-xs whitespace-pre-wrap break-all">${esc(m.content)}</p></div></div>`;
+      <p class="text-xs whitespace-pre-wrap chat-text">${esc(m.content)}</p></div></div>`;
   }
   function renderIptvActivateBox(orderId) {
     const box=document.getElementById('iptvActivateBox'); if(!box) return;
