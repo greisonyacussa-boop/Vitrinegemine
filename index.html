@@ -264,6 +264,37 @@
       #productPricingHeader { flex-wrap: wrap; gap: 8px; }
       #productPricingHeader button { min-height: 40px; }
     }
+
+    /* ===== Adaptação automática à tela (mobile/tablet/desktop) ===== */
+    img, video, iframe { max-width: 100%; }
+    #adminPanelModal, #adminPanelModal > div { max-width: 100%; box-sizing: border-box; }
+    #adminPanelModal input, #adminPanelModal select, #adminPanelModal textarea { min-width: 0; max-width: 100%; box-sizing: border-box; }
+    .admin-product-link { display: flex; align-items: center; gap: .75rem; min-width: 0; text-decoration: none; border-radius: .75rem; }
+    .admin-product-link:hover .admin-product-name { color: #67e8f9; text-decoration: underline; }
+    .admin-product-name { overflow-wrap: anywhere; }
+    #productDetailModal img, #productDetailModal video { height: clamp(220px, 55vw, 384px); }
+    #productDetailBody h4 { font-size: clamp(1.45rem, 5vw, 1.875rem); overflow-wrap: anywhere; }
+    #productDetailBody p { overflow-wrap: anywhere; }
+    @media (min-width: 768px) and (max-width: 1023px) {
+      #productsGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 767px) {
+      #adminTab-products .flex.flex-wrap.gap-2 { width: 100%; }
+      #adminTab-products select, #adminTab-products label { flex: 1 1 100%; justify-content: center; }
+      #adminBulkBar .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      /* Tabela de produtos vira cards: nada cortado nem sobreposto. */
+      #adminTab-products table, #adminTab-products tbody, #adminTab-products tr, #adminTab-products td { display: block; width: 100%; box-sizing: border-box; }
+      #adminTab-products thead { display: none; }
+      #adminTab-products tbody tr { padding: .75rem 1rem; border-bottom: 1px solid rgba(255,255,255,.08); }
+      #adminTab-products td { padding: .35rem 0; text-align: left !important; }
+      #adminTab-products td[data-label]::before { content: attr(data-label); display: block; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #9ca3af; margin-bottom: .2rem; }
+      #adminTab-products td .justify-center { justify-content: flex-start; }
+      #adminProductsPager button { flex: 1; }
+    }
+    @media (max-width: 479px) {
+      #adminBulkBar .grid { grid-template-columns: minmax(0, 1fr); }
+      #productDetailModal > div { padding: 1rem; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-brand-bg text-gray-100 antialiased selection:bg-violet-600 selection:text-white">
@@ -4753,17 +4784,18 @@
             <tr class="hover:bg-white/[0.02] transition">
               <td class="py-3.5 px-4"><input type="checkbox" ${adminSelected.has(p.id) ? 'checked' : ''} onchange="toggleAdminSelect('${p.id}', this.checked)" class="accent-violet-600" /></td>
               <td class="py-3.5 px-4">
-                <div class="flex items-center gap-3">
+                <a class="admin-product-link" href="/?produto=${encodeURIComponent(p.id)}" target="_blank" rel="noopener" title="Ver anúncio do produto">
                   ${adminThumb}
-                  <div>
-                    <div class="font-semibold text-white">${p.name}</div>
+                  <div class="min-w-0">
+                    <div class="admin-product-name font-semibold text-white">${p.name}</div>
                     ${p.badge ? `<span class="text-[10px] font-bold text-violet-300 bg-violet-500/20 px-2 py-0.5 rounded-full">${p.badge}</span>` : ''}
+                    <span class="block text-[11px] font-semibold text-cyan-300">Ver anúncio <i class="fa-solid fa-arrow-up-right-from-square"></i></span>
                   </div>
-                </div>
+                </a>
               </td>
-              <td class="py-3.5 px-4 text-gray-300 text-xs">${escapeCategoryText(p.category)}</td>
-              <td class="py-3.5 px-4 font-bold text-emerald-400">${formatBRL(p.price)}</td>
-              <td class="py-3.5 px-4">
+              <td data-label="Categoria" class="py-3.5 px-4 text-gray-300 text-xs">${escapeCategoryText(p.category)}</td>
+              <td data-label="Preço" class="py-3.5 px-4 font-bold text-emerald-400">${formatBRL(p.price)}</td>
+              <td data-label="Estoque" class="py-3.5 px-4">
                 <div class="flex items-center justify-center gap-1.5">
                   <button onclick="adjustStock('${p.id}', -1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
                     <i class="fa-solid fa-minus"></i>
@@ -4780,7 +4812,7 @@
                   </button>
                 </div>
               </td>
-              <td class="py-3.5 px-4 text-center">
+              <td data-label="Status" class="py-3.5 px-4 text-center">
                 <button
                   onclick="toggleProductStatus('${p.id}')"
                   class="px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
@@ -4792,8 +4824,9 @@
                   ${p.active ? 'Ativo' : 'Oculto'}
                 </button>
               </td>
-              <td class="py-3.5 px-4 text-right">
+              <td data-label="Ações" class="py-3.5 px-4 text-right">
                 <div class="inline-flex items-center gap-1.5">
+                  <a href="/?produto=${encodeURIComponent(p.id)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 text-cyan-300 text-xs font-semibold transition" title="Ver anúncio do produto"><i class="fa-solid fa-eye"></i></a>
                   <button onclick="openProductForm('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/30 text-violet-300 text-xs font-semibold transition" title="Editar produto">
                     <i class="fa-solid fa-pen"></i>
                   </button>
