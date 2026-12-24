@@ -72,3 +72,14 @@ test("migration cria colunas e expõe variantes no catálogo", () => {
   assert.match(sql, /p\.variants/);
   assert.doesNotMatch(sql, /p\.delivery_message,/);
 });
+
+test("admin: nome da opção em linha própria, obrigatório e sem sobreposição", () => {
+  const html = read("index.html");
+  assert.match(html, /Nome da opção \*/);
+  assert.match(html, /placeholder="Ex\.: Mensal, Bimestral ou Anual"/);
+  assert.match(html, /data-variant="name" maxlength="60" required/);
+  assert.match(html, /sm:col-span-2 p-4 rounded-xl bg-cyan-500\/10/);
+  assert.match(html, /variant-row rounded-xl border/);
+  assert.doesNotMatch(html, /variant-row grid grid-cols-2/);
+  assert.match(html, /escreva o nome da opção \(ex\.: Mensal\)/);
+});

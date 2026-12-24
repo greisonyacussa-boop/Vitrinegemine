@@ -1074,7 +1074,7 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div class="p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/25 space-y-3">
+        <div class="sm:col-span-2 p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/25 space-y-3">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">Variantes / opções (opcional)</span>
             <button type="button" onclick="addVariantRow()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold"><i class="fa-solid fa-plus"></i> Adicionar variante</button>
@@ -5103,17 +5103,23 @@
     function variantRowHtml(v) {
       v = v || {};
       const escAttr = (x) => String(x ?? '').replace(/"/g, '&quot;');
-      return `<div class="variant-row grid grid-cols-2 sm:grid-cols-[1fr_110px_110px_90px_auto] gap-2 items-end">
-        <label class="block text-[11px] text-gray-300">Nome<input data-variant="name" maxlength="60" value="${escAttr(v.name)}" placeholder="Ex: Mensal" class="mt-1 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" /></label>
-        <label class="block text-[11px] text-gray-300">Preço (R$)<input data-variant="price" type="number" step="0.01" min="0" value="${escAttr(v.price)}" placeholder="49.90" class="mt-1 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" /></label>
-        <label class="block text-[11px] text-gray-300">Preço antigo<input data-variant="basePrice" type="number" step="0.01" min="0" value="${escAttr(v.basePrice)}" placeholder="Opcional" class="mt-1 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" /></label>
-        <label class="block text-[11px] text-gray-300">Estoque<input data-variant="stock" type="number" min="0" value="${escAttr(v.stock)}" placeholder="Opcional" class="mt-1 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" /></label>
-        <button type="button" onclick="this.closest('.variant-row').remove()" aria-label="Remover variante" class="min-h-[40px] px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-sm"><i class="fa-solid fa-trash"></i></button>
+      return `<div class="variant-row rounded-xl border border-cyan-400/25 bg-black/25 p-3 space-y-3">
+        <div class="flex items-end gap-2">
+          <label class="block flex-1 min-w-0 text-xs font-semibold text-cyan-200">Nome da opção *
+            <input data-variant="name" maxlength="60" required value="${escAttr(v.name)}" placeholder="Ex.: Mensal, Bimestral ou Anual" class="mt-1 w-full min-w-0 bg-[#0a0a0f] border border-cyan-400/40 rounded-xl px-3 py-2.5 text-sm font-semibold text-white" />
+          </label>
+          <button type="button" onclick="this.closest('.variant-row').remove()" aria-label="Remover variante" title="Remover variante" class="shrink-0 min-h-[42px] px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-sm"><i class="fa-solid fa-trash"></i></button>
+        </div>
+        <div class="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2">
+          <label class="block min-w-0 text-[11px] text-gray-300">Preço (R$) *<input data-variant="price" type="number" step="0.01" min="0" required value="${escAttr(v.price)}" placeholder="Ex.: 49.90" class="mt-1 w-full min-w-0 bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" /></label>
+          <label class="block min-w-0 text-[11px] text-gray-300">Preço antigo (opcional)<input data-variant="basePrice" type="number" step="0.01" min="0" value="${escAttr(v.basePrice)}" placeholder="Opcional" class="mt-1 w-full min-w-0 bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" /></label>
+          <label class="block min-w-0 text-[11px] text-gray-300">Estoque (opcional)<input data-variant="stock" type="number" min="0" value="${escAttr(v.stock)}" placeholder="Opcional" class="mt-1 w-full min-w-0 bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" /></label>
+        </div>
       </div>`;
     }
     function addVariantRow(v) {
       const box = document.getElementById('variantRows');
-      if (box) box.insertAdjacentHTML('beforeend', variantRowHtml(v));
+      if (box) { box.insertAdjacentHTML('beforeend', variantRowHtml(v)); if (!v) box.lastElementChild.querySelector('[data-variant="name"]').focus(); }
     }
     function renderVariantRows(variants) {
       const box = document.getElementById('variantRows');
@@ -5381,7 +5387,10 @@
 
       const rawVariants = collectVariantRows();
       if (rawVariants.some((v) => !v.name.trim() || !(v.price > 0))) {
-        showToast('Variante incompleta: cada variante precisa de nome e preço. Complete ou remova a linha.', 'error');
+        showToast('Variante incompleta: escreva o nome da opção (ex.: Mensal) e o preço, ou remova a variante.', 'error');
+        const badRow = [...document.querySelectorAll('#variantRows .variant-row')].find((row) => !row.querySelector('[data-variant="name"]').value.trim() || !(parseFloat(row.querySelector('[data-variant="price"]').value) > 0));
+        const badField = badRow && (!badRow.querySelector('[data-variant="name"]').value.trim() ? badRow.querySelector('[data-variant="name"]') : badRow.querySelector('[data-variant="price"]'));
+        if (badField) { badField.scrollIntoView({ behavior: 'smooth', block: 'center' }); badField.focus(); }
         return;
       }
       if (data.videoUrl && !youtubeVideoId(data.videoUrl)) {
