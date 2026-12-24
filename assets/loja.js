@@ -195,7 +195,7 @@
     const rows = list.map((o) => {
       const first = (o.order_items || [])[0] || {};
       const prod = products.find((x) => x.name === first.name_snapshot);
-      const img = prod && prod.image ? `<img src="${esc(prod.image)}" alt="" class="w-16 h-16 rounded-xl object-cover border border-white/10" onerror="this.style.display='none'" />` : `<span class="w-16 h-16 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300"><i class="fa-solid fa-bolt"></i></span>`;
+      const img = prod && prod.image ? `<img src="${esc(prod.image)}" alt="" loading="lazy" decoding="async" class="w-16 h-16 rounded-xl object-cover border border-white/10" onerror="this.style.display='none'" />` : `<span class="w-16 h-16 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-300"><i class="fa-solid fa-bolt"></i></span>`;
       return `<tr class="border-t border-white/5 align-top">
         <td class="py-5 pr-4"><div class="flex gap-4"><button onclick="openOrderProduct('${o.id}')" class="shrink-0" title="Ver produto">${img}</button><div><button onclick="openOrderProduct('${o.id}')" class="text-left text-base font-semibold text-white hover:text-violet-300">${esc(first.name_snapshot || 'Pedido')}${(o.order_items||[]).length > 1 ? ` +${o.order_items.length - 1} item(ns)` : ''}</button><p class="text-sm text-gray-500 mt-1">Pedido ${esc(String(o.id).slice(0, 8))}</p>
         ${(o.order_items||[]).flatMap((it)=>(it.deliveries||[]).map((d)=>`<div class="mt-1.5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3 mt-3"><p class="text-sm font-semibold text-emerald-300">Seu acesso:</p><p class="text-base text-emerald-100 break-all whitespace-pre-wrap select-all">${esc(d.content)}</p></div>`)).join('')}
@@ -1437,7 +1437,7 @@
   // ---- Home estilo marketplace: categorias, destaques, mais procurados ----
   function sectionCard(p) {
     const out = typeof effectiveStock === 'function' && effectiveStock(p) <= 0;
-    const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" class="w-full h-32 object-cover" onerror="this.style.display='none'" />`
+    const img = p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy" decoding="async" class="w-full h-32 object-cover" onerror="this.style.display='none'" />`
       : `<div class="w-full h-32 bg-gradient-to-br from-violet-600/30 to-cyan-600/20 flex items-center justify-center text-violet-300 text-3xl"><i class="fa-solid fa-bolt"></i></div>`;
     return `<article class="product-card card-glow relative min-w-[220px] max-w-[220px] bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden hover:border-violet-500/40">
       <div class="cursor-pointer" onclick="openProductDetailById('${p.id}')" title="Ver produto" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductDetailById('${p.id}')}">${img}</div>
@@ -3069,8 +3069,7 @@
     setTimeout(() => { linkPendingReferral(); refreshLoyalty(); }, 1200);
     window.refreshAccountTopLabel();
     if (isCloudMode && supabaseClient) supabaseClient.auth.onAuthStateChange(() => window.refreshAccountTopLabel());
-    renderMarketplaceSections();
-    setTimeout(renderMarketplaceSections, 1500);
+    // renderStoreProducts já renderiza as seções; sem render duplicado aqui.
     // Push pendente de evento gravado sem despacho (ex.: aba fechada no
     // meio) sai na próxima abertura de qualquer conta logada.
     setTimeout(() => window.dispatchPushNotifications(), 2500);

@@ -12,7 +12,7 @@ test('catálogo pagina em 24 e carrega ao rolar', () => {
 });
 test('skeleton, lazy com dimensões, debounce e cache', () => {
   assert.match(html, /animate-pulse/);
-  assert.match(html, /loading="lazy" decoding="async" width="600" height="360"/);
+  assert.match(html, /idx < 4 \? 'eager' : 'lazy'/);
   assert.match(html, /searchDebounceTimer = setTimeout/);
   assert.match(html, /ultraview_catalog_cache_v1/);
 });
