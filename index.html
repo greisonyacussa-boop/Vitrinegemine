@@ -184,6 +184,15 @@
     .automatic-delivery-filter { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .55rem .85rem; border: 1px solid #10b98166; border-radius: .75rem; color: #6ee7b7; background: #10b98112; font-size: .8rem; font-weight: 700; }
     .automatic-delivery-filter[aria-pressed="true"] { color: #fff; background: #047857; border-color: #10b981; }
     .automatic-delivery-filter:focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
+    .delivery-box { width: 100%; max-width: 640px; min-width: min(300px, 100%); box-sizing: border-box; }
+    .delivery-text, .chat-text { overflow-wrap: anywhere; word-break: normal; }
+    .chat-bubble { width: fit-content; max-width: min(85%, 640px); min-width: min(280px, 100%); box-sizing: border-box; }
+    .chat-bubble-system { width: min(100%, 640px); }
+    @media (max-width: 640px) { .chat-bubble { max-width: 92%; } .delivery-box { min-width: 0; } }
+    html[data-theme="light"] .delivery-box, html[data-theme="light"] .chat-bubble-system { background-color: #ecfdf5 !important; border-color: #6ee7b7 !important; color: #064e3b !important; }
+    html[data-theme="light"] .delivery-box .text-emerald-300, html[data-theme="light"] .chat-bubble-system .text-emerald-300 { color: #047857 !important; }
+    html[data-theme="light"] .delivery-box .text-emerald-100, html[data-theme="light"] .chat-bubble-system.text-emerald-100, html[data-theme="light"] .chat-bubble-system .text-emerald-100 { color: #064e3b !important; }
+    html[data-theme="light"] .chat-bubble-other { background-color: #ffffff !important; border-color: #e5e7eb !important; color: #111827 !important; }
     html[data-theme="light"] .automatic-delivery-badge, html[data-theme="light"] .automatic-delivery-filter { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
     html[data-theme="light"] .automatic-delivery-filter[aria-pressed="true"] { color: #fff; background: #047857; border-color: #047857; }
     /* Navegação compacta da vitrine (sem os carrosséis redundantes). */
