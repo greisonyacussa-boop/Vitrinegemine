@@ -170,6 +170,30 @@
     html[data-theme="light"] input::placeholder, html[data-theme="light"] textarea::placeholder { color: #4b5563 !important; opacity: 1; }
     html[data-theme="light"] select option { color: #111827; background-color: #ffffff; }
     html[data-theme="light"] input:-webkit-autofill { -webkit-text-fill-color: #111827; -webkit-box-shadow: 0 0 0 1000px #ffffff inset; }
+    /* Modal cadastro/edição produto: especificidade máxima no tema claro,
+       texto digitado e categoria selecionada sempre escuros. */
+    html[data-theme="light"] #productFormModal #productEditorFields input,
+    html[data-theme="light"] #productFormModal #productEditorFields select,
+    html[data-theme="light"] #productFormModal #productEditorFields textarea,
+    html.light #productFormModal #productEditorFields input,
+    html.light #productFormModal #productEditorFields select,
+    html.light #productFormModal #productEditorFields textarea {
+      color: #111827 !important;
+      -webkit-text-fill-color: #111827 !important;
+      caret-color: #111827 !important;
+      background-color: #ffffff !important;
+    }
+    html[data-theme="light"] #productFormModal #productEditorFields select option,
+    html.light #productFormModal #productEditorFields select option {
+      color: #111827 !important;
+      background-color: #ffffff !important;
+    }
+    html[data-theme="light"] #productFormModal #productEditorFields input::placeholder,
+    html[data-theme="light"] #productFormModal #productEditorFields textarea::placeholder {
+      color: #4b5563 !important;
+      -webkit-text-fill-color: #4b5563 !important;
+      opacity: 1 !important;
+    }
     html[data-theme="light"] .text-emerald-100, html[data-theme="light"] .text-emerald-200, html[data-theme="light"] .text-emerald-300, html[data-theme="light"] .text-emerald-400 { color: #047857 !important; }
     html[data-theme="light"] .text-cyan-200, html[data-theme="light"] .text-cyan-300, html[data-theme="light"] .text-cyan-400, html[data-theme="light"] .text-sky-300 { color: #0369a1 !important; }
     html[data-theme="light"] .text-violet-200, html[data-theme="light"] .text-violet-300, html[data-theme="light"] .text-violet-400 { color: #6d28d9 !important; }
