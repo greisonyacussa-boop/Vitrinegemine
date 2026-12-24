@@ -195,6 +195,16 @@
     html[data-theme="light"] .chat-bubble-other { background-color: #ffffff !important; border-color: #e5e7eb !important; color: #111827 !important; }
     html[data-theme="light"] .automatic-delivery-badge, html[data-theme="light"] .automatic-delivery-filter { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
     html[data-theme="light"] .automatic-delivery-filter[aria-pressed="true"] { color: #fff; background: #047857; border-color: #047857; }
+    /* Chat Admin/cliente: cor própria, sem depender de utilitário claro do Tailwind. */
+    .chat-bubble-system, .chat-bubble-system * { color: #d1fae5; }
+    .iptv-activate-box { background-color: rgba(8,145,178,.10); border-color: rgba(8,145,178,.35); }
+    .iptv-activate-title { color: #a5f3fc; }
+    html[data-theme="light"] .chat-bubble-system, html[data-theme="light"] .chat-bubble-system * { color: #064e3b !important; }
+    html[data-theme="light"] .delivery-box, html[data-theme="light"] .delivery-box * { color: #064e3b !important; }
+    html[data-theme="light"] .chat-bubble-other, html[data-theme="light"] .chat-bubble-other * { color: #111827 !important; }
+    html[data-theme="light"] .iptv-activate-box { background-color: #ecfeff !important; border-color: #67e8f9 !important; }
+    html[data-theme="light"] .iptv-activate-title { color: #155e75 !important; }
+    html[data-theme="light"] .iptv-activate-box .text-gray-300 { color: #374151 !important; }
     /* Navegação compacta da vitrine (sem os carrosséis redundantes). */
     #catalogControls, #categoryTabs, #catalogTitle { scroll-margin-top: 88px; }
     #categoryTabs { scrollbar-width: thin; }
@@ -5829,6 +5839,6 @@ create policy "Leitura publica settings" on public.store_settings for select usi
       }
     });
   </script>
-  <script defer src="assets/loja.js"></script>
+  <script defer src="assets/loja.js?v=20261224-admin-chat"></script>
 </body>
 </html>
