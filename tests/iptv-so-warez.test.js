@@ -34,8 +34,8 @@ test('vitrine, busca, destaques, detalhe e carrinho escondem Granorbit', () => {
 });
 
 test('checkout recusa venda nova Granorbit e preserva renovação entregue', () => {
-  assert.ok(checkout.includes('isGranorbitProduct(p) && !wanted.get(p.id).renewOfItemId'));
-  assert.ok(checkout.includes('isGranorbitProduct(r) && !wanted.get(r.id).renewOfItemId'));
+  assert.ok(checkout.includes('isGranorbitProduct(p) && !p._wanted.renewOfItemId'));
+  assert.ok(checkout.includes('isGranorbitProduct(byId.get(w.id)) && !w.renewOfItemId'));
   assert.ok(checkout.includes('Este plano não está mais à venda. Veja os planos IPTV Warez na loja.'));
   // Validação de renovação continua: dono, entregue, mesmo servidor.
   assert.ok(checkout.includes('original.delivery_status !== "delivered"'));

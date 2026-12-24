@@ -1074,6 +1074,15 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/25 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-cyan-300 uppercase tracking-wider">Variantes / opções (opcional)</span>
+            <button type="button" onclick="addVariantRow()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold"><i class="fa-solid fa-plus"></i> Adicionar variante</button>
+          </div>
+          <p class="text-[11px] text-gray-400">Ex.: Mensal, Bimestral, Anual. O cliente escolhe na compra e paga o preço da variante. Sem variantes, vale o Preço de Venda Final acima. Estoque da variante é opcional (vazio = usa o estoque do produto).</p>
+          <div id="variantRows" class="space-y-2"></div>
+        </div>
+
           <div>
             <label class="block text-xs font-semibold text-gray-300 mb-1.5">Estoque (unidades disponíveis) *</label>
             <input type="number" min="0" id="prodStock" required value="10" class="w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-violet-500" />
@@ -2781,6 +2790,7 @@
         description: row.description || '',
         basePrice: Number(row.base_price ?? row.basePrice ?? 0),
         price: Number(row.price ?? 0),
+        variants: normalizeVariants(row.variants),
         stock: Number(row.stock ?? 0),
         badge: row.badge || '',
         icon: row.icon || 'fa-bolt',
@@ -2818,6 +2828,7 @@
         description: p.description,
         base_price: Number(p.basePrice || 0),
         price: Number(p.price || 0),
+        variants: normalizeVariants(p.variants),
         stock: Number(p.stock || 0),
         badge: p.badge || '',
         icon: p.icon || 'fa-bolt',
@@ -2853,6 +2864,46 @@
         brandName: row.brand_name || DEFAULT_SETTINGS.brandName,
         heroSubtitle: row.hero_subtitle || DEFAULT_SETTINGS.heroSubtitle,
       };
+    }
+
+
+    // Variantes (Mensal, Bimestral...): [{name, price, basePrice, stock}].
+    function normalizeVariants(raw) {
+      let list = raw;
+      if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { return []; } }
+      if (!Array.isArray(list)) return [];
+      const seen = new Set(); const out = [];
+      for (const v of list) {
+        const name = String((v && v.name) || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+        const price = Number(v && v.price);
+        if (!name || !(price > 0) || seen.has(name.toLowerCase())) continue;
+        seen.add(name.toLowerCase());
+        const basePrice = Number(v.basePrice ?? v.base_price);
+        out.push({ name, price: Math.round(price * 100) / 100,
+          basePrice: basePrice > price ? Math.round(basePrice * 100) / 100 : null,
+          stock: v.stock === null || v.stock === undefined || v.stock === '' ? null : Math.max(0, Math.floor(Number(v.stock) || 0)) });
+        if (out.length >= 12) break;
+      }
+      return out;
+    }
+    function productVariants(p) { return normalizeVariants(p && p.variants); }
+    function findVariant(p, name) {
+      const list = productVariants(p);
+      if (!list.length) return null;
+      return list.find((v) => v.name.toLowerCase() === String(name || '').trim().toLowerCase()) || list[0];
+    }
+    function variantPrice(p, name) { const v = findVariant(p, name); return v ? v.price : Number(p.price || 0); }
+    function variantStockLimit(p, name) {
+      const v = findVariant(p, name);
+      const base = effectiveStock(p);
+      return v && v.stock !== null ? Math.min(base, v.stock) : base;
+    }
+    const selectedVariantByProduct = {};
+    function selectCardVariant(productId, selectEl) {
+      selectedVariantByProduct[productId] = selectEl.value;
+      const p = products.find((x) => x.id === productId);
+      const priceEl = document.getElementById('cardPrice-' + productId);
+      if (p && priceEl) priceEl.textContent = formatBRL(variantPrice(p, selectEl.value));
     }
 
     function effectiveStock(p) {
@@ -4211,11 +4262,12 @@
                 <div class="flex items-end justify-between gap-2">
                   <div>
                     ${discountPercent(p.basePrice, p.price) ? `<span class="block text-[11px] text-gray-500">De <s>${formatBRL(p.basePrice)}</s> por</span>` : ''}
-                    <span class="catalog-card-price text-2xl font-extrabold text-white tracking-tight">${formatBRL(p.price)}</span>
+                    <span id="cardPrice-${p.id}" class="catalog-card-price text-2xl font-extrabold text-white tracking-tight">${formatBRL(variantPrice(p, selectedVariantByProduct[p.id]))}</span>
                     ${discountPercent(p.basePrice, p.price) ? `<span class="ml-1.5 align-middle text-[11px] font-extrabold text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.5 rounded-full">-${discountPercent(p.basePrice, p.price)}%</span>` : ''}
                   </div>
                 </div>
 
+                ${productVariants(p).length ? `<label class="block text-[11px] font-semibold text-gray-400">Escolha a opção<select onchange="selectCardVariant('${p.id}', this)" class="mt-1 w-full bg-[#0a0a0f] border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white">${productVariants(p).map((v) => `<option value="${v.name.replace(/"/g, '&quot;')}" ${v.name === (selectedVariantByProduct[p.id] || productVariants(p)[0].name) ? 'selected' : ''} ${v.stock === 0 ? 'disabled' : ''}>${v.name} — ${formatBRL(v.price)}${v.stock === 0 ? ' (esgotado)' : ''}</option>`).join('')}</select></label>` : ''}
                 <button
                   onclick="addToCart('${p.id}')"
                   ${isOut ? 'disabled' : ''}
@@ -4251,43 +4303,46 @@
       }
     }
 
-    function addToCart(productId) {
+    function addToCart(productId, variantName) {
       const product = products.find((p) => p.id === productId);
       if (product && isGranorbitProduct(product)) {
         showToast('Este plano não está mais à venda. Veja os planos IPTV Warez na loja.', 'info');
         return;
       }
-      if (!product || effectiveStock(product) <= 0) {
+      const variant = product ? findVariant(product, variantName || selectedVariantByProduct[productId]) : null;
+      const limit = product ? variantStockLimit(product, variant && variant.name) : 0;
+      if (!product || limit <= 0) {
         showToast('Este produto está esgotado.', 'error');
         return;
       }
-
-      const existing = cart.find((item) => item.productId === productId);
+      const vName = variant ? variant.name : null;
+      const existing = cart.find((item) => item.productId === productId && (item.variant || null) === vName);
       if (existing) {
-        if (existing.qty >= effectiveStock(product)) {
-          showToast(`Limite de estoque atingido (${effectiveStock(product)} un.).`, 'info');
+        if (existing.qty >= limit) {
+          showToast(`Limite de estoque atingido (${limit} un.).`, 'info');
           return;
         }
         existing.qty += 1;
       } else {
-        cart.push({ productId, qty: 1 });
+        cart.push({ productId, qty: 1, variant: vName });
       }
 
       saveCart();
       updateCartBadge();
-      showToast(`${product.name} adicionado ao carrinho!`, 'success');
+      showToast(`${product.name}${vName ? ' — ' + vName : ''} adicionado ao carrinho!`, 'success');
     }
 
-    function updateCartQty(productId, delta) {
-      const item = cart.find((i) => i.productId === productId);
+    function updateCartQty(productId, delta, variantKey) {
+      const vName = variantKey ? decodeURIComponent(variantKey) : null;
+      const item = cart.find((i) => i.productId === productId && (i.variant || null) === vName);
       const product = products.find((p) => p.id === productId);
       if (!item || !product) return;
 
       const nextQty = item.qty + delta;
       if (nextQty <= 0) {
-        cart = cart.filter((i) => i.productId !== productId);
-      } else if (nextQty > effectiveStock(product)) {
-        showToast(`Estoque máximo disponível: ${effectiveStock(product)} unidade(s).`, 'info');
+        cart = cart.filter((i) => !(i.productId === productId && (i.variant || null) === vName));
+      } else if (nextQty > variantStockLimit(product, vName)) {
+        showToast(`Estoque máximo disponível: ${variantStockLimit(product, vName)} unidade(s).`, 'info');
         return;
       } else {
         item.qty = nextQty;
@@ -4298,15 +4353,17 @@
       renderCart();
     }
 
-    function setCartTarget(productId, value) {
-      const item = cart.find((i) => i.productId === productId);
+    function setCartTarget(productId, value, variantKey) {
+      const vName = variantKey ? decodeURIComponent(variantKey) : null;
+      const item = cart.find((i) => i.productId === productId && (i.variant || null) === vName);
       if (!item) return;
       item.target = value;
       saveCart();
     }
 
-    function removeFromCart(productId) {
-      cart = cart.filter((i) => i.productId !== productId);
+    function removeFromCart(productId, variantKey) {
+      const vName = variantKey ? decodeURIComponent(variantKey) : null;
+      cart = cart.filter((i) => !(i.productId === productId && (i.variant || null) === vName));
       saveCart();
       updateCartBadge();
       renderCart();
@@ -4323,11 +4380,12 @@
     function updateCartBadge() {
       // Limpa itens inválidos ou sem estoque
       cart = cart.filter((item) => {
-        const p = products.find((prod) => prod.id === item.productId && prod.active && effectiveStock(prod) > 0);
+        const p = products.find((prod) => prod.id === item.productId && prod.active && variantStockLimit(prod, item.variant) > 0);
         if (!p) return false;
+        if (productVariants(p).length && !productVariants(p).some((v) => v.name === item.variant)) item.variant = productVariants(p)[0].name;
         // Granorbit no carrinho antigo sai; renovação já entregue fica.
         if (isGranorbitProduct(p) && !item.renewOfItemId) return false;
-        if (item.qty > effectiveStock(p)) item.qty = effectiveStock(p);
+        if (item.qty > variantStockLimit(p, item.variant)) item.qty = variantStockLimit(p, item.variant);
         return true;
       });
       saveCart();
@@ -4369,7 +4427,8 @@
         .map((item) => {
           const p = products.find((prod) => prod.id === item.productId);
           if (!p) return '';
-          const subtotal = p.price * item.qty;
+          const unitPrice = variantPrice(p, item.variant);
+          const subtotal = unitPrice * item.qty;
           total += subtotal;
           const fallbackThumb = `https://placehold.co/100x100/13131f/7c3aed?text=${encodeURIComponent(p.name.slice(0, 2))}`;
           const thumbHTML = p.image
@@ -4381,21 +4440,21 @@
               <div class="flex items-center gap-3 min-w-0 flex-1">
                 ${thumbHTML}
                 <div class="min-w-0 flex-1">
-                  <h4 class="text-sm font-bold text-white truncate">${p.name}</h4>
-                  <p class="text-xs text-gray-400 mt-0.5">${formatBRL(p.price)} cada • ${p.deliveryType === 'api' ? 'Entrega automática via API' : p.deliveryType === 'iptv' ? 'Entrega automática IPTV' : p.deliveryType === 'auto' ? 'Entrega automática' : 'Entrega manual'}${item.renewOfItemId ? ' • <b class="text-emerald-300">Renovação do seu acesso atual</b>' : ''}</p>
-                  ${p.deliveryType === 'api' ? `<input type="text" placeholder="Link ou usuário (sem @) *" value="${(item.target || '').replace(/"/g, '&quot;')}" oninput="setCartTarget('${p.id}', this.value)" class="w-full mt-1.5 bg-[#0a0a0f] border border-cyan-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400" />` : ''}
+                  <h4 class="text-sm font-bold text-white truncate">${p.name}${item.variant ? ` — ${item.variant}` : ''}</h4>
+                  <p class="text-xs text-gray-400 mt-0.5">${formatBRL(unitPrice)} cada • ${p.deliveryType === 'api' ? 'Entrega automática via API' : p.deliveryType === 'iptv' ? 'Entrega automática IPTV' : p.deliveryType === 'auto' ? 'Entrega automática' : 'Entrega manual'}${item.renewOfItemId ? ' • <b class="text-emerald-300">Renovação do seu acesso atual</b>' : ''}</p>
+                  ${p.deliveryType === 'api' ? `<input type="text" placeholder="Link ou usuário (sem @) *" value="${(item.target || '').replace(/"/g, '&quot;')}" oninput="setCartTarget('${p.id}', this.value, '${encodeURIComponent(item.variant || '')}')" class="w-full mt-1.5 bg-[#0a0a0f] border border-cyan-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400" />` : ''}
                   <p class="text-xs font-bold text-emerald-400 mt-0.5">${formatBRL(subtotal)}</p>
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="updateCartQty('${p.id}', -1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
+                <button onclick="updateCartQty('${p.id}', -1, '${encodeURIComponent(item.variant || '')}')" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
                   <i class="fa-solid fa-minus"></i>
                 </button>
                 <span class="w-6 text-center text-sm font-bold text-white">${item.qty}</span>
-                <button onclick="updateCartQty('${p.id}', 1)" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
+                <button onclick="updateCartQty('${p.id}', 1, '${encodeURIComponent(item.variant || '')}')" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs flex items-center justify-center">
                   <i class="fa-solid fa-plus"></i>
                 </button>
-                <button onclick="removeFromCart('${p.id}')" class="w-7 h-7 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 text-xs flex items-center justify-center ml-0.5" title="Remover">
+                <button onclick="removeFromCart('${p.id}', '${encodeURIComponent(item.variant || '')}')" class="w-7 h-7 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-400 text-xs flex items-center justify-center ml-0.5" title="Remover">
                   <i class="fa-solid fa-trash"></i>
                 </button>
               </div>
@@ -5040,6 +5099,35 @@
       return data.publicUrl;
     }
 
+
+    function variantRowHtml(v) {
+      v = v || {};
+      const escAttr = (x) => String(x ?? '').replace(/"/g, '&quot;');
+      return `<div class="variant-row grid grid-cols-2 sm:grid-cols-[1fr_110px_110px_90px_auto] gap-2 items-end">
+        <label class="block text-[11px] text-gray-300">Nome<input data-variant="name" maxlength="60" value="${escAttr(v.name)}" placeholder="Ex: Mensal" class="mt-1 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" /></label>
+        <label class="block text-[11px] text-gray-300">Preço (R$)<input data-variant="price" type="number" step="0.01" min="0" value="${escAttr(v.price)}" placeholder="49.90" class="mt-1 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" /></label>
+        <label class="block text-[11px] text-gray-300">Preço antigo<input data-variant="basePrice" type="number" step="0.01" min="0" value="${escAttr(v.basePrice)}" placeholder="Opcional" class="mt-1 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" /></label>
+        <label class="block text-[11px] text-gray-300">Estoque<input data-variant="stock" type="number" min="0" value="${escAttr(v.stock)}" placeholder="Opcional" class="mt-1 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2 text-sm text-white" /></label>
+        <button type="button" onclick="this.closest('.variant-row').remove()" aria-label="Remover variante" class="min-h-[40px] px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-sm"><i class="fa-solid fa-trash"></i></button>
+      </div>`;
+    }
+    function addVariantRow(v) {
+      const box = document.getElementById('variantRows');
+      if (box) box.insertAdjacentHTML('beforeend', variantRowHtml(v));
+    }
+    function renderVariantRows(variants) {
+      const box = document.getElementById('variantRows');
+      if (box) box.innerHTML = normalizeVariants(variants).map(variantRowHtml).join('');
+    }
+    function collectVariantRows() {
+      return [...document.querySelectorAll('#variantRows .variant-row')].map((row) => ({
+        name: row.querySelector('[data-variant="name"]').value,
+        price: parseFloat(row.querySelector('[data-variant="price"]').value) || 0,
+        basePrice: parseFloat(row.querySelector('[data-variant="basePrice"]').value) || null,
+        stock: row.querySelector('[data-variant="stock"]').value === '' ? null : parseInt(row.querySelector('[data-variant="stock"]').value, 10),
+      })).filter((v) => v.name.trim() || v.price > 0);
+    }
+
     async function openProductForm(id = null) {
       const modal = document.getElementById('productFormModal');
       const title = document.getElementById('productFormTitle');
@@ -5059,6 +5147,7 @@
         document.getElementById('prodBasePrice').value = p.basePrice || '';
         document.getElementById('prodPrice').value = p.price;
         document.getElementById('prodStock').value = p.stock;
+        renderVariantRows(p.variants);
         document.getElementById('prodBadge').value = p.badge || '';
         document.getElementById('prodActive').value = p.active ? 'true' : 'false';
         document.getElementById('prodDeliveryType').value = ['auto', 'api', 'iptv'].includes(p.deliveryType) ? p.deliveryType : 'manual';
@@ -5100,6 +5189,7 @@
         document.getElementById('prodBasePrice').value = '';
         document.getElementById('prodPrice').value = '';
         document.getElementById('prodStock').value = 10;
+        renderVariantRows([]);
         document.getElementById('prodBadge').value = '';
         document.getElementById('prodActive').value = 'true';
         document.getElementById('prodDeliveryType').value = 'manual';
@@ -5267,6 +5357,7 @@
         basePrice: parseFloat(document.getElementById('prodBasePrice').value) || 0,
         price: parseFloat(document.getElementById('prodPrice').value) || 0,
         stock: Math.max(0, parseInt(document.getElementById('prodStock').value, 10) || 0),
+        variants: normalizeVariants(collectVariantRows()),
         badge: document.getElementById('prodBadge').value.trim(),
         active: document.getElementById('prodActive').value === 'true',
         deliveryType: ['auto', 'api', 'iptv'].includes(document.getElementById('prodDeliveryType').value) ? document.getElementById('prodDeliveryType').value : 'manual',
@@ -5288,6 +5379,11 @@
         icon: document.getElementById('prodIcon').value,
       };
 
+      const rawVariants = collectVariantRows();
+      if (rawVariants.some((v) => !v.name.trim() || !(v.price > 0))) {
+        showToast('Variante incompleta: cada variante precisa de nome e preço. Complete ou remova a linha.', 'error');
+        return;
+      }
       if (data.videoUrl && !youtubeVideoId(data.videoUrl)) {
         showToast('Link do YouTube inválido: cole o link do vídeo (watch, youtu.be, shorts ou embed).', 'error');
         document.getElementById('prodVideo').focus();
@@ -5343,7 +5439,7 @@
           : await supabaseClient.from('products').insert([dbPayload]);
 
         if (error) {
-          showToast(data.videoUrl ? 'Erro ao salvar: confira se o SQL de vídeo/push já foi rodado no vitrinegr.' : 'Erro ao salvar produto no Supabase. Verifique as permissões.', 'error');
+          showToast(data.variants && data.variants.length ? 'Erro ao salvar: confira se o SQL de variantes já foi rodado no vitrinegr.' : data.videoUrl ? 'Erro ao salvar: confira se o SQL de vídeo/push já foi rodado no vitrinegr.' : 'Erro ao salvar produto no Supabase. Verifique as permissões.', 'error');
           return;
         }
       }

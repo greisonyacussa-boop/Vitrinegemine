@@ -15,7 +15,7 @@ test('comprar novamente em entregue/cancelado adiciona ao carrinho', () => {
   assert.ok(loja.includes("['delivered','cancelled','expired'].includes(o.status)"));
   assert.ok(loja.includes('Comprar novamente'));
   assert.ok(loja.includes('window.buyAgain'));
-  assert.ok(loja.includes('addToCart(prod.id)'));
+  assert.ok(loja.includes('addToCart(prod.id, vName || undefined)'));
   assert.ok(loja.includes('toggleCart(true)'));
   assert.ok(loja.includes('Não está mais à venda'));
 });

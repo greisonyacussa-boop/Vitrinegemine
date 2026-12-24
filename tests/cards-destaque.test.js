@@ -13,8 +13,8 @@ test('imagem e nome dos cards de histórico e relacionados abrem o detalhe', () 
   assert.doesNotMatch(loja, /row\('Mais procurados'/);
 });
 
-test('botão adicionar continua adicionando sem abrir detalhe', () => {
-  assert.match(section, /<button onclick="addToCart\('\$\{p\.id\}'\)"/);
-  assert.doesNotMatch(section, /<button onclick="[^"]*openProductDetailById/);
+test('botão adicionar continua adicionando; com variantes escolhe no detalhe', () => {
+  assert.match(section, /addToCart\('\$\{p\.id\}'\)/);
+  assert.match(section, /Escolher opção/);
 });
 

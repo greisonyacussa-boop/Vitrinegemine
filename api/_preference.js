@@ -16,15 +16,15 @@
 // (ex.: unidades demais para o total), cai para um item agregado.
 function preferenceItems(products, wanted, discountCents) {
   const lines = products.map((p) => {
-    const qty = wanted.get(p.id).qty;
+    const qty = p._wanted ? p._wanted.qty : wanted.get(p.id).qty;
     return { p, qty, lineCents: p.price_cents * qty };
   });
   const subtotal = lines.reduce((sum, l) => sum + l.lineCents, 0);
   const discount = Math.max(0, Math.min(Math.round(Number(discountCents) || 0), subtotal - 100));
   const item = (p, quantity, unitCents) => ({
     id: String(p.id),
-    title: p.name,
-    description: p.name,
+    title: p.variantName ? `${p.name} — ${p.variantName}` : p.name,
+    description: p.variantName ? `${p.name} — ${p.variantName}` : p.name,
     category_id: "services",
     quantity,
     currency_id: "BRL",
