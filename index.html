@@ -3266,6 +3266,7 @@
         selectedCategory = 'Todos';
         selectedIptvProvider = 'todos';
         selectedSocialNetwork = 'todos';
+        syncCatalogUrl('push');
         renderCategoryTabs();
         document.getElementById('catalogTitle')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
@@ -3660,6 +3661,77 @@
       return String(value || '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
     }
 
+
+    // Link compartilhável da vitrine: clicar numa aba grava a categoria
+    // (e sub-aba) na URL, ex.: /?categoria=redes-sociais&rede=instagram
+    // Abrir esse link já cai naquela categoria, com voltar/avançar ok.
+    function catalogSlug(value) {
+      return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/&/g, ' e ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    }
+    function syncCatalogUrl(mode = 'push') {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('categoria');
+        url.searchParams.delete('rede');
+        url.searchParams.delete('servidor');
+        if (selectedCategory && selectedCategory !== 'Todos') {
+          url.searchParams.set('categoria', catalogSlug(selectedCategory));
+          if (catalogSlug(selectedCategory) === 'redes-sociais' && selectedSocialNetwork !== 'todos') {
+            url.searchParams.set('rede', selectedSocialNetwork);
+          }
+          if (catalogSlug(selectedCategory) === 'iptv' && selectedIptvProvider !== 'todos') {
+            url.searchParams.set('servidor', selectedIptvProvider === 'wmanage' ? 'warez' : selectedIptvProvider);
+          }
+        }
+        const next = url.pathname + url.search + url.hash;
+        if (next !== window.location.pathname + window.location.search + window.location.hash) {
+          history[mode === 'replace' ? 'replaceState' : 'pushState'](null, '', next);
+        }
+      } catch (e) {}
+    }
+    function applyCatalogUrlState() {
+      const params = new URLSearchParams(window.location.search);
+      const rawCategory = params.get('categoria') || '';
+      const rawNetwork = params.get('rede') || '';
+      const rawProvider = params.get('servidor') || '';
+      let category = 'Todos';
+      let network = 'todos';
+      let provider = 'todos';
+      if (rawCategory) {
+        const slug = catalogSlug(rawCategory);
+        const match = getStoreCategoryNames().find((c) => catalogSlug(c) === slug || categoryNameKey(c) === categoryNameKey(rawCategory));
+        const networkFromCategory = socialNetworkFromCategory(rawCategory);
+        if (match) category = match;
+        else if (networkFromCategory) { category = 'Redes Sociais'; network = networkFromCategory; }
+      }
+      if (rawNetwork) {
+        const found = SOCIAL_NETWORKS.find((n) => catalogSlug(n.id) === catalogSlug(rawNetwork) || catalogSlug(n.label) === catalogSlug(rawNetwork));
+        if (found) { category = 'Redes Sociais'; network = found.id; }
+      }
+      if (rawProvider) {
+        category = 'IPTV';
+        provider = catalogSlug(rawProvider) === 'warez' ? 'wmanage' : catalogSlug(rawProvider);
+      }
+      showFavoritesOnly = false;
+      selectedCategory = category;
+      selectedSocialNetwork = network;
+      selectedIptvProvider = provider;
+      catalogVisibleCount = CATALOG_PAGE_SIZE;
+      return { hasCategory: Boolean(rawCategory || rawNetwork || rawProvider), productId: params.get('produto') };
+    }
+    window.addEventListener('popstate', () => {
+      const state = applyCatalogUrlState();
+      renderCategoryTabs();
+      renderStoreProducts();
+      if (state.productId && typeof openProductDetailById === 'function') {
+        const shared = products.find((p) => p.id === state.productId && isStoreVisibleProduct(p));
+        if (shared) openProductDetailById(shared.id);
+      } else if (typeof closeProductDetail === 'function') {
+        closeProductDetail();
+      }
+    });
+
     function renderCategoryTabs() {
       const container = document.getElementById('categoryTabs');
       if (!container) return;
@@ -3685,7 +3757,7 @@
       container.scrollLeft = scrollLeft;
     }
 
-    function selectCategory(category) {
+    function selectCategory(category, syncUrl = true) {
       // Categoria que é uma rede (ex.: importados Ggram com categoria
       // "Instagram") abre Redes Sociais já filtrado naquela rede.
       const network = socialNetworkFromCategory(category);
@@ -3694,6 +3766,7 @@
       selectedIptvProvider = 'todos';
       selectedSocialNetwork = network || 'todos';
       catalogVisibleCount = CATALOG_PAGE_SIZE;
+      if (syncUrl) syncCatalogUrl('push');
       renderCategoryTabs();
       renderStoreProducts();
     }
@@ -3728,6 +3801,7 @@
     function selectIptvProvider(provider) {
       selectedIptvProvider = provider || 'todos';
       catalogVisibleCount = CATALOG_PAGE_SIZE;
+      syncCatalogUrl('push');
       renderStoreProducts();
     }
     function renderIptvServerTabs() {
@@ -3830,6 +3904,7 @@
     function selectSocialNetwork(network) {
       selectedSocialNetwork = network || 'todos';
       catalogVisibleCount = CATALOG_PAGE_SIZE;
+      syncCatalogUrl('push');
       renderStoreProducts();
     }
     function renderSocialNetworkTabs() {
@@ -4159,6 +4234,7 @@
       catalogVisibleCount = CATALOG_PAGE_SIZE;
       toggleCatalogFilters(false);
       syncPriceFilterInputs();
+      syncCatalogUrl('push');
       renderCategoryTabs();
       renderStoreProducts();
     }
@@ -5864,14 +5940,19 @@ create policy "Leitura publica settings" on public.store_settings for select usi
       await initStoreConfig();
       await loadState();
       applyBranding();
+      const catalogUrlState = applyCatalogUrlState();
+      syncCatalogUrl('replace');
       renderCategoryTabs();
       const sortSelect = document.getElementById('catalogSort');
       if (sortSelect) sortSelect.value = catalogSort;
       updateFavBadge();
       renderStoreProducts();
       updateCartBadge();
+      if (catalogUrlState.hasCategory && !catalogUrlState.productId) {
+        document.getElementById('catalogTitle')?.scrollIntoView({ behavior: 'auto', block: 'start' });
+      }
       // Link direto de produto compartilhado: /?produto=<id> abre o detalhe.
-      const sharedId = new URLSearchParams(window.location.search).get('produto');
+      const sharedId = catalogUrlState.productId;
       if (sharedId && typeof openProductDetailById === 'function') {
         const shared = products.find((p) => p.id === sharedId && isStoreVisibleProduct(p));
         if (shared) openProductDetailById(shared.id);
