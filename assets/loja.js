@@ -1832,7 +1832,7 @@
       </section>
 
       <nav id="adminOrdersSubnav" aria-label="Seções de pedidos e entregas" class="sticky top-[68px] z-30 flex gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-[#10101c]/95 backdrop-blur p-2 shadow-lg shadow-black/40">
-        ${[['visao','Visão geral','fa-chart-simple'],['conversas','Conversas','fa-comments'],['pedidos','Pedidos','fa-receipt'],['entregas','Entregas','fa-box-open'],['automacoes','Automações','fa-bolt'],['cupons','Cupons','fa-ticket'],['fidelidade','Fidelidade','fa-wallet'],['comunicado','Comunicado','fa-bullhorn'],['relatorios','Relatórios','fa-chart-line'],['registro','Registro de ações','fa-shield-halved']].map(([key,label,icon])=>`
+        ${[['visao','Visão geral','fa-chart-simple'],['conversas','Conversas','fa-comments'],['pedidos','Pedidos','fa-receipt'],['entregas','Entregas','fa-box-open'],['automacoes','Automações','fa-bolt'],['cupons','Cupons','fa-ticket'],['fidelidade','Fidelidade','fa-wallet'],['comunicado','Comunicado','fa-bullhorn'],['relatorios','Relatórios','fa-chart-line'],['trafego','Tráfego','fa-chart-column'],['registro','Registro de ações','fa-shield-halved']].map(([key,label,icon])=>`
         <button type="button" data-admin-subtab="${key}" aria-pressed="${key==='visao'}" onclick="setAdminOrdersSection('${key}')" class="admin-subtab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition ${key==='visao' ? 'bg-violet-600 text-white shadow-lg shadow-violet-600/25' : 'bg-white/5 text-gray-300 hover:bg-white/10'}"><i class="fa-solid ${icon} mr-1.5"></i>${label}${key==='conversas' ? ' <span id="adminSubtabUnreadBadge" class="hidden ml-1 text-[10px] font-bold bg-rose-500 text-white rounded-full px-1.5 py-0.5"></span>' : ''}${key==='entregas' ? ' <span id="adminSubtabPendingBadge" class="hidden ml-1 text-[10px] font-bold bg-amber-500 text-black rounded-full px-1.5 py-0.5"></span>' : ''}</button>`).join('')}
       </nav>
 
@@ -1966,6 +1966,21 @@
           </div>
           <p class="text-xs text-gray-500 mt-1 mb-4">Só pedidos pagos (pago, aguardando entrega ou entregue), pela data do pagamento. Receita é o total cobrado, já com desconto de cupom.</p>
           <div id="adminReports" class="space-y-4 text-sm text-gray-400">Toque em Atualizar para gerar.</div>
+        </section>
+      </div>
+      <div data-admin-subpanel="trafego" class="hidden">
+        <section aria-label="Análise de tráfego da loja" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-chart-column text-cyan-300 mr-2"></i>Análise de tráfego</h3>
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Período do tráfego">
+              <button type="button" data-traffic-days="1" aria-pressed="false" onclick="loadAdminTraffic(1)" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Hoje</button>
+              <button type="button" data-traffic-days="7" aria-pressed="true" onclick="loadAdminTraffic(7)" class="px-3.5 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold">7 dias</button>
+              <button type="button" data-traffic-days="30" aria-pressed="false" onclick="loadAdminTraffic(30)" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">30 dias</button>
+              <button type="button" onclick="loadAdminTraffic()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Atualizar</button>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 mt-1 mb-4">Visitas, visitantes, categorias e produtos mais vistos e origem. Contagem própria e anônima, sem nome, e-mail ou IP.</p>
+          <div id="adminTraffic" class="space-y-4 text-sm text-gray-400">Toque em Atualizar para carregar.</div>
         </section>
       </div>
       <div data-admin-subpanel="registro" class="hidden">
