@@ -325,6 +325,18 @@ module.exports = async (req, res) => {
       }),
     });
     orderIdForCleanup = order.id;
+    // Atribuição opcional; nunca impede pagamento se a análise estiver indisponível.
+    const traffic = body.traffic && typeof body.traffic === "object" ? body.traffic : {};
+    const validTraffic = (value, re) => typeof value === "string" && re.test(value) ? value : null;
+    const sessionId = validTraffic(traffic.sessionId, /^[a-zA-Z0-9_-]{8,80}$/);
+    if (sessionId || body.recoveryOptIn === true) {
+      await db(`orders?id=eq.${order.id}&user_id=eq.${user.id}`, { method: "PATCH", body: JSON.stringify({
+        analytics_session_id: sessionId,
+        traffic_source: validTraffic(traffic.source, /^[a-z0-9._-]{1,80}$/),
+        traffic_campaign: validTraffic(traffic.campaign, /^[a-z0-9_-]{1,60}$/),
+        recovery_opt_in: body.recoveryOptIn === true,
+      }) }).catch(err => logServerError("checkout", "traffic_context", err));
+    }
     couponCodeForCleanup = couponCode;
     stage = "create_order_items";
     const orderItemRows = products.map((p) => ({
