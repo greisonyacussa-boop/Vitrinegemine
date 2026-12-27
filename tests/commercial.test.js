@@ -1,5 +1,5 @@
 const assert=require("node:assert/strict");
-const {summarize,allocate,validCosts,todayStart}=require("../api/_admin-commercial");
+const {summarize,allocate,validCosts,todayStart,AI_LIMITS}=require("../api/_admin-commercial");
 const paidAt="2026-12-27T10:00:00Z";
 const item=(id,product,price,quantity)=>({id,product_id:product,name_snapshot:product,price_cents:price,quantity,delivery_type:"auto",delivery_status:"delivered"});
 const orders=[
@@ -15,3 +15,6 @@ assert.equal(validCosts([{id:"i"}],{item_costs:{},payment_fee_cents:0,other_cost
 assert.deepEqual(allocate(100,[1,1,1]),[33,34,33]);
 assert.equal(todayStart(1,new Date("2026-12-27T02:00:00Z")),"2026-12-26T03:00:00.000Z");
 console.log("Commercial tests passed");
+
+assert.deepEqual(AI_LIMITS.map(v=>v[0]),["commercial_ai_minute","commercial_ai_day"]);
+for(const [bucket,limit,windowSeconds] of AI_LIMITS){assert.match(bucket,/^[a-z0-9_]{3,60}$/);assert.ok(limit>=1&&limit<=10000);assert.ok(windowSeconds>=10&&windowSeconds<=86400);}
