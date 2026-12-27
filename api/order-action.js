@@ -30,7 +30,7 @@ module.exports = async (req, res) => {
   const body = await readJson(req);
   const action = String(body.action || "");
   const orderId = String(body.orderId || "");
-  if (!["cancel", "pay", "sync", "iptv_trial", "iptv_activate_app", "push_subscribe", "push_unsubscribe", "push_test", "push_dispatch", "loyalty_convert", "loyalty_link_referral", "loyalty_ensure"].includes(action)) {
+  if (!["recovery_opt_out", "cancel", "pay", "sync", "iptv_trial", "iptv_activate_app", "push_subscribe", "push_unsubscribe", "push_test", "push_dispatch", "loyalty_convert", "loyalty_link_referral", "loyalty_ensure"].includes(action)) {
     return send(res, 400, { error: "invalid_action" });
   }
 
@@ -224,6 +224,10 @@ module.exports = async (req, res) => {
       );
     }
     if (!order || order.user_id !== user.id) return send(res, 404, { error: "order_not_found" });
+    if (action === "recovery_opt_out") {
+      await db(`orders?id=eq.${orderId}&user_id=eq.${user.id}&status=eq.awaiting_payment`, { method: "PATCH", body: JSON.stringify({ recovery_opt_in: false }) });
+      return send(res, 200, { ok: true });
+    }
     if (!canActOnOrder(order, user.id)) return send(res, 409, { error: "order_not_pending" });
 
     if (action === "cancel") {
