@@ -865,6 +865,9 @@
         <button onclick="switchAdminTab('products')" id="tabBtn-products" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i class="fa-solid fa-list-check mr-1.5"></i> Produtos & Estoque
         </button>
+        <button type="button" onclick="switchAdminTab('traffic')" id="tabBtn-traffic" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
+          <i class="fa-solid fa-chart-column mr-1.5"></i> Tráfego
+        </button>
         <button onclick="switchAdminTab('categories')" id="tabBtn-categories" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i class="fa-solid fa-layer-group mr-1.5"></i> Categorias
         </button>
@@ -874,6 +877,23 @@
         <button onclick="switchAdminTab('settings')" id="tabBtn-settings" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i class="fa-solid fa-gear mr-1.5"></i> Configurações & Backup
         </button>
+      </div>
+
+      <!-- ABA: ANÁLISE DE TRÁFEGO -->
+      <div id="adminTab-traffic" class="hidden space-y-5">
+        <section aria-label="Análise de tráfego da loja" class="rounded-3xl border border-white/10 bg-[#10101c] p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-chart-column text-cyan-300 mr-2"></i>Análise de tráfego</h3>
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Período do tráfego">
+              <button type="button" data-traffic-days="1" aria-pressed="false" onclick="loadAdminTraffic(1)" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Hoje</button>
+              <button type="button" data-traffic-days="7" aria-pressed="true" onclick="loadAdminTraffic(7)" class="px-3.5 py-2 rounded-xl bg-violet-600 text-white text-xs font-bold">7 dias</button>
+              <button type="button" data-traffic-days="30" aria-pressed="false" onclick="loadAdminTraffic(30)" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">30 dias</button>
+              <button type="button" onclick="loadAdminTraffic()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Atualizar</button>
+            </div>
+          </div>
+          <p class="text-xs text-gray-500 mt-1 mb-4">Visitas, visitantes, categorias e produtos mais vistos e origem. Contagem própria e anônima, sem nome, e-mail ou IP.</p>
+          <div id="adminTraffic" class="space-y-4 text-sm text-gray-400">Toque em Atualizar para carregar.</div>
+        </section>
       </div>
 
       <!-- ABA 1: LISTA DE PRODUTOS & CONTROLE DE ESTOQUE -->
@@ -4807,7 +4827,7 @@
     }
 
     function switchAdminTab(tabName) {
-      ['products', 'categories', 'bulk', 'settings', 'orders'].forEach((t) => {
+      ['products', 'categories', 'bulk', 'settings', 'orders', 'traffic'].forEach((t) => {
         const panel = document.getElementById(`adminTab-${t}`);
         const btn = document.getElementById(`tabBtn-${t}`);
         if (!panel || !btn) return;
@@ -4819,6 +4839,9 @@
           btn.className = 'admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-white/5 text-gray-300 hover:bg-white/10';
         }
       });
+      if (tabName === 'traffic' && typeof window.loadAdminTraffic === 'function') {
+        window.loadAdminTraffic();
+      }
       if (tabName === 'categories') {
         renderAdminCategories();
         loadCatalogCategories().then((loaded) => {
@@ -5960,7 +5983,7 @@ create policy "Leitura publica settings" on public.store_settings for select usi
       }
     });
   </script>
-  <script defer src="assets/loja.js?v=20261224-admin-chat"></script>
+  <script defer src="assets/loja.js?v=20261227-trafego-menu"></script>
   <script defer src="assets/analytics.js?v=20261226-trafego"></script>
 </body>
 </html>
