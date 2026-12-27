@@ -870,6 +870,7 @@
         <button type="button" onclick="switchAdminTab('traffic')" id="tabBtn-traffic" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i class="fa-solid fa-chart-column mr-1.5"></i> Tráfego
         </button>
+        <button type="button" onclick="switchAdminTab('commercial')" id="tabBtn-commercial" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap"><i class="fa-solid fa-chart-line mr-1.5"></i> Central comercial</button>
         <button onclick="switchAdminTab('categories')" id="tabBtn-categories" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i class="fa-solid fa-layer-group mr-1.5"></i> Categorias
         </button>
@@ -881,6 +882,30 @@
         </button>
       </div>
 
+      <!-- Central comercial: leitura, custos reais e consultoria opcional -->
+      <div id="adminTab-commercial" class="hidden space-y-4">
+        <section class="rounded-3xl border border-white/10 bg-[#10101c] p-4 sm:p-6">
+          <div class="flex flex-wrap gap-3 items-center justify-between">
+            <div><h3 class="text-xl font-extrabold text-white">Central comercial</h3><p class="text-xs text-gray-400 mt-1">Vendas, contribuição, oportunidades e saúde operacional</p></div>
+            <div class="flex gap-2 items-center"><label class="sr-only" for="commercialDays">Período</label><select id="commercialDays" onchange="loadCommercial()" class="bg-gray-900 rounded-xl border border-white/10 text-white text-sm px-3 py-2"><option value="1">Hoje</option><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select><button type="button" onclick="loadCommercial()" class="bg-violet-600 rounded-xl text-white text-sm font-bold px-3 py-2">Atualizar</button></div>
+          </div>
+          <p id="commercialStatus" class="text-xs text-gray-400 mt-3" role="status">Carregando…</p>
+          <div id="commercialMetrics" class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4"></div>
+          <div class="grid xl:grid-cols-2 gap-4 mt-4">
+            <div class="bg-black/25 rounded-2xl border border-white/10 p-4"><h4 class="font-bold text-white mb-3">Oportunidades priorizadas</h4><div id="commercialInsights" class="space-y-3"></div></div>
+            <div class="bg-black/25 rounded-2xl border border-white/10 p-4"><h4 class="font-bold text-white mb-3">Saúde da operação</h4><div id="commercialHealth" class="space-y-2 text-sm"></div><p class="text-xs text-gray-500 mt-3">Diagnóstico ao consultar. Não é monitor externo de disponibilidade.</p></div>
+          </div>
+          <details class="bg-black/25 rounded-2xl border border-white/10 p-4 mt-4" open><summary class="font-bold text-white cursor-pointer">Desempenho dos produtos e canais</summary><div id="commercialProducts" class="mt-3 overflow-x-auto"></div><div id="commercialChannels" class="mt-4 overflow-x-auto"></div></details>
+          <details class="bg-black/25 rounded-2xl border border-white/10 p-4 mt-4"><summary class="font-bold text-white cursor-pointer">Registrar custos e taxas por pedido</summary><p class="text-xs text-gray-400 mt-2">Informe o custo total de cada item (todas as unidades), a tarifa efetiva de pagamento e demais custos. Digite zero somente quando confirmado. O preço base da vitrine não é considerado custo.</p><div id="commercialCosts" class="space-y-2 mt-3"></div></details>
+          <section class="bg-gradient-to-br from-violet-500/10 to-cyan-500/5 rounded-2xl border border-violet-500/25 p-4 mt-4">
+            <div class="flex flex-wrap justify-between items-center gap-2"><h4 class="font-bold text-white"><i class="fa-solid fa-wand-magic-sparkles text-violet-300 mr-2"></i>Consultor comercial</h4><span id="commercialAIState" class="text-xs text-gray-400"></span></div>
+            <p class="text-xs text-gray-400 mt-2">Gemini analisa somente indicadores agregados e nomes dos produtos. Não envie dados de clientes. Nenhuma alteração automática de preços.</p>
+            <div class="flex flex-wrap gap-2 mt-3"><button type="button" onclick="commercialPreset('Quais são as 3 oportunidades prioritárias para melhorar as vendas?')" class="rounded-lg bg-white/10 px-3 py-2 text-xs text-white">3 oportunidades</button><button type="button" onclick="commercialPreset('Quais produtos precisam de revisão de preço ou divulgação e por quê?')" class="rounded-lg bg-white/10 px-3 py-2 text-xs text-white">Revisar produtos</button><button type="button" onclick="commercialPreset('Como melhorar a margem de contribuição com os dados disponíveis?')" class="rounded-lg bg-white/10 px-3 py-2 text-xs text-white">Melhorar margem</button></div>
+            <form onsubmit="event.preventDefault(); askCommercial()" class="flex flex-col sm:flex-row gap-2 mt-3"><input id="commercialQuestion" maxlength="500" required placeholder="Pergunte sobre a loja" class="flex-1 min-w-0 rounded-xl bg-gray-900 border border-white/10 p-3 text-white text-sm"><button type="submit" id="commercialAskBtn" class="bg-violet-600 rounded-xl px-4 py-3 text-white font-bold text-sm disabled:opacity-50">Analisar</button></form>
+            <div id="commercialAnswer" class="mt-3 whitespace-pre-wrap text-sm text-gray-200" role="status"></div>
+          </section>
+        </section>
+      </div>
       <!-- ABA: ANÁLISE DE TRÁFEGO -->
       <div id="adminTab-traffic" class="hidden space-y-5">
         <section aria-label="Análise de tráfego da loja" class="rounded-3xl border border-white/10 bg-[#10101c] p-4 sm:p-5">
@@ -4831,7 +4856,7 @@
     }
 
     function switchAdminTab(tabName) {
-      ['products', 'categories', 'bulk', 'settings', 'orders', 'traffic'].forEach((t) => {
+      ['products', 'categories', 'bulk', 'settings', 'orders', 'traffic', 'commercial'].forEach((t) => {
         const panel = document.getElementById(`adminTab-${t}`);
         const btn = document.getElementById(`tabBtn-${t}`);
         if (!panel || !btn) return;
@@ -4843,6 +4868,7 @@
           btn.className = 'admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-white/5 text-gray-300 hover:bg-white/10';
         }
       });
+      if (tabName === 'commercial' && typeof window.loadCommercial === 'function') window.loadCommercial();
       if (tabName === 'traffic' && typeof window.loadAdminTraffic === 'function') {
         window.loadAdminTraffic();
       }
@@ -5989,5 +6015,6 @@ create policy "Leitura publica settings" on public.store_settings for select usi
   </script>
   <script defer src="assets/loja.js?v=20261227-funil"></script>
   <script defer src="assets/analytics.js?v=20261227-funil"></script>
+  <script defer src="assets/commercial.js?v=20261227"></script>
 </body>
 </html>
