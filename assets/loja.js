@@ -208,6 +208,7 @@
         <td class="py-5"><div class="flex flex-wrap gap-2">
           <button onclick="openOrderChat('${o.id}')" class="px-5 py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-semibold"><i class="fa-solid fa-comments"></i> Chat</button>
           ${o.status === 'awaiting_payment' ? `<button onclick="payOrderAgain('${o.id}', this)" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold">Pagar</button><button onclick="cancelMyOrder('${o.id}', this)" class="px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-rose-300 text-sm font-semibold">Cancelar</button>` : ''}
+          ${o.status === 'awaiting_payment' && o.recovery_opt_in && !o.recovery_sent_at ? `<button type="button" onclick="optOutRecovery('${esc(o.id)}', this)" class="px-3 py-2 rounded-xl border border-white/10 text-gray-300 text-xs">Não receber lembrete</button>` : ''}
           ${['delivered','cancelled','expired'].includes(o.status) ? `<button onclick="buyAgain('${o.id}')" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"><i class="fa-solid fa-cart-shopping"></i> Comprar novamente</button>` : ''}
         </div></td></tr>`;
     }).join('');
@@ -240,6 +241,7 @@
           <button onclick="payOrderAgain('${o.id}', this)" class="flex-1 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Pagar agora / trocar forma</button>
           <button onclick="cancelMyOrder('${o.id}', this)" class="py-2 px-3 rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/10 text-rose-300 text-xs font-semibold">Cancelar</button>
         </div>` : ''}
+          ${o.status === 'awaiting_payment' && o.recovery_opt_in && !o.recovery_sent_at ? `<button type="button" onclick="optOutRecovery('${esc(o.id)}', this)" class="px-3 py-2 rounded-xl border border-white/10 text-gray-300 text-xs">Não receber lembrete</button>` : ''}
         ${(o.order_items || []).map((it) => `
           <div class="mt-2 pt-2 border-t border-white/5">
             <p class="text-xs text-gray-200">${it.quantity}x ${esc(it.name_snapshot)}</p>
@@ -1103,7 +1105,7 @@
     const box = document.getElementById('myOrders');
     const { data: orders, error } = await supabaseClient
       .from('orders')
-      .select('id,user_id,status,total_cents,created_at,order_items(id,product_id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_status,provider_remains,provider_start_count,iptv_provider_id,provider_order_id,deliveries(content,created_at))')
+      .select('id,user_id,status,total_cents,created_at,recovery_opt_in,recovery_sent_at,order_items(id,product_id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_status,provider_remains,provider_start_count,iptv_provider_id,provider_order_id,deliveries(content,created_at))')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(200);
@@ -1130,6 +1132,17 @@
     });
     return { ok: res.ok, data: await res.json().catch(() => ({})) };
   }
+
+  window.optOutRecovery = async function (orderId, btn) {
+    btn.disabled = true;
+    try {
+      const { ok } = await orderAction({ action: "recovery_opt_out", orderId });
+      if (!ok) throw Error("opt_out_failed");
+      const order = myOrdersCache.find(o => o.id === orderId);
+      if (order) order.recovery_opt_in = false;
+      paintMyOrders(); showToast("Lembrete desativado.", "success");
+    } catch (e) { btn.disabled = false; showToast("Não foi possível desativar. Tente novamente.", "error"); }
+  };
 
   window.cancelMyOrder = async function (orderId, btn) {
     if (!confirm('Cancelar este pedido aguardando pagamento?')) return;
@@ -1753,6 +1766,8 @@
         },
         body: JSON.stringify({
           items: cart.map((i) => ({ id: i.productId, quantity: i.qty, variant: i.variant || null, target: i.target || null, renewOfItemId: i.renewOfItemId || null })),
+          traffic: typeof window.storeTrafficContext === "function" ? window.storeTrafficContext() : null,
+          recoveryOptIn: document.getElementById("recoveryOptIn")?.checked === true,
           couponCode: appliedCoupon ? appliedCoupon.code : null,
           useWallet: Boolean(useWalletInCart && loyaltyState && loyaltyState.balanceCents > 0),
         }),
@@ -1793,6 +1808,8 @@
         return;
       }
       cart = [];
+      const recoveryOpt = document.getElementById("recoveryOptIn");
+      if (recoveryOpt) recoveryOpt.checked = false;
       saveAppliedCoupon(null);
       saveCart();
       updateCartBadge();
