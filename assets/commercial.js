@@ -11,7 +11,7 @@ async function call(operation,extra={}){
   if(!session?.session?.access_token)throw Error("Entre como administrador.");
   const r=await fetch("/api/admin?action=commercial",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.session.access_token},body:JSON.stringify({operation,days:days(),...extra}),cache:"no-store"});
   const json=await r.json().catch(()=>({}));
-  if(!r.ok)throw Error(r.status===429?"Limite de consultas atingido. Tente mais tarde.":r.status===401||r.status===403?"Acesso administrativo necessário.":json.message||"Não foi possível concluir. Confira a conexão.");
+  if(!r.ok)throw Error(r.status===429?(json.message||"Limite de consultas atingido. Tente mais tarde."):r.status===401||r.status===403?"Acesso administrativo necessário.":json.message||"Não foi possível concluir. Confira a conexão.");
   return json;
 }
 const metric=(label,value,sub)=>'<div class="rounded-xl border border-white/10 bg-black/25 p-3"><p class="text-xs text-gray-400">'+label+'</p><p class="text-xl sm:text-2xl font-bold text-white mt-1 break-words">'+esc(value)+'</p><p class="text-xs text-gray-500 mt-1">'+esc(sub||"")+'</p></div>';
