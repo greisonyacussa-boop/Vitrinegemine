@@ -456,6 +456,7 @@
       </div>
     </div>
   </header>
+  <div id="cartRecoveryBanner" class="hidden max-w-7xl w-full mx-auto px-4 pt-3"><div class="flex flex-wrap items-center gap-3 rounded-xl bg-violet-500/10 border border-violet-500/30 px-4 py-3 text-sm"><span class="flex-1 text-gray-200">Você ainda tem itens salvos no carrinho.</span><button type="button" onclick="toggleCart(true); dismissCartRecovery()" class="text-violet-300 font-bold">Ver carrinho</button><button type="button" onclick="dismissCartRecovery()" class="text-gray-400 text-xs">Dispensar</button></div></div>
 
   <!-- ==================== INTRODUÇÃO COMPACTA ==================== -->
   <section id="homeTopCategories" class="relative border-b border-white/5">
@@ -704,6 +705,7 @@
         </div>
       </div>
 
+      <label class="flex items-start gap-2 text-xs text-gray-300 mb-3"><input type="checkbox" id="recoveryOptIn" class="mt-0.5 accent-violet-500"> Quero receber um lembrete neste pedido pelo chat da loja, se eu não concluir o pagamento.</label>
       <button
         id="checkoutOnlineBtn"
         onclick="checkoutOnline()"
@@ -891,7 +893,8 @@
               <button type="button" onclick="loadAdminTraffic()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Atualizar</button>
             </div>
           </div>
-          <p class="text-xs text-gray-500 mt-1 mb-4">Visitas, visitantes, categorias e produtos mais vistos e origem. Contagem própria e anônima, sem nome, e-mail ou IP.</p>
+          <p class="text-xs text-gray-500 mt-1 mb-4">Visitas, visitantes, categorias e produtos mais vistos e origem. Contagem por sessão e compras confirmadas. Identificadores aleatórios, sem nome, e-mail ou IP nos eventos.</p>
+          <details class="rounded-2xl border border-white/10 p-4 mb-4"><summary class="cursor-pointer text-sm font-bold text-white">Criar link de campanha</summary><div class="grid gap-2 sm:grid-cols-2 mt-3"><label class="text-xs text-gray-300">Canal<select id="trafficSource" class="mt-1 w-full rounded-lg bg-gray-900 border border-white/10 p-2 text-white"><option>instagram</option><option>whatsapp</option><option>facebook</option><option>telegram</option><option>tiktok</option><option>youtube</option><option>outros</option></select></label><label class="text-xs text-gray-300">Nome da campanha<input id="trafficCampaign" maxlength="60" placeholder="ex.: promocao-janeiro" class="mt-1 w-full rounded-lg bg-gray-900 border border-white/10 p-2 text-white"></label><button type="button" onclick="makeTrafficCampaignLink()" class="rounded-xl bg-violet-600 text-white font-bold p-2">Gerar link</button><button type="button" onclick="copyTrafficCampaignLink()" class="rounded-xl bg-white/10 text-white p-2">Copiar link</button><input id="trafficCampaignLink" readonly placeholder="Link da campanha" class="sm:col-span-2 w-full rounded-lg bg-gray-900 border border-white/10 p-2 text-white text-xs"><p id="trafficCampaignStatus" role="status" class="sm:col-span-2 text-xs text-gray-400"></p></div></details>
           <div id="adminTraffic" class="space-y-4 text-sm text-gray-400">Toque em Atualizar para carregar.</div>
         </section>
       </div>
@@ -4517,6 +4520,7 @@
       }
 
       saveCart();
+      if (window.trackStoreCart) window.trackStoreCart(productId);
       updateCartBadge();
       showToast(`${product.name}${vName ? ' — ' + vName : ''} adicionado ao carrinho!`, 'success');
     }
@@ -5983,7 +5987,7 @@ create policy "Leitura publica settings" on public.store_settings for select usi
       }
     });
   </script>
-  <script defer src="assets/loja.js?v=20261227-trafego-menu"></script>
-  <script defer src="assets/analytics.js?v=20261226-trafego"></script>
+  <script defer src="assets/loja.js?v=20261227-funil"></script>
+  <script defer src="assets/analytics.js?v=20261227-funil"></script>
 </body>
 </html>
