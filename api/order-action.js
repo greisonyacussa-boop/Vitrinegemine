@@ -1,3 +1,4 @@
+const { queueDeliveryAlerts } = require("./_delivery-alerts");
 const { MP_TOKEN, configured, send, readJson, db, authUser, baseUrl, logServerError, detectMpTestMode, chooseCheckoutUrl } = require("./_lib");
 const { smmConfigured } = require("./_smm");
 const { processApiItems } = require("./_smm");
@@ -212,6 +213,7 @@ module.exports = async (req, res) => {
           try { await processIptvItems(order.id); } catch (err) {
             logServerError("order-action", "sync_iptv", err);
           }
+          await queueDeliveryAlerts(order.id);
           await dispatchPendingPush().catch((err) => logServerError("push", "sync_dispatch", err));
           updated += 1;
         }

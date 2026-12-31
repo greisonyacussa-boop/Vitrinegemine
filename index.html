@@ -896,6 +896,7 @@
         <button onclick="switchAdminTab('products')" id="tabBtn-products" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i class="fa-solid fa-list-check mr-1.5"></i> Produtos & Estoque
         </button>
+        <button type="button" onclick="switchAdminTab('monitor')" id="tabBtn-monitor" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition"><i class="fa-solid fa-shield-halved mr-1.5"></i> Segurança</button>
         <button type="button" onclick="switchAdminTab('reviews')" id="tabBtn-reviews" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition"><i class="fa-solid fa-star mr-1.5"></i> Avaliações</button>
         <button type="button" onclick="switchAdminTab('traffic')" id="tabBtn-traffic" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i class="fa-solid fa-chart-column mr-1.5"></i> Tráfego
@@ -930,9 +931,25 @@
             <button class="admin-shortcut" onclick="openProductForm()"><i class="fa-solid fa-plus text-emerald-300"></i> Novo produto</button>
             <button class="admin-shortcut" onclick="switchAdminTab('products')"><i class="fa-solid fa-boxes-stacked text-violet-300"></i> Estoque</button>
             <button class="admin-shortcut" onclick="switchAdminTab('orders'); setAdminOrdersSection('pedidos')"><i class="fa-solid fa-receipt text-cyan-300"></i> Pedidos</button>
+            <button class="admin-shortcut" onclick="switchAdminTab('monitor')"><i class="fa-solid fa-shield-halved text-emerald-300"></i> Segurança</button>
             <button class="admin-shortcut" onclick="switchAdminTab('reviews')"><i class="fa-solid fa-star text-amber-300"></i> Avaliações</button>
           </div>
         </div>
+      </section>
+      <section id="adminTab-monitor" class="hidden space-y-4" aria-label="Central de segurança e conciliação">
+        <div class="rounded-2xl border border-white/10 bg-[#13131f] p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-lg font-extrabold text-white">Segurança e conciliação</h3><p class="text-xs text-gray-400 mt-1">Consulta de registros, sem alterar pedidos ou acionar fornecedores.</p></div><div class="flex gap-2 items-center"><label class="sr-only" for="monitorDays">Período</label><select id="monitorDays" onchange="loadAdminMonitor()" class="rounded-xl bg-black/30 border border-white/10 text-white text-sm p-2"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select><button type="button" onclick="loadAdminMonitor()" class="bg-violet-600 text-white text-xs font-bold rounded-xl p-3">Atualizar</button></div></div>
+          <div id="monitorMetrics" class="grid grid-cols-2 lg:grid-cols-4 gap-2 mt-4"></div>
+          <div id="monitorStatus" role="status" class="mt-3 text-xs text-gray-400"></div>
+          <p class="text-xs text-gray-500 mt-2">Valores registrados na loja não são saldo bancário. Use “Conferir pagamento” para consultar o Mercado Pago sem cobrar, liberar ou modificar o pedido.</p>
+        </div>
+        <div class="rounded-2xl border border-white/10 bg-[#13131f] p-4">
+          <div class="flex flex-wrap gap-2 items-center justify-between"><h3 class="font-bold text-white">Alertas da operação</h3><select id="monitorFilter" onchange="paintMonitorFindings()" aria-label="Tipo de alerta" class="rounded-xl bg-black/30 border border-white/10 text-white text-xs p-2"><option value="">Todos os alertas</option><option value="payment">Pagamento</option><option value="delivery">Entrega sem comprovação</option><option value="duplicate">Duplicidade</option><option value="failure">Falhas</option><option value="pending">Entregas manuais</option><option value="configuration">Configuração</option></select></div><div id="monitorFindings" class="space-y-2 mt-3"></div>
+        </div>
+        <div class="rounded-2xl border border-white/10 bg-[#13131f] p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-bold text-white">Conferência de pagamentos</h3><button type="button" onclick="switchAdminTab('commercial')" class="rounded-xl bg-white/10 text-white text-xs p-2">Custos e contribuição</button></div><div id="monitorPayments" class="mt-3 space-y-2"></div><p class="text-xs text-gray-500 mt-3">A conferência individual valida valor, moeda, referência, status de pagamento e estornos. Não consulta pagamentos que não têm um ID cadastrado na loja, nem confirma repasse bancário.</p>
+        </div>
+        <div data-push-card data-push-admin="1"></div>
       </section>
       <section id="adminTab-reviews" class="hidden space-y-4" aria-label="Avaliações pós-compra">
         <div class="rounded-2xl border border-white/10 bg-[#13131f] p-4">
@@ -4919,7 +4936,7 @@
     }
 
     function switchAdminTab(tabName) {
-      ['overview', 'products', 'categories', 'bulk', 'settings', 'orders', 'traffic', 'commercial', 'reviews'].forEach((t) => {
+      ['overview', 'products', 'categories', 'bulk', 'settings', 'orders', 'traffic', 'commercial', 'reviews', 'monitor'].forEach((t) => {
         const panel = document.getElementById(`adminTab-${t}`);
         const btn = document.getElementById(`tabBtn-${t}`);
         if (!panel || !btn) return;
@@ -4935,6 +4952,7 @@
       document.getElementById('adminStockStats')?.classList.toggle('hidden', !['overview','products'].includes(tabName));
       if (tabName === 'overview' && typeof window.loadAdminDashboard === 'function') window.loadAdminDashboard();
       if (tabName === 'reviews') loadAdminReviews();
+      if (tabName === 'monitor' && typeof window.loadAdminMonitor === 'function') window.loadAdminMonitor();
       if (tabName === 'commercial' && typeof window.loadCommercial === 'function') window.loadCommercial();
       if (tabName === 'traffic' && typeof window.loadAdminTraffic === 'function') {
         window.loadAdminTraffic();
@@ -6117,5 +6135,6 @@ create policy "Leitura publica settings" on public.store_settings for select usi
   <script defer src="assets/loja.js?v=20261231-admin-v1"></script>
   <script defer src="assets/analytics.js?v=20261227-funil"></script>
   <script defer src="assets/commercial.js?v=20261231-admin-v1"></script>
+  <script defer src="assets/monitor.js?v=20261231-monitor-v1"></script>
 </body>
 </html>

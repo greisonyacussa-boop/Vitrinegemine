@@ -9,6 +9,7 @@ const HANDLERS = {
   customers: require("./_admin-customers"),
   coupons: require("./_admin-coupons"),
   security: require("./_admin-security"),
+  monitor: require("./_admin-monitor"),
   reports: require("./_admin-reports"),
   commercial: require("./_admin-commercial"),
   loyalty: require("./_admin-loyalty"),

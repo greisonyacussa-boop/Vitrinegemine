@@ -1,3 +1,4 @@
+const { queueDeliveryAlerts } = require("./_delivery-alerts");
 const { configured, send, readJson, db, authUser } = require("./_lib");
 const { dispatchPendingPush } = require("./_push");
 const { sendIptvItem } = require("./_iptv");
@@ -33,6 +34,7 @@ module.exports = async (req, res) => {
     const result = await sendIptvItem(item, { retryFrom: item.delivery_status });
     if (result.blocked) return send(res, 409, { error: "payment_not_verified" });
     if (result.skipped) return send(res, 409, { error: "not_retryable" });
+    await queueDeliveryAlerts(item.order_id);
     await dispatchPendingPush().catch(() => {});
     return send(res, 200, { ok: Boolean(result.sent), uncertain: Boolean(result.uncertain) });
   } catch (err) {

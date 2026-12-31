@@ -1,3 +1,4 @@
+const { queueDeliveryAlerts } = require("../_delivery-alerts");
 const crypto = require("crypto");
 const { MP_TOKEN, MP_WEBHOOK_SECRET, configured, send, readJson, db } = require("../_lib");
 const { processApiItems } = require("../_smm");
@@ -118,6 +119,7 @@ module.exports = async (req, res) => {
       await processIptvItems(orderId);
       // Pagamento/entrega viraram notificação no banco: despacha o push
       // mesmo com o site do cliente e do admin fechados.
+      await queueDeliveryAlerts(orderId);
       await dispatchPendingPush().catch((err) => logServerError("push", "webhook_dispatch", err));
     } else if (["rejected", "cancelled", "refunded", "charged_back"].includes(payment.status)) {
       if (order.status === "awaiting_payment") {
