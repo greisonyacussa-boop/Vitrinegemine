@@ -901,7 +901,7 @@
     window.syncMyOrders(null);
     pollPendingOrders();
     // Atualiza status SMM em andamento (servidor limita a frequência).
-    refreshSmmStatus(false);
+    if (smmConfigured) refreshSmmStatus(false);
     refreshChatBadge();
     refreshNotificationsBadge();
     refreshLoyalty();
@@ -1942,7 +1942,6 @@
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div><h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-receipt text-emerald-300 mr-2"></i>Pedidos recentes</h3>
           <p class="text-xs text-gray-500 mt-0.5">Filtre por status ou busque pelo produto e código do pedido.</p></div>
-          <button onclick="refreshSmmStatus()" class="px-3.5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Atualizar status SMM</button>
         </div>
         <div class="flex flex-col sm:flex-row gap-2.5 mb-4">
           <input id="adminOrderSearch" oninput="paintAdminOrdersList(true)" placeholder="Buscar produto, cliente ou código do pedido…" class="flex-1 bg-[#0a0a0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-violet-500" />
@@ -2003,7 +2002,8 @@
           <p class="text-xs text-gray-400 mt-2 leading-relaxed">Produto automático entrega a <b class="text-gray-200">mensagem de resgate</b> escrita no cadastro do produto, e cada venda consome 1 unidade do estoque dele. Para configurar, edite o produto e preencha <b class="text-gray-200">Mensagem de entrega automática (como resgatar)</b>.</p>
           <div id="autoMessageInfo" class="text-xs text-gray-400 mt-3 rounded-xl bg-black/25 border border-white/10 p-3.5"></div>
         </section>
-        <section aria-label="Entrega API Ggram" class="rounded-3xl border border-white/10 bg-[#10101c] p-5">
+        <section aria-label="Entrega manual Ggram" class="rounded-3xl border border-white/10 bg-[#10101c] p-5"><h3 class="text-base font-extrabold text-white">Ggram: integração desativada</h3><p class="text-xs text-gray-400 mt-2">Novos pedidos são tratados manualmente após a confirmação do pagamento.</p></section>
+        <section hidden aria-label="Entrega API Ggram" class="hidden rounded-3xl border border-white/10 bg-[#10101c] p-5">
           <h3 class="text-base font-extrabold text-white"><i class="fa-solid fa-users text-cyan-300 mr-2"></i>Entrega API Ggram</h3>
           <p class="text-xs text-gray-400 mt-2 leading-relaxed">Casa automaticamente os produtos de seguidores, curtidas e visualizações com os serviços da Ggram. Primeiro mostra o relatório; só aplica os casamentos confiantes depois da sua confirmação, e dá para desfazer.</p>
           <div class="flex flex-wrap gap-2 mt-4">
@@ -2278,7 +2278,7 @@
     const box = document.getElementById('adminAlerts');
     if (!box) return;
     const semMensagem = products.filter((p) => p.deliveryType === 'auto' && !p.hasDeliveryMessage);
-    if (ggramBalanceCache === undefined && isCloudMode && supabaseClient) {
+    if (smmConfigured && ggramBalanceCache === undefined && isCloudMode && supabaseClient) {
       ggramBalanceCache = null;
       try {
         const { data: sessionData } = await supabaseClient.auth.getSession();
@@ -2693,7 +2693,7 @@
           <p class="text-[11px] text-gray-500">${new Date(it.orders.created_at).toLocaleString('pt-BR')} • ${esc(ORDER_STATUS[it.orders.status] || it.orders.status)}</p>
           ${it.delivery_type === 'api' ? `<p class="text-[11px] text-cyan-300 mt-1">API SMM • serviço ${esc(it.provider_service_id)} • qtd ${esc(it.provider_quantity)} • para: ${esc(it.delivery_target || '')}</p>
           <p class="text-[11px] text-rose-300 mt-0.5">${it.delivery_status === 'provider_uncertain' ? '⚠️ Envio incerto (timeout): confira no painel do provedor se o pedido existe antes de reenviar. ' : ''}${esc(it.provider_error || '')}</p>
-          <button onclick="adminRetrySmm('${it.id}', ${it.delivery_status === 'provider_uncertain'})" class="mt-2 mr-2 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Reenviar para o provedor</button>` : ''}
+          <button hidden onclick="adminRetrySmm('${it.id}', ${it.delivery_status === 'provider_uncertain'})" class="hidden mt-2 mr-2 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold">Reenviar para o provedor</button>` : ''}
           ${it.delivery_type === 'iptv' ? `<p class="text-[11px] text-violet-300 mt-1">API IPTV • plano ${esc(it.iptv_plan_id || '-')} • ${esc(it.iptv_duration_days || '-')} dias</p>
           <p class="text-[11px] text-rose-300 mt-0.5">${it.delivery_status === 'provider_uncertain' ? '⚠️ Envio incerto (timeout): confira no painel IPTV se o acesso já foi criado antes de reenviar. ' : ''}${esc(it.provider_error || '')}</p>
           <button onclick="adminRetryIptv('${it.id}', ${it.delivery_status === 'provider_uncertain'})" class="mt-2 mr-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold">Reenviar para o painel IPTV</button>` : ''}

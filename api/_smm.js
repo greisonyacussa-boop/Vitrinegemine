@@ -3,7 +3,8 @@
 // nunca vai para o frontend, código ou chat.
 const { db } = require("./_lib");
 
-const SMM_API_KEY = process.env.SMM_API_KEY || "";
+// Desativada permanentemente: nenhuma credencial de produção é carregada.
+const SMM_API_KEY = "";
 const SMM_API_URL = process.env.SMM_API_URL || "https://ggram.me/api/v2";
 const PROVIDER_TIMEOUT_MS = 15000;
 const STATUS_MIN_INTERVAL_MS = 60 * 1000;
