@@ -138,33 +138,45 @@
     const mine = myReviewsByItem[item.id] || {};
     const rating = Number(mine.rating || 0);
     return `<div class="mt-3 rounded-xl bg-black/25 border border-white/10 px-4 py-3" data-review-item="${esc(item.id)}">
-      <p class="text-sm font-semibold text-white">${rating ? 'Sua avaliação' : 'Avalie este produto'}</p>
+      <p class="text-sm font-semibold text-white">${mine.saved ? 'Sua avaliação' : 'Avalie este produto'}</p>
       <div class="flex gap-1 mt-2" role="radiogroup" aria-label="Nota de 1 a 5">
         ${[1,2,3,4,5].map((n)=>`<button type="button" onclick="setReviewRating('${esc(item.id)}',${n})" aria-label="${n} estrela${n===1?'':'s'}" class="text-2xl ${n<=rating?'text-amber-300':'text-gray-600'} hover:text-amber-200"><i class="fa-solid fa-star"></i></button>`).join('')}
       </div>
       <input id="reviewComment-${esc(item.id)}" maxlength="500" value="${esc(mine.comment || '')}" placeholder="Comentário (opcional)" class="mt-2 w-full bg-[#0a0a0f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white" />
-      <button type="button" onclick="saveProductReview('${esc(order.id)}','${esc(item.id)}','${esc(item.product_id)}',this)" class="mt-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-sm font-bold">${rating ? 'Atualizar avaliação' : 'Enviar avaliação'}</button>
+      <button type="button" onclick="saveProductReview('${esc(order.id)}','${esc(item.id)}','${esc(item.product_id)}',this)" class="mt-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-sm font-bold">${mine.saved ? 'Atualizar avaliação' : 'Enviar avaliação'}</button>
     </div>`;
   }
   window.setReviewRating = function (itemId, rating) {
-    myReviewsByItem[itemId] = { ...(myReviewsByItem[itemId] || {}), rating };
+    const draft = document.getElementById('reviewComment-' + itemId);
+    myReviewsByItem[itemId] = { ...(myReviewsByItem[itemId] || {}), ...(draft ? { comment: draft.value } : {}), rating };
     paintMyOrders();
   };
   window.saveProductReview = async function (orderId, itemId, productId, btn) {
     const rating = Number((myReviewsByItem[itemId] || {}).rating || 0);
-    if (!(rating >= 1 && rating <= 5)) { showToast('Toque numa estrela para dar a nota.', 'error'); return; }
-    const user = await currentUser();
-    if (!user) { showToast('Entre na sua conta para avaliar.', 'error'); return; }
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) { showToast('Toque numa estrela para dar a nota.', 'error'); return; }
     const comment = (document.getElementById('reviewComment-' + itemId)?.value || '').trim().slice(0, 500) || null;
+    myReviewsByItem[itemId] = { ...(myReviewsByItem[itemId] || {}), rating, comment };
     if (btn) btn.disabled = true;
-    const { error } = await supabaseClient.from('product_reviews').upsert(
-      { order_item_id: itemId, order_id: orderId, product_id: productId, user_id: user.id, rating, comment, updated_at: new Date().toISOString() },
-      { onConflict: 'order_item_id' });
-    if (btn) btn.disabled = false;
-    if (error) { showToast('Não foi possível salvar a avaliação. A migration de avaliações já rodou no banco?', 'error'); return; }
-    myReviewsByItem[itemId] = { rating, comment };
-    showToast('Avaliação salva. Obrigado!', 'success');
-    paintMyOrders();
+    try {
+      const { data: sessionData } = await supabaseClient.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (!token) { showToast('Entre na sua conta para avaliar.', 'error'); return; }
+      const res = await fetch('/api/order-action', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ action: 'review_save', orderItemId: itemId, rating, comment }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        showToast(data.error === 'review_not_eligible' ? 'Somente compras pagas e entregues da sua conta podem ser avaliadas.' : data.error === 'login_required' ? 'Entre novamente na sua conta para avaliar.' : 'Não foi possível salvar a avaliação. Tente novamente.', 'error');
+        return;
+      }
+      myReviewsByItem[itemId] = { rating: data.rating, comment: data.comment, saved: true };
+      showToast('Avaliação salva. Obrigado!', 'success');
+      paintMyOrders();
+    } catch (err) {
+      showToast('Não foi possível salvar a avaliação. Verifique a conexão e tente novamente.', 'error');
+    } finally { if (btn) btn.disabled = false; }
   };
   // Renovação IPTV em um clique: mesmo acesso, sem usuário novo. O
   // produto precisa continuar à venda no mesmo servidor.
@@ -1114,7 +1126,7 @@
     try {
       const { data: reviews } = await supabaseClient.rpc('my_product_reviews');
       myReviewsByItem = {};
-      (reviews || []).forEach((r) => { myReviewsByItem[r.order_item_id] = r; });
+      (reviews || []).forEach((r) => { myReviewsByItem[r.order_item_id] = { ...r, saved: true }; });
     } catch (e) { /* migration de avaliações pendente */ }
     paintMyOrders();
   }

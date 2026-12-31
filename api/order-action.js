@@ -7,6 +7,7 @@ const { handleIptvTrial } = require("./_iptv-trial");
 const { handleIptvActivateApp } = require("./_iptv-activate");
 const { canActOnOrder, validateRepay, paymentsSearchUrl, findApprovedPayment } = require("./_orders");
 const { matchesApprovedPayment, lookupPayment } = require("./_payment-guard");
+const { saveProductReview } = require("./_reviews");
 const { pushConfigured, validSubscription, validPushEndpoint, sendPush, dispatchPendingPush } = require("./_push");
 const { normalizeReferralCode, convertPoints, LOYALTY_ERROR_MESSAGES } = require("./_loyalty");
 const crypto = require("crypto");
@@ -31,11 +32,12 @@ module.exports = async (req, res) => {
   const body = await readJson(req);
   const action = String(body.action || "");
   const orderId = String(body.orderId || "");
-  if (!["recovery_opt_out", "cancel", "pay", "sync", "iptv_trial", "iptv_activate_app", "push_subscribe", "push_unsubscribe", "push_test", "push_dispatch", "loyalty_convert", "loyalty_link_referral", "loyalty_ensure"].includes(action)) {
+  if (!["review_save", "recovery_opt_out", "cancel", "pay", "sync", "iptv_trial", "iptv_activate_app", "push_subscribe", "push_unsubscribe", "push_test", "push_dispatch", "loyalty_convert", "loyalty_link_referral", "loyalty_ensure"].includes(action)) {
     return send(res, 400, { error: "invalid_action" });
   }
 
   try {
+    if (action === "review_save") return await saveProductReview(req, res, user, body);
     // Push neste aparelho (cliente e admin): assinar, desassinar,
     // testar e despachar notificações pendentes. Reaproveita esta
     // função para não estourar o limite de funções do plano Hobby.
