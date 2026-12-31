@@ -1,5 +1,5 @@
 const test=require("node:test"),assert=require("node:assert/strict");
-const {summarize,verify,makeHandler,pages}=require("../api/_admin-monitor");
+const {summarize,verify,makeHandler,pages,lookupWithDiagnostics}=require("../api/_admin-monitor");
 const {queueDeliveryAlerts}=require("../api/_delivery-alerts");
 const id=n=>String(n).padStart(8,"0")+"-0000-4000-8000-000000000001";
 const paid={id:id(1),status:"delivered",total_cents:1000,mp_payment_id:"1234",paid_at:"2026-12-31T12:00:00Z",order_items:[]};
@@ -29,7 +29,7 @@ test("monitor denies unauthenticated and ordinary customer before querying order
 });
 test("admin snapshot is bounded and uses only read queries",async()=>{
  const calls=[];const handler=makeHandler({isConfigured:()=>true,authenticated:async()=>({id:id(7)}),limit:async()=>({allowed:true}),dbImpl:async(path,opts)=>{assert.equal(opts,undefined);calls.push(path);if(path.startsWith("profiles?"))return [{is_admin:true}];if(path.startsWith("orders?"))return [paid];return [];}});
- const r=res();await handler({method:"POST",body:{operation:"snapshot",days:30}},r);assert.equal(r.statusCode,200);assert.equal(r.body.data.totals.proofCents,1000);assert.equal(calls.length,3);
+ const r=res();await handler({method:"POST",body:{operation:"snapshot",days:30}},r);assert.equal(r.statusCode,200);assert.equal(r.body.data.totals.proofCents,1000);assert.equal(calls.length,4);
  const cap=await pages("products?select=id",async()=>Array.from({length:100},()=>({})));assert.equal(cap.rows.length,1000);assert.equal(cap.capped,true);
 });
 test("queues deduplicated generic admin-only delivery alerts without sending supplier requests",async()=>{
@@ -37,4 +37,20 @@ test("queues deduplicated generic admin-only delivery alerts without sending sup
  assert.equal(await queueDeliveryAlerts(paid.id,{dbImpl}),1);assert.equal(calls.filter(c=>c.opts?.method==="POST").length,1);
  assert.equal(await queueDeliveryAlerts(paid.id,{dbImpl:async()=>[{...paid,mp_payment_id:null}]}),0);
  assert.equal(await queueDeliveryAlerts(paid.id,{dbImpl:async()=>{throw Error("mock unavailable")}}),0);
+});
+
+test("Granorbit uses duration while Warez requires plan and packages, including empty strings",()=>{
+ const gran={active:true,delivery_type:"iptv",iptv_provider_id:"granorbit",iptv_plan_id:"",iptv_duration_days:30};
+ const warez={active:true,delivery_type:"iptv",iptv_provider_id:"wmanage",iptv_plan_id:"2",iptv_duration_days:30,iptv_package_iptv:30,iptv_package_p2p:"package"};
+ const result=summarize([],["30","60","90","180","365"].map(n=>({...gran,iptv_duration_days:Number(n)})).concat([warez,{...gran,iptv_duration_days:0},{...warez,iptv_plan_id:""},{...warez,iptv_package_p2p:""}]));
+ assert.equal(result.totals.configIssues,3);
+ assert.equal(summarize([],[{...gran,iptv_provider_id:"other"}],{providers:[{id:"other",adapter:"granorbit",active:true}]}).totals.configIssues,0);
+});
+test("read-only payment diagnostics distinguishes remote status without revealing credentials or claiming payment failed",async()=>{
+ for(const [status,state] of [[404,"provider_not_found"],[401,"provider_access_denied"],[403,"provider_access_denied"],[429,"provider_rate_limited"],[503,"provider_unavailable"],[400,"provider_request_rejected"]]){
+   const lookup=p=>lookupWithDiagnostics(p,{token:"mock-only",fetchImpl:async(url,opt)=>{assert.equal(url,"https://api.mercadopago.com/v1/payments/1234");assert.equal(opt.method,undefined);return {status,ok:false};}});
+   assert.deepEqual(await verify(paid.id,{dbImpl:async()=>[paid],lookup}),{state});
+ }
+ const unavailable=p=>lookupWithDiagnostics(p,{token:"mock-only",fetchImpl:async()=>{throw Object.assign(new Error("mock"),{name:"TimeoutError"});}});
+ assert.deepEqual(await verify(paid.id,{dbImpl:async()=>[paid],lookup:unavailable}),{state:"provider_timeout"});
 });

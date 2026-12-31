@@ -2,12 +2,14 @@
 const {configured,send,db,authUser,readJson}=require("./_lib");
 const {ORDER_ID,PAYMENT_ID,matchesApprovedPayment,lookupPayment}=require("./_payment-guard");
 const {checkRateLimit,sendRateLimited}=require("./_rate-limit");
+const {iptvProductReady,KNOWN_PROVIDERS}=require("./_iptv");
 const PAID=new Set(["paid","manual_pending","delivered"]);
 const FAILED=new Set(["provider_error","provider_uncertain","out_of_stock"]);
 const LIMIT=1000;
 const validProof=o=>PAID.has(o.status)&&Boolean(o.paid_at)&&PAYMENT_ID.test(String(o.mp_payment_id||""));
 const positive=o=>Number.isInteger(o.total_cents)&&o.total_cents>0;
-function summarize(orders,products,{capped=false,catalogCapped=false,now=Date.now()}={}){
+function summarize(orders,products,{capped=false,catalogCapped=false,now=Date.now(),providers=KNOWN_PROVIDERS}={}){
+  const providerMap=new Map(providers.map(p=>[String(p.id).toLowerCase(),p]));
   const findings=[],paymentIds=new Map(),providerIds=new Map(),rows=[];
   const totals={recordedCents:0,proofCents:0,missingProofCents:0,awaitingCents:0,zeroOrders:0,paidOrders:0,missingProofOrders:0,failures:0,duplicates:0,configIssues:0};
   const add=(kind,orderId,product,reason,level="warning")=>findings.push({kind,orderId,product,reason,level});
@@ -50,7 +52,12 @@ function summarize(orders,products,{capped=false,catalogCapped=false,now=Date.no
     let reason;
     if(p.delivery_type==="api")reason="Produto ativo ainda configurado para Ggram; atendimento manual recomendado.";
     else if(p.delivery_type==="auto"&&!String(p.delivery_message||"").trim())reason="Entrega automática sem mensagem configurada.";
-    else if(p.delivery_type==="iptv"&&!p.iptv_plan_id)reason="IPTV ativo sem plano configurado; conferir se é teste gratuito.";
+    else if(p.delivery_type==="iptv"){
+      const key=String(p.iptv_provider_id||"wmanage").trim().toLowerCase();
+      const provider=providerMap.get(key)||KNOWN_PROVIDERS.find(x=>x.id===key);
+      if(!provider||!["granorbit","wmanage"].includes(provider.adapter)||provider.active===false)reason="Servidor IPTV não identificado ou desativado; conferir configuração.";
+      else if(!iptvProductReady(p,provider))reason=provider.adapter==="granorbit"?"Granorbit sem duração válida.":"IPTV Warez/wmanage sem duração, plano ou pacote válido.";
+    }
     if(reason){totals.configIssues++;add("configuration",null,String(p.name||"Produto").slice(0,120),reason);}
   }
   findings.sort((a,b)=>Number(b.level==="critical")-Number(a.level==="critical"));
@@ -69,23 +76,41 @@ async function pages(path,dbImpl=db){
 async function snapshot(days,dbImpl=db){
   const since=encodeURIComponent(new Date(Date.now()-days*86400000).toISOString());
   const fields="id,status,total_cents,mp_payment_id,created_at,paid_at,order_items(id,name_snapshot,delivery_type,delivery_status,provider_order_id,provider_url,iptv_provider_id,renew_of_item_id)";
-  const [orders,products]=await Promise.all([
+  const [orders,products,providers]=await Promise.all([
     pages("orders?or=(created_at.gte."+since+",paid_at.gte."+since+")&select="+fields+"&order=created_at.desc,id.desc",dbImpl),
-    pages("products?active=eq.true&select=id,name,active,delivery_type,delivery_message,iptv_plan_id&order=id.asc",dbImpl)
+    pages("products?active=eq.true&select=id,name,active,delivery_type,delivery_message,iptv_plan_id,iptv_provider_id,iptv_duration_days,iptv_package_iptv,iptv_package_p2p&order=id.asc",dbImpl),
+    dbImpl("iptv_providers?select=id,adapter,active&limit=100")
   ]);
-  return summarize(orders.rows,products.rows,{capped:orders.capped,catalogCapped:products.capped});
+  return summarize(orders.rows,products.rows,{capped:orders.capped,catalogCapped:products.capped,providers:Array.isArray(providers)?providers:[]});
 }
-async function verify(orderId,{dbImpl=db,lookup=lookupPayment}={}){
+// The fulfillment guard is unchanged. Only the admin's read-only query observes safe HTTP diagnostics.
+function diagnosticError(state){return Object.assign(new Error("payment_lookup_unavailable"),{monitorState:state});}
+async function lookupWithDiagnostics(paymentId,{fetchImpl=fetch,token}={}){
+  let status=0;
+  let payment;
+  try{
+    payment=await lookupPayment(paymentId,{token,fetchImpl:async(...args)=>{
+      const response=await fetchImpl(...args);status=response.status;return response;
+    }});
+  }catch(e){
+    throw diagnosticError(e?.name==="TimeoutError"||e?.name==="AbortError"?"provider_timeout":status>=200&&status<300?"provider_response_invalid":"provider_network");
+  }
+  if(payment&&typeof payment==="object"&&!Array.isArray(payment))return payment;
+  const state=status===404?"provider_not_found":status===401||status===403?"provider_access_denied":status===429?"provider_rate_limited":status>=500?"provider_unavailable":status===0?"provider_not_configured":status>=200&&status<300?"provider_response_invalid":"provider_request_rejected";
+  throw diagnosticError(state);
+}
+const DIAGNOSTIC_STATES=new Set(["provider_not_found","provider_access_denied","provider_rate_limited","provider_unavailable","provider_not_configured","provider_response_invalid","provider_request_rejected","provider_timeout","provider_network"]);
+async function verify(orderId,{dbImpl=db,lookup=lookupWithDiagnostics}={}){
   if(!ORDER_ID.test(String(orderId||"")))return {state:"invalid"};
   const [o]=await dbImpl("orders?id=eq."+orderId+"&select=id,status,total_cents,mp_payment_id,paid_at");
   if(!o)return {state:"not_found"};
   if(!positive(o)||!PAYMENT_ID.test(String(o.mp_payment_id||"")))return {state:"no_proof"};
   let payment;
-  try{payment=await lookup(o.mp_payment_id);}catch{return {state:"unavailable"};}
+  try{payment=await lookup(o.mp_payment_id);}catch(e){return {state:DIAGNOSTIC_STATES.has(e?.monitorState)?e.monitorState:"unavailable"};}
   if(!payment)return {state:"unavailable"};
   return {state:matchesApprovedPayment(payment,o,o.mp_payment_id)?(validProof(o)?"confirmed":"local_mismatch"):"mismatch"};
 }
-function makeHandler({dbImpl=db,authenticated=authUser,isConfigured=configured,limit=checkRateLimit,lookup=lookupPayment}={}){
+function makeHandler({dbImpl=db,authenticated=authUser,isConfigured=configured,limit=checkRateLimit,lookup=lookupWithDiagnostics}={}){
   return async(req,res)=>{
     res.setHeader("Cache-Control","no-store");
     if(req.method!=="POST")return send(res,405,{error:"method_not_allowed"});
@@ -116,3 +141,4 @@ module.exports.summarize=summarize;
 module.exports.verify=verify;
 module.exports.makeHandler=makeHandler;
 module.exports.pages=pages;
+module.exports.lookupWithDiagnostics=lookupWithDiagnostics;
