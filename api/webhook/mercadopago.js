@@ -3,6 +3,7 @@ const { MP_TOKEN, MP_WEBHOOK_SECRET, configured, send, readJson, db } = require(
 const { processApiItems } = require("../_smm");
 const { processIptvItems } = require("../_iptv");
 const { parseNotification } = require("../_orders");
+const { ORDER_ID, PAYMENT_ID, matchesApprovedPayment, lookupPayment } = require("../_payment-guard");
 const { logServerError } = require("../_lib");
 const { dispatchPendingPush } = require("../_push");
 
@@ -57,7 +58,7 @@ module.exports = async (req, res) => {
     logServerError("webhook", "missing_signature", { status: 401 });
     return send(res, 401, { error: "invalid_signature" });
   }
-  if (!note.isPayment || !dataId) {
+  if (!note.isPayment || !PAYMENT_ID.test(String(dataId || ""))) {
     console.log(JSON.stringify({ scope: "webhook", stage: "ignored", type: note.type }));
     return send(res, 200, { ignored: true });
   }
@@ -67,16 +68,16 @@ module.exports = async (req, res) => {
   }));
 
   try {
-    const payRes = await fetch(`https://api.mercadopago.com/v1/payments/${dataId}`, {
-      headers: { Authorization: `Bearer ${MP_TOKEN}` },
-    });
-    if (!payRes.ok) {
-      logServerError("webhook", "payment_lookup", { status: payRes.status });
+    const payment = await lookupPayment(dataId);
+    if (!payment) {
+      logServerError("webhook", "payment_lookup", { status: 502 });
       return send(res, 502, { error: "payment_lookup_failed" });
     }
-    const payment = await payRes.json();
     const orderId = payment.external_reference;
-    if (!orderId) return send(res, 200, { ignored: true });
+    if (!ORDER_ID.test(String(orderId || "")) || String(payment.id) !== String(dataId) ||
+        payment.live_mode !== true || payment.currency_id !== "BRL") {
+      return send(res, 200, { ignored: "payment_context_invalid" });
+    }
 
     // Idempotency record. A duplicate notification still falls through to
     // the idempotent fulfilment + API-send below, so a crash between
@@ -95,19 +96,21 @@ module.exports = async (req, res) => {
       if (err.status !== 409) throw err;
     }
 
-    const [order] = await db(`orders?id=eq.${orderId}&select=id,status,total_cents`);
+    const [order] = await db(`orders?id=eq.${orderId}&select=id,status,total_cents,mp_payment_id`);
     if (!order) return send(res, 200, { ignored: true });
 
     if (payment.status === "approved") {
-      const paidCents = Math.round(Number(payment.transaction_amount) * 100);
-      if (paidCents !== order.total_cents) {
-        logServerError("webhook", "amount_mismatch", { status: 200 });
-        return send(res, 200, { ignored: "amount_mismatch" });
+      if (!matchesApprovedPayment(payment, order, dataId)) {
+        logServerError("webhook", "payment_mismatch", { status: 200 });
+        return send(res, 200, { ignored: "payment_mismatch" });
       }
-      await db("rpc/fulfill_paid_order", {
+      const fulfilled = await db("rpc/fulfill_paid_order", {
         method: "POST",
         body: JSON.stringify({ p_order_id: orderId, p_payment_id: String(dataId) }),
       });
+      if (!["fulfilled", "already_fulfilled"].includes(fulfilled)) {
+        return send(res, 200, { ignored: "order_not_payable" });
+      }
       // Itens de entrega via API SMM: envio ao provedor com trava
       // idempotente por item; erro definido cai para a fila manual e
       // timeout incerto fica para conferência no Admin, sem reenvio cego.

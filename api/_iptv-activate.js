@@ -3,6 +3,7 @@
 // POST /lines/active/app/xstream {nameApp, mac, namePlaylist, id_user,
 // deviceKey?} — assíncrono: resposta aceita != app já ativado.
 const { db, send, logServerError } = require("./_lib");
+const { verifyStoredPayment } = require("./_payment-guard");
 const { loadIptvProvider, createIptvClient, WAREZ_APPS } = require("./_iptv");
 
 function pickApp(apps, wanted) {
@@ -27,6 +28,12 @@ async function handleIptvActivateApp(req, res, user, body, deps = {}) {
   const item = (Array.isArray(items) ? items : []).find((i) => !i.iptv_provider_id || i.iptv_provider_id === "wmanage");
   if (!item) return send(res, 409, { error: "no_warez_access", detail: "Este pedido não tem acesso Warez entregue para ativar app." });
   if (!item.provider_order_id) return send(res, 409, { error: "missing_line_id", detail: "Acesso antigo sem ID da linha; informe app, MAC e modelo da TV no chat para ativação manual." });
+  // Ativação externa somente para acesso pago, com nova confirmação.
+  // Teste grátis continua disponível, mas não autoriza ativação automática.
+  const verifyPayment = deps.verifyPayment || verifyStoredPayment;
+  if (!await verifyPayment(orderId, { dbImpl })) {
+    return send(res, 409, { error: "payment_not_verified", detail: "Ativação automática exige pagamento confirmado. Solicite orientação no chat." });
+  }
 
   const provider = deps.provider || await loadIptvProvider("wmanage", dbImpl);
   const client = deps.client || (provider && provider.active ? createIptvClient({ provider, env: deps.env }) : null);

@@ -114,7 +114,7 @@ test("sucesso entrega usuário/senha/vencimento e marca entregue, idempotente", 
       return { ok: true, data: { data: { id: 77, username: "ultra123", password: "abc", expires_at: "2027-01-19" } } };
     },
   };
-  const r1 = await iptv.sendIptvItem(item, { dbImpl, client });
+  const r1 = await iptv.sendIptvItem(item, { dbImpl, client, verifyPayment: async () => true });
   assert.equal(r1.sent, true);
   assert.equal(item.delivery_status, "delivered");
   assert.equal(item.iptv_username, "ultra123");
@@ -124,7 +124,7 @@ test("sucesso entrega usuário/senha/vencimento e marca entregue, idempotente", 
   const chat = calls.find((c) => c.pathStr === "order_messages");
   assert.ok(chat);
   // Segunda chamada (webhook duplicado) não cria outro acesso.
-  const r2 = await iptv.sendIptvItem(item, { dbImpl, client });
+  const r2 = await iptv.sendIptvItem(item, { dbImpl, client, verifyPayment: async () => true });
   assert.equal(r2.skipped, true);
   assert.equal(creates, 1);
 });
@@ -133,7 +133,7 @@ test("recusa do painel cai para fila manual com motivo; timeout fica incerto", a
   const item = baseItem();
   const { dbImpl } = fakeDb([item]);
   const client = { createClient: async () => ({ ok: false, kind: "provider_error", error: "sem créditos" }) };
-  const r = await iptv.sendIptvItem(item, { dbImpl, client });
+  const r = await iptv.sendIptvItem(item, { dbImpl, client, verifyPayment: async () => true });
   assert.equal(r.sent, false);
   assert.equal(item.delivery_status, "provider_error");
   assert.match(item.provider_error, /sem créditos/);
@@ -141,7 +141,7 @@ test("recusa do painel cai para fila manual com motivo; timeout fica incerto", a
   const item2 = baseItem();
   const fake2 = fakeDb([item2]);
   const client2 = { createClient: async () => ({ ok: false, kind: "uncertain", error: "Timeout" }) };
-  await iptv.sendIptvItem(item2, { dbImpl: fake2.dbImpl, client: client2 });
+  await iptv.sendIptvItem(item2, { dbImpl: fake2.dbImpl, client: client2, verifyPayment: async () => true });
   assert.equal(item2.delivery_status, "provider_uncertain");
 });
 
@@ -155,7 +155,7 @@ test("quantidade multiplica a duração num acesso só", async () => {
       return { ok: true, data: { username: "u", password: "p" } };
     },
   };
-  await iptv.sendIptvItem(item, { dbImpl, client });
+  await iptv.sendIptvItem(item, { dbImpl, client, verifyPayment: async () => true });
   assert.equal(seenDays, 60);
 });
 

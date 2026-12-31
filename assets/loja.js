@@ -2677,7 +2677,7 @@
     const { data: items, error } = await supabaseClient
       .from('order_items')
       .select('id,name_snapshot,quantity,delivery_type,delivery_status,delivery_target,provider_service_id,provider_quantity,provider_error,iptv_plan_id,iptv_duration_days,orders(id,status,created_at,user_id)')
-      .in('delivery_status', ['manual_pending', 'out_of_stock', 'provider_error', 'provider_uncertain'])
+      .in('delivery_status', ['manual_pending', 'out_of_stock', 'provider_pending', 'provider_error', 'provider_uncertain'])
       .order('created_at', { ascending: true })
       .limit(50);
     if (!error && items?.length) await loadAdminCustomers(items.map((it) => it.orders?.user_id));
@@ -2735,7 +2735,7 @@
       body: JSON.stringify({ itemId: orderItemId, confirmNotSent: Boolean(uncertain) }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { showToast('Não foi possível reenviar. Confira a chave IPTV na Vercel.', 'error'); return; }
+    if (!res.ok) { showToast(data.error === 'payment_not_verified' ? 'Entrega bloqueada: pagamento não confirmado ou consulta indisponível. Confira o Mercado Pago antes de tentar novamente.' : 'Não foi possível reenviar. Confira a chave IPTV na Vercel.', 'error'); return; }
     showToast(data.ok ? 'Acesso IPTV criado e entregue!' : 'Painel recusou de novo; veja o motivo na fila.', data.ok ? 'success' : 'error');
     renderAdminOrders();
   };

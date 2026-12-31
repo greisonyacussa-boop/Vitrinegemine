@@ -22,21 +22,17 @@ module.exports = async (req, res) => {
     );
     if (!item) return send(res, 404, { error: "item_not_found" });
     if (item.provider_order_id) return send(res, 409, { error: "already_sent" });
-    if (!["provider_error", "provider_uncertain"].includes(item.delivery_status)) {
+    if (!["provider_pending", "provider_error", "provider_uncertain"].includes(item.delivery_status)) {
       return send(res, 409, { error: "not_retryable" });
     }
     if (item.delivery_status === "provider_uncertain" && body.confirmNotSent !== true) {
       return send(res, 409, { error: "confirm_not_sent_required" });
     }
-    const reset = await db(
-      `order_items?id=eq.${itemId}&delivery_status=eq.${item.delivery_status}`,
-      {
-        method: "PATCH",
-        body: JSON.stringify({ delivery_status: "provider_pending", provider_error: null }),
-      }
-    );
-    if (!Array.isArray(reset) || !reset.length) return send(res, 409, { error: "not_retryable" });
-    const result = await sendIptvItem(reset[0]);
+    // Revalida pagamento antes da trava; claim direto do status antigo
+    // impede reenvio concorrente e evita mover pedido bloqueado para a fila.
+    const result = await sendIptvItem(item, { retryFrom: item.delivery_status });
+    if (result.blocked) return send(res, 409, { error: "payment_not_verified" });
+    if (result.skipped) return send(res, 409, { error: "not_retryable" });
     await dispatchPendingPush().catch(() => {});
     return send(res, 200, { ok: Boolean(result.sent), uncertain: Boolean(result.uncertain) });
   } catch (err) {

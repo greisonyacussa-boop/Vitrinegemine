@@ -6,6 +6,7 @@ const { buildPreference } = require("./_preference");
 const { handleIptvTrial } = require("./_iptv-trial");
 const { handleIptvActivateApp } = require("./_iptv-activate");
 const { canActOnOrder, validateRepay, paymentsSearchUrl, findApprovedPayment } = require("./_orders");
+const { matchesApprovedPayment, lookupPayment } = require("./_payment-guard");
 const { pushConfigured, validSubscription, validPushEndpoint, sendPush, dispatchPendingPush } = require("./_push");
 const { normalizeReferralCode, convertPoints, LOYALTY_ERROR_MESSAGES } = require("./_loyalty");
 const crypto = require("crypto");
@@ -160,7 +161,7 @@ module.exports = async (req, res) => {
     if (action === "iptv_activate_app") return await handleIptvActivateApp(req, res, user, body);
     if (action === "sync") {
       const pending = await db(
-        `orders?user_id=eq.${user.id}&status=eq.awaiting_payment&select=id,total_cents&order=created_at.desc&limit=10`
+        `orders?user_id=eq.${user.id}&status=eq.awaiting_payment&select=id,total_cents,mp_payment_id&order=created_at.desc&limit=10`
       );
       let updated = 0;
       let checked = 0;
@@ -184,10 +185,16 @@ module.exports = async (req, res) => {
         const approved = findApprovedPayment(data.results, order.total_cents);
         if (approved) {
           try {
-            await db("rpc/fulfill_paid_order", {
+            const payment = await lookupPayment(approved.id);
+            if (!matchesApprovedPayment(payment, order, approved.id)) {
+              errors += 1;
+              continue;
+            }
+            const fulfilled = await db("rpc/fulfill_paid_order", {
               method: "POST",
               body: JSON.stringify({ p_order_id: order.id, p_payment_id: String(approved.id) }),
             });
+            if (!["fulfilled", "already_fulfilled"].includes(fulfilled)) continue;
           } catch (err) {
             errors += 1;
             logServerError("order-action", "sync_fulfill", err);

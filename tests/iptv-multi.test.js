@@ -83,7 +83,7 @@ test("entrega usa o servidor snapshot do item", async () => {
   };
   try {
     const r = await iptv.sendIptvItem(item, {
-      dbImpl, env: { IPTV_SERVIDOR2_API_KEY: "segredo2" },
+      dbImpl, verifyPayment: async () => true, env: { IPTV_SERVIDOR2_API_KEY: "segredo2" },
     });
     assert.equal(r.sent, true);
   } finally { global.fetch = originalFetch; }

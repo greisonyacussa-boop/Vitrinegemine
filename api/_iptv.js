@@ -23,6 +23,7 @@
 // nunca reenvia sozinho (não criar dois acessos/créditos).
 const { db, logServerError } = require("./_lib");
 const { recomputeOrderStatus } = require("./_smm");
+const { verifyStoredPayment } = require("./_payment-guard");
 
 const IPTV_API_KEY = process.env.IPTV_API_KEY || "";
 const IPTV_API_URL = (process.env.IPTV_API_URL || "https://mcapi.knewcms.com:2087").replace(/\/$/, "");
@@ -472,9 +473,16 @@ function createIptvClient(opts = {}) {
 
 // Envia um item IPTV ao painel com a mesma trava idempotente do SMM:
 // só quem troca provider_pending -> provider_processing chama o painel.
-async function sendIptvItem(item, { dbImpl = db, client = null, customer = {}, env } = {}) {
+async function sendIptvItem(item, { dbImpl = db, client = null, customer = {}, env, retryFrom = null, verifyPayment = verifyStoredPayment } = {}) {
+  if (!item || !item.order_id || !await verifyPayment(item.order_id, { dbImpl })) {
+    return { sent: false, blocked: true, error: "payment_not_verified" };
+  }
+  if (retryFrom !== null && !["provider_pending", "provider_error", "provider_uncertain"].includes(retryFrom)) {
+    return { skipped: true };
+  }
+  const expected = retryFrom || "provider_pending";
   const claimed = await dbImpl(
-    `order_items?id=eq.${item.id}&delivery_status=eq.provider_pending`,
+    `order_items?id=eq.${item.id}&order_id=eq.${item.order_id}&delivery_type=eq.iptv&provider_order_id=is.null&delivery_status=eq.${expected}`, 
     {
       method: "PATCH",
       body: JSON.stringify({
@@ -620,7 +628,9 @@ async function processIptvItems(orderId, deps = {}) {
   }
   const results = [];
   for (const item of Array.isArray(items) ? items : []) {
-    results.push(await sendIptvItem(item, deps));
+    const result = await sendIptvItem(item, deps);
+    if (result.blocked) throw new Error("payment_not_verified");
+    results.push(result);
   }
   return results;
 }
