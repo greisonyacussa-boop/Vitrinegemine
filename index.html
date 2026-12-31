@@ -358,6 +358,34 @@
       #adminBulkBar .grid { grid-template-columns: minmax(0, 1fr); }
       #productDetailModal > div { padding: 1rem; }
     }
+    #adminTabsBar { display:flex; flex-wrap:wrap; overflow:visible; }
+    #adminTabsBar #tabBtn-orders { order:-1; }
+    #adminTabsBar #tabBtn-overview { order:-2; }
+    .admin-summary-card { text-align:left; min-width:0; border:1px solid rgba(255,255,255,.1); background:#0e0e19; border-radius:14px; padding:12px; }
+    .admin-summary-card span,.admin-summary-card small { display:block; color:#9ca3af; font-size:11px; overflow-wrap:anywhere; }
+    .admin-summary-card strong { display:block; font-size:clamp(17px,4vw,24px); margin:6px 0; overflow-wrap:anywhere; }
+    .admin-shortcut { display:flex; align-items:center; gap:8px; background:#20202e; padding:12px; border-radius:12px; color:#fff; font-size:13px; font-weight:600; text-align:left; }
+    #adminSearchInput { scroll-margin-top:9rem; }
+    @media (max-width: 767px) {
+      #adminTabsBar { position:static; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+      #adminTabsBar button { white-space:normal; text-align:left; padding:10px; font-size:12px; min-height:42px; }
+      #adminOrdersSubnav { position:static; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:visible; }
+      #adminOrdersSubnav button { white-space:normal; text-align:left; font-size:12px; padding:10px; }
+      #adminTab-products > div:first-child .flex.flex-wrap.gap-2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+      #adminTab-products > div:first-child select { width:100%; font-size:12px; }
+      #adminTab-products > div:first-child label { grid-column:1/-1; }
+      #adminTab-products tbody tr { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:4px 12px; padding:12px; }
+      #adminTab-products tbody td { min-width:0; padding:4px 0; overflow-wrap:anywhere; }
+      #adminTab-products tbody td:nth-child(1) { grid-column:1; grid-row:1; width:auto; }
+      #adminTab-products tbody td:nth-child(2) { grid-column:1/-1; grid-row:2; }
+      #adminTab-products tbody td:nth-child(6) { grid-column:2; grid-row:1; text-align:right!important; }
+      #adminTab-products tbody td:nth-child(6)::before { display:none; }
+      #adminTab-products tbody td:nth-child(7) { grid-column:2; }
+      #adminTab-products tbody td:nth-child(7) .inline-flex { flex-wrap:wrap; }
+      #adminTab-products tbody td:nth-child(5) button, #adminTab-products tbody td:nth-child(7) button, #adminTab-products tbody td:nth-child(7) a { min-width:34px; min-height:34px; display:inline-flex; align-items:center; justify-content:center; }
+      #adminTab-products tbody td[colspan] { grid-column:1/-1; }
+      #adminStockStats > div { padding:10px; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-brand-bg text-gray-100 antialiased selection:bg-violet-600 selection:text-white">
@@ -831,7 +859,7 @@
       <div id="adminAlerts" class="mt-4 grid sm:grid-cols-2 gap-2.5"></div>
 
       <!-- Cards de Resumo do Admin -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 my-6">
+      <div id="adminStockStats" class="grid grid-cols-2 lg:grid-cols-4 gap-3 my-4">
         <div class="bg-[#13131f] border border-white/10 rounded-2xl p-4">
           <div class="flex items-center justify-between text-gray-400 text-xs font-medium">
             <span>Total de Produtos</span>
@@ -863,10 +891,12 @@
       </div>
 
       <!-- Navegação de Abas do Admin -->
-      <div id="adminTabsBar" class="sticky top-0 z-40 flex items-center gap-2 border border-white/10 bg-[#10101c]/95 backdrop-blur rounded-2xl p-2 mb-6 overflow-x-auto shadow-lg shadow-black/40">
+      <div id="adminTabsBar" class="sticky top-0 z-40 flex items-center gap-2 border border-white/10 bg-[#10101c]/95 backdrop-blur rounded-2xl p-2 mb-4 shadow-lg shadow-black/40">
+        <button type="button" onclick="switchAdminTab('overview')" id="tabBtn-overview" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition"><i class="fa-solid fa-house mr-1.5"></i> Visão geral</button>
         <button onclick="switchAdminTab('products')" id="tabBtn-products" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i class="fa-solid fa-list-check mr-1.5"></i> Produtos & Estoque
         </button>
+        <button type="button" onclick="switchAdminTab('reviews')" id="tabBtn-reviews" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition"><i class="fa-solid fa-star mr-1.5"></i> Avaliações</button>
         <button type="button" onclick="switchAdminTab('traffic')" id="tabBtn-traffic" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap">
           <i class="fa-solid fa-chart-column mr-1.5"></i> Tráfego
         </button>
@@ -882,6 +912,35 @@
         </button>
       </div>
 
+      <!-- Visão geral administrativa -->
+      <section id="adminTab-overview" class="hidden space-y-4" aria-label="Visão geral da loja">
+        <div class="rounded-2xl border border-white/10 bg-[#13131f] p-4">
+          <div class="flex flex-wrap justify-between items-center gap-2"><h3 class="text-lg font-extrabold text-white">Resumo da loja</h3><button type="button" onclick="refreshAdminDashboard()" class="rounded-xl bg-white/10 text-white text-xs font-bold px-3 py-2"><i class="fa-solid fa-rotate-right mr-1"></i> Atualizar</button></div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
+            <button type="button" onclick="switchAdminTab('commercial')" class="admin-summary-card"><span>Receita hoje</span><strong id="dashCash">—</strong><small id="dashPaid">Pagamentos confirmados</small></button>
+            <button type="button" onclick="switchAdminTab('orders'); setAdminOrdersSection('entregas')" class="admin-summary-card"><span>Entregas pendentes</span><strong id="dashPending" class="text-amber-300">—</strong><small>Ver fila de entregas</small></button>
+            <button type="button" onclick="switchAdminTab('orders'); setAdminOrdersSection('conversas')" class="admin-summary-card"><span>Mensagens não lidas</span><strong id="dashUnread" class="text-violet-300">—</strong><small>Ver conversas recentes</small></button>
+            <button type="button" onclick="switchAdminTab('commercial')" class="admin-summary-card"><span>Contribuição (30 dias)</span><strong id="dashContribution">—</strong><small id="dashCoverage">Custos e taxas registrados</small></button>
+          </div>
+          <p id="dashStatus" role="status" class="text-xs text-gray-400 mt-3"></p>
+        </div>
+        <div class="rounded-2xl border border-white/10 bg-[#13131f] p-4">
+          <h3 class="font-bold text-white mb-3">Acesso rápido</h3>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+            <button class="admin-shortcut" onclick="openProductForm()"><i class="fa-solid fa-plus text-emerald-300"></i> Novo produto</button>
+            <button class="admin-shortcut" onclick="switchAdminTab('products')"><i class="fa-solid fa-boxes-stacked text-violet-300"></i> Estoque</button>
+            <button class="admin-shortcut" onclick="switchAdminTab('orders'); setAdminOrdersSection('pedidos')"><i class="fa-solid fa-receipt text-cyan-300"></i> Pedidos</button>
+            <button class="admin-shortcut" onclick="switchAdminTab('reviews')"><i class="fa-solid fa-star text-amber-300"></i> Avaliações</button>
+          </div>
+        </div>
+      </section>
+      <section id="adminTab-reviews" class="hidden space-y-4" aria-label="Avaliações pós-compra">
+        <div class="rounded-2xl border border-white/10 bg-[#13131f] p-4">
+          <div class="flex items-center flex-wrap justify-between gap-2"><h3 class="text-lg font-extrabold text-white">Avaliações pós-compra</h3><button type="button" onclick="loadAdminReviews()" class="rounded-xl bg-white/10 text-white text-xs font-bold px-3 py-2">Atualizar</button></div>
+          <label class="block text-xs text-gray-400 mt-3">Nota<select id="adminReviewRating" onchange="loadAdminReviews()" class="block w-full sm:w-48 bg-[#0a0a0f] border border-white/10 rounded-xl p-2 text-white mt-1"><option value="">Todas as notas</option><option value="5">5 estrelas</option><option value="4">4 estrelas</option><option value="3">3 estrelas</option><option value="2">2 estrelas</option><option value="1">1 estrela</option></select></label>
+          <p id="adminReviewsStatus" role="status" class="text-xs text-gray-400 mt-3"></p><div id="adminReviewsList" class="space-y-2 mt-3"></div>
+        </div>
+      </section>
       <!-- Central comercial: leitura, custos reais e consultoria opcional -->
       <div id="adminTab-commercial" class="hidden space-y-4">
         <section class="rounded-3xl border border-white/10 bg-[#10101c] p-4 sm:p-6">
@@ -940,8 +999,10 @@
           <div class="flex flex-wrap gap-2 items-center">
             <select id="adminFilterCategory" onchange="renderAdminProducts(true)" class="bg-[#13131f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white"><option value="">Todas as categorias</option></select>
             <select id="adminFilterDelivery" onchange="renderAdminProducts(true)" class="bg-[#13131f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white">
-              <option value="">Toda entrega</option><option value="manual">Manual</option><option value="auto">Automática (mensagem)</option><option value="api">API Ggram</option>
+              <option value="">Toda entrega</option><option value="manual">Manual</option><option value="auto">Automática (mensagem)</option><option value="iptv">API IPTV</option><option value="api">API Ggram (legado)</option>
             </select>
+            <select id="adminFilterActive" aria-label="Status do produto" onchange="renderAdminProducts(true)" class="bg-[#13131f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white"><option value="">Todos os status</option><option value="active">Ativos</option><option value="hidden">Ocultos</option></select>
+            <select id="adminFilterStock" aria-label="Filtro de estoque" onchange="renderAdminProducts(true)" class="bg-[#13131f] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white"><option value="">Todo estoque</option><option value="low">Estoque baixo</option><option value="out">Esgotados</option></select>
             <label class="inline-flex items-center gap-2 text-xs text-amber-200 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2.5 cursor-pointer"><input type="checkbox" id="adminFilterNoMessage" onchange="renderAdminProducts(true)" class="accent-amber-500" /> Automático sem mensagem</label>
             <button onclick="exportProductsCsv()" class="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-semibold">Exportar produtos CSV</button>
             <button onclick="exportOrdersCsv()" class="px-3 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs font-semibold">Exportar pedidos CSV</button>
@@ -966,6 +1027,7 @@
           <div id="adminBulkReport" class="text-xs text-gray-300 space-y-1"></div>
         </div>
 
+        <div class="flex flex-wrap items-center justify-between gap-2"><label class="inline-flex items-center gap-2 text-xs text-gray-300 md:hidden"><input type="checkbox" id="adminSelectMobile" onchange="toggleSelectAllAdmin(this.checked)" class="accent-violet-600"> Selecionar página</label><label class="flex items-center gap-2 text-xs text-gray-300">Por página <select id="adminPageSize" onchange="adminChangePageSize(this.value)" class="rounded-lg border border-white/10 bg-[#13131f] p-2 text-white"><option value="20" selected>20</option><option value="50">50</option><option value="100">100</option></select></label></div>
         <div class="bg-[#13131f] border border-white/10 rounded-2xl overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
@@ -990,8 +1052,8 @@
         <div id="adminProductsPager" class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#13131f] border border-white/10 rounded-2xl p-4">
           <p id="adminPagerInfo" class="text-sm text-gray-300"></p>
           <div class="flex gap-2">
-            <button id="adminLoadMoreBtn" onclick="adminLoadMore()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold">Carregar mais 30</button>
-            <button id="adminShowAllBtn" onclick="adminShowAll()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold">Mostrar todos</button>
+            <button id="adminPrevBtn" onclick="adminPageGo(-1)" class="px-4 py-2.5 rounded-xl bg-white/10 text-white text-sm font-semibold disabled:opacity-40">Anterior</button>
+            <button id="adminNextBtn" onclick="adminPageGo(1)" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold disabled:opacity-40">Próxima</button>
           </div>
         </div>
       </div>
@@ -4841,7 +4903,8 @@
       document.getElementById('adminPanelModal').classList.remove('hidden');
       document.body.style.overflow = 'hidden';
       updateCloudStatusUI();
-      switchAdminTab('products');
+      for (const id of ['dashPending','dashUnread']) document.getElementById(id).textContent = '—';
+      switchAdminTab('overview');
       if (typeof renderAdminOrders === 'function') renderAdminOrders();
       updateAdminStats();
       renderAdminProducts();
@@ -4856,10 +4919,11 @@
     }
 
     function switchAdminTab(tabName) {
-      ['products', 'categories', 'bulk', 'settings', 'orders', 'traffic', 'commercial'].forEach((t) => {
+      ['overview', 'products', 'categories', 'bulk', 'settings', 'orders', 'traffic', 'commercial', 'reviews'].forEach((t) => {
         const panel = document.getElementById(`adminTab-${t}`);
         const btn = document.getElementById(`tabBtn-${t}`);
         if (!panel || !btn) return;
+        btn.setAttribute('aria-pressed', String(t === tabName));
         if (t === tabName) {
           panel.classList.remove('hidden');
           btn.className = 'admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-violet-600 text-white shadow-lg shadow-violet-600/25';
@@ -4868,6 +4932,9 @@
           btn.className = 'admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap bg-white/5 text-gray-300 hover:bg-white/10';
         }
       });
+      document.getElementById('adminStockStats')?.classList.toggle('hidden', !['overview','products'].includes(tabName));
+      if (tabName === 'overview' && typeof window.loadAdminDashboard === 'function') window.loadAdminDashboard();
+      if (tabName === 'reviews') loadAdminReviews();
       if (tabName === 'commercial' && typeof window.loadCommercial === 'function') window.loadCommercial();
       if (tabName === 'traffic' && typeof window.loadAdminTraffic === 'function') {
         window.loadAdminTraffic();
@@ -4899,10 +4966,34 @@
     // =========================================================================
     const adminSelected = new Set();
     let adminVisibleIds = [];
-    const ADMIN_PAGE_SIZE = 30;
-    let adminShown = ADMIN_PAGE_SIZE;
-    function adminLoadMore() { adminShown += ADMIN_PAGE_SIZE; renderAdminProducts(); }
-    function adminShowAll() { adminShown = Infinity; renderAdminProducts(); }
+    let adminPageSize = 20, adminPage = 1;
+    function adminChangePageSize(value) { adminPageSize = [20,50,100].includes(Number(value)) ? Number(value) : 20; renderAdminProducts(true); }
+    function adminPageGo(delta) { adminPage = Math.max(1, adminPage + delta); renderAdminProducts(); document.getElementById('adminSearchInput')?.scrollIntoView({block:'start',behavior:'smooth'}); }
+    function refreshAdminDashboard() { if (typeof renderAdminOrders === 'function') renderAdminOrders(); if (typeof window.loadAdminDashboard === 'function') window.loadAdminDashboard(); updateAdminStats(); }
+    let adminReviewSequence = 0;
+    async function loadAdminReviews() {
+      const version = ++adminReviewSequence, status = document.getElementById('adminReviewsStatus'), box = document.getElementById('adminReviewsList');
+      box.replaceChildren();
+      if (!isAdminAuthenticated || !isCloudMode || !supabaseClient) { status.textContent = 'Conecte-se como administrador para consultar avaliações.'; return; }
+      status.textContent = 'Carregando avaliações…';
+      try {
+        let query = supabaseClient.from('product_reviews').select('product_id,rating,comment,created_at').order('created_at',{ascending:false}).limit(100);
+        const rating = Number(document.getElementById('adminReviewRating').value);
+        if (rating >= 1 && rating <= 5) query = query.eq('rating', rating);
+        const {data, error} = await query;
+        if (version !== adminReviewSequence || !isAdminAuthenticated) return;
+        if (error) throw error;
+        status.textContent = data.length ? (data.length === 100 ? '100 avaliações mais recentes' : data.length + ' avaliação(ões)') : 'Nenhuma avaliação encontrada.';
+        for (const r of data) {
+          const card = document.createElement('article'); card.className='rounded-xl bg-black/25 border border-white/10 p-3';
+          const title = document.createElement('h4'); title.className='font-bold text-white text-sm'; title.textContent=products.find(p=>p.id===r.product_id)?.name || 'Produto não disponível';
+          const stars=document.createElement('p'); stars.className='text-amber-300 text-sm mt-1'; stars.textContent='★'.repeat(Math.max(0,Math.min(5,Number(r.rating)||0)))+' · '+r.rating+'/5';
+          const comment=document.createElement('p'); comment.className='text-gray-300 text-sm mt-1 break-words'; comment.textContent=r.comment || 'Sem comentário';
+          const date=document.createElement('p'); date.className='text-gray-500 text-xs mt-1'; date.textContent=new Date(r.created_at).toLocaleDateString('pt-BR');
+          card.append(title,stars,comment,date); box.append(card);
+        }
+      } catch (e) { if (version === adminReviewSequence) status.textContent='Não foi possível consultar as avaliações. Tente atualizar.'; }
+    }
     function adminScrollTop() { document.getElementById('adminPanelModal')?.scrollTo({ top: 0, behavior: 'smooth' }); }
     document.getElementById('adminPanelModal')?.addEventListener('scroll', (e) => {
       const btn = document.getElementById('adminBackToTop');
@@ -4925,6 +5016,7 @@
     function toggleAdminSelect(id, checked) {
       checked ? adminSelected.add(id) : adminSelected.delete(id);
       updateBulkBar();
+      for (const key of ['adminSelectAll','adminSelectMobile']) { const check=document.getElementById(key); if(check){check.checked=!!adminVisibleIds.length && adminVisibleIds.every(id=>adminSelected.has(id));check.indeterminate=!check.checked && adminVisibleIds.some(id=>adminSelected.has(id));} }
     }
     function toggleSelectAllAdmin(checked) {
       adminVisibleIds.forEach((id) => checked ? adminSelected.add(id) : adminSelected.delete(id));
@@ -4933,7 +5025,7 @@
     function clearAdminSelection() { adminSelected.clear(); renderAdminProducts(); }
 
     function renderAdminProducts(resetPage) {
-      if (resetPage) adminShown = ADMIN_PAGE_SIZE;
+      if (resetPage) adminPage = 1;
       fillAdminCategoryOptions();
       const tbody = document.getElementById('adminProductsTableBody');
       const query = (document.getElementById('adminSearchInput')?.value || '').trim().toLowerCase();
@@ -4941,21 +5033,30 @@
       const fDel = document.getElementById('adminFilterDelivery')?.value || '';
       const fNoMsg = document.getElementById('adminFilterNoMessage')?.checked;
 
+      const fActive = document.getElementById('adminFilterActive')?.value || '';
+      const fStock = document.getElementById('adminFilterStock')?.value || '';
       const list = products.filter((p) =>
+        (!fActive || (fActive === 'active' ? p.active : !p.active)) &&
+        (!fStock || (fStock === 'low' ? p.stock > 0 && p.stock <= 3 : p.stock <= 0)) &&
         (!query || productMatchesSearch(p, query)) &&
         (!fCat || categoryNameKey(p.category) === categoryNameKey(fCat)) &&
         (!fDel || (p.deliveryType || 'manual') === fDel) &&
         (!fNoMsg || (p.deliveryType === 'auto' && !p.hasDeliveryMessage))
       );
-      const pageList = list.slice(0, adminShown);
+      const totalPages = Math.max(1, Math.ceil(list.length / adminPageSize));
+      adminPage = Math.min(adminPage, totalPages);
+      const pageList = list.slice((adminPage - 1) * adminPageSize, adminPage * adminPageSize);
       adminVisibleIds = pageList.map((p) => p.id);
       updateBulkBar();
       const pagerInfo = document.getElementById('adminPagerInfo');
-      if (pagerInfo) pagerInfo.textContent = `Mostrando ${pageList.length} de ${list.length} produto(s)`;
-      const moreBtn = document.getElementById('adminLoadMoreBtn');
-      if (moreBtn) moreBtn.classList.toggle('hidden', pageList.length >= list.length);
-      const allBtn = document.getElementById('adminShowAllBtn');
-      if (allBtn) allBtn.classList.toggle('hidden', pageList.length >= list.length);
+      if (pagerInfo) pagerInfo.textContent = `Página ${adminPage} de ${totalPages} · ${list.length} produto(s)`;
+      document.getElementById('adminPrevBtn').disabled = adminPage <= 1;
+      document.getElementById('adminNextBtn').disabled = adminPage >= totalPages;
+      for (const id of ['adminSelectAll','adminSelectMobile']) {
+        const check = document.getElementById(id); if (!check) continue;
+        check.checked = !!adminVisibleIds.length && adminVisibleIds.every(id=>adminSelected.has(id));
+        check.indeterminate = !check.checked && adminVisibleIds.some(id=>adminSelected.has(id));
+      }
 
       if (list.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-gray-400">Nenhum produto encontrado.</td></tr>`;
@@ -4973,14 +5074,14 @@
 
           return `
             <tr class="hover:bg-white/[0.02] transition">
-              <td class="py-3.5 px-4"><input type="checkbox" ${adminSelected.has(p.id) ? 'checked' : ''} onchange="toggleAdminSelect('${p.id}', this.checked)" class="accent-violet-600" /></td>
+              <td class="py-3.5 px-4"><input aria-label="Selecionar produto" type="checkbox" ${adminSelected.has(p.id) ? 'checked' : ''} onchange="toggleAdminSelect('${p.id}', this.checked)" class="accent-violet-600" /></td>
               <td class="py-3.5 px-4">
                 <a class="admin-product-link" href="/?produto=${encodeURIComponent(p.id)}" target="_blank" rel="noopener" title="Ver anúncio do produto">
                   ${adminThumb}
                   <div class="min-w-0">
                     <div class="admin-product-name font-semibold text-white">${p.name}</div>
                     ${p.badge ? `<span class="text-[10px] font-bold text-violet-300 bg-violet-500/20 px-2 py-0.5 rounded-full">${p.badge}</span>` : ''}
-                    <span class="block text-[11px] font-semibold text-cyan-300">Ver anúncio <i class="fa-solid fa-arrow-up-right-from-square"></i></span>
+                    <span class="block text-[11px] text-gray-400">${({manual:"Manual",auto:"Automática",iptv:"IPTV",api:"API legada"})[p.deliveryType] || "Manual"}</span><span class="block text-[11px] font-semibold text-cyan-300">Ver anúncio <i class="fa-solid fa-arrow-up-right-from-square"></i></span>
                   </div>
                 </a>
               </td>
@@ -6013,8 +6114,8 @@ create policy "Leitura publica settings" on public.store_settings for select usi
       }
     });
   </script>
-  <script defer src="assets/loja.js?v=20261231-avaliacoes-v2"></script>
+  <script defer src="assets/loja.js?v=20261231-admin-v1"></script>
   <script defer src="assets/analytics.js?v=20261227-funil"></script>
-  <script defer src="assets/commercial.js?v=20261227-ratefix"></script>
+  <script defer src="assets/commercial.js?v=20261231-admin-v1"></script>
 </body>
 </html>

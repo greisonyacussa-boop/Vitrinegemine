@@ -2541,11 +2541,11 @@
   };
   function updateAdminOverview(pendingCount) {
     const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    if (typeof pendingCount === 'number') set('adminStatPending', pendingCount);
+    if (typeof pendingCount === 'number') { set('adminStatPending', pendingCount); set('dashPending', pendingCount >= 50 ? '50+' : pendingCount); }
     set('adminStatAwaiting', adminOrdersCache.filter((o) => o.status === 'awaiting_payment').length);
     set('adminStatDelivered', adminOrdersCache.filter((o) => o.status === 'delivered').length);
     const unreadTotal = adminConvCache.reduce((a, c) => a + (c.unread || 0), 0);
-    set('adminStatUnread', unreadTotal);
+    set('adminStatUnread', unreadTotal); set('dashUnread', unreadTotal);
     const unreadBadge = document.getElementById('adminSubtabUnreadBadge');
     if (unreadBadge) { unreadBadge.textContent = unreadTotal; unreadBadge.classList.toggle('hidden', !unreadTotal); }
     if (typeof pendingCount === 'number') {
@@ -2718,7 +2718,8 @@
     renderAdminAlerts(error ? 0 : (items || []).length);
     if (ordErr) { ordersBox.innerHTML = '<p class="text-rose-300 text-sm">Não foi possível carregar os pedidos.</p>'; }
     else paintAdminOrdersList();
-    updateAdminOverview(error ? 0 : (items || []).length);
+    updateAdminOverview(error ? undefined : (items || []).length);
+    if (error) { const pending = document.getElementById('dashPending'); if (pending) pending.textContent = '—'; }
   };
 
   window.adminRetrySmm = async function (orderItemId, uncertain) {

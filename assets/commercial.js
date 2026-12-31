@@ -33,6 +33,25 @@ function render(d,ms){
   el("commercialAskBtn").disabled=!d.geminiConfigured;
   el("commercialAnswer").textContent=d.geminiConfigured?"":"As oportunidades acima já funcionam por regras, sem chave de IA. Configure GEMINI_API_KEY na Vercel para habilitar as perguntas.";
 }
+let dashboardSequence=0;
+window.loadAdminDashboard=async function(){
+  const version=++dashboardSequence, status=el("dashStatus");
+  if(!status)return;
+  for(const id of ["dashCash","dashContribution"])el(id).textContent="—";
+  el("dashPaid").textContent="Pagamentos confirmados";
+  el("dashCoverage").textContent="Custos e taxas registrados";
+  status.textContent="Consultando indicadores financeiros…";
+  try{
+    const [today,month]=await Promise.all([call("snapshot",{days:1}),call("snapshot",{days:30})]);
+    if(version!==dashboardSequence||!isAdminAuthenticated)return;
+    const a=today.data,b=month.data;
+    el("dashCash").textContent=a.capped?"—":money(a.cashCents);
+    el("dashPaid").textContent=a.capped?"Limite de registros atingido":a.paidOrders+" pedidos confirmados";
+    el("dashContribution").textContent=!b.capped&&b.coveredOrders>0?money(b.contributionCents):"—";
+    el("dashCoverage").textContent=b.capped?"Limite de registros atingido":b.coveredOrders+" de "+b.paidOrders+" pedidos com custos"+(b.coveredOrders<b.paidOrders?" · parcial":"");
+    status.textContent="Receita externa confirmada; contribuição dos pedidos com custos informados, não lucro contábil. Atualizado às "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+  }catch(e){if(version===dashboardSequence)status.textContent="Indicadores financeiros indisponíveis. "+e.message;}
+};
 window.loadCommercial=async function(){
   const version=++sequence;data=null;el("commercialStatus").textContent="Consultando indicadores…";el("commercialAskBtn").disabled=true;
   for(const id of ["commercialMetrics","commercialInsights","commercialHealth","commercialProducts","commercialChannels","commercialCosts"])el(id).textContent="";

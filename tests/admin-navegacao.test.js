@@ -5,21 +5,22 @@ const path = require("node:path");
 
 const index = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
 
-test("admin: abas fixas no topo ao rolar", () => {
+test("admin: abas fixas no desktop e grid no celular", () => {
   assert.match(index, /id="adminTabsBar" class="sticky top-0 z-40/);
+  assert.match(index, /#adminTabsBar \{ position:static; display:grid/);
 });
 
-test("admin: lista de produtos paginada de 30 em 30", () => {
-  assert.match(index, /ADMIN_PAGE_SIZE = 30/);
-  assert.match(index, /list\.slice\(0, adminShown\)/);
-  assert.match(index, /function adminLoadMore\(\)/);
-  assert.match(index, /Carregar mais 30/);
-  assert.match(index, /Mostrando \$\{pageList\.length\} de \$\{list\.length\}/);
+test("admin: lista paginada com 20, 50 ou 100 produtos", () => {
+  assert.match(index, /adminPageSize = 20/);
+  assert.match(index, /list\.slice\(\(adminPage - 1\) \* adminPageSize, adminPage \* adminPageSize\)/);
+  assert.match(index, /function adminPageGo\(delta\)/);
+  for (const n of [20,50,100]) assert.match(index, new RegExp('value="'+n+'"[^>]*>'+n+'<'));
+  assert.match(index, /adminSelectMobile/);
 });
 
 test("admin: busca e filtros reiniciam a paginação", () => {
   assert.match(index, /oninput="renderAdminProducts\(true\)"/);
-  assert.match(index, /if \(resetPage\) adminShown = ADMIN_PAGE_SIZE/);
+  assert.match(index, /if \(resetPage\) adminPage = 1/);
 });
 
 test("admin: botão voltar ao topo e edição em massa mantida", () => {

@@ -44,6 +44,7 @@ test('comunicado e automações em cartões próprios, funções mantidas', () =
   assert.match(loja, /adminSendBroadcast\(this\)/);
   assert.match(loja, /syncGgramServices\('preview'\)/);
   assert.match(loja, /adminSendManual/);
-  assert.match(loja, /refreshSmmStatus\(\)/);
+  assert.match(loja, /if \(smmConfigured\) refreshSmmStatus\(false\)/);
+  assert.match(loja, /Ggram: integração desativada/);
   assert.match(index, /id="adminAlerts" class="mt-4 grid sm:grid-cols-2/);
 });
